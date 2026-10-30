@@ -40,7 +40,7 @@ interface DashboardCanvasProps {
  * Registers visible dashboard modules and connects them to layout interactions.
  * Feature content lives in modules/, while geometry rules live in layout/.
  */
-export function DashboardCanvas({ isLocked, resetSequence, controller, simulator, eventLog }: DashboardCanvasProps) {
+export function DashboardCanvas({ isLocked, resetSequence, controller, simulator }: DashboardCanvasProps) {
 	const canvasRef = useRef<HTMLElement>(null);
 	const [viewport, setViewport] = useState(DEFAULT_SURFACE);
 	useEffect(() => {

@@ -1,5 +1,4 @@
 import type { OperatingMode } from "../../controller/topics";
-import { BrandMark } from "../BrandMark/BrandMark";
 import styles from "./ConsoleHeader.module.css";
 
 interface ConsoleHeaderProps {
@@ -29,7 +28,7 @@ export function ConsoleHeader({
 	return (
 		<header className={styles.topbar}>
 			<div className={styles.brand}>
-				<span className={styles.brandMark} aria-hidden="true"><BrandMark /></span>
+				<span>N</span>
 				<b>NILE CONSOLE</b>
 				<small>TS-01 / SOUTH PAD</small>
 			</div>

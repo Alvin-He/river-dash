@@ -1,17 +1,15 @@
-import { MockStand } from "./MockStand";
-import { MockTopicStore } from "./MockTopicStore";
-import { TopicUIController } from "./UIController";
-import { OperatorEventLog } from "./OperatorEventLog";
+import { MockStand } from "./MockStand.ts";
+import { MockTopicStore } from "./MockTopicStore.ts";
+import { TopicUIController } from "./UIController.ts";
 
-/** Composition root: replace the mock transport here when GDT is integrated. */
+/**
+ * Demo composition root. Only this file chooses a concrete topic transport.
+ * Switch to a GDT-backed adapter here after the GDT PR and protocol are ready.
+ */
 const topics = new MockTopicStore();
-export const operatorEvents = new OperatorEventLog();
-export const uiController = new TopicUIController(
-	topics,
-	topics,
-	operatorEvents,
-);
-// The in-browser demo responds and emits separate *simulated* reports by default.
-// This setting never connects to a real stand or bypasses backend interlocks.
-export const standSimulator = new MockStand(topics, { autoProcess: true });
-standSimulator.reportMode("SAFE"); // Only a simulator startup state, never a real-stand assumption.
+
+export const uiController = new TopicUIController(topics, topics);
+export const standSimulator = new MockStand(topics);
+
+// Starting state for the SIMULATOR only; never assume a real stand starts SAFE.
+standSimulator.reportMode("SAFE");

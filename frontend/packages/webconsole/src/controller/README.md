@@ -1,104 +1,149 @@
-# Mode and valve controls
+# River Dash UI Controller — developer guide
 
-This directory implements the **browser-only stand simulator** used by River Dash's
-Mode & Valve Control and Operator Event Log modules. It does not connect to a
-NILE stand, send `nile-common::Control` commands, or verify physical valve
-positions. All mode and valve reports produced by `MockStand` are simulated.
+> **Scope:** mock-only frontend integration. No hardware connection, command acknowledgement, or physical safety interlock is implemented. This version was adapted to `river-dash-refactored-no-tests.zip` in Project Sources.
 
-The external NILE repositories are reference sources, **not dependencies that
-River Dash modifies**. See [NILE protocol compatibility](./NILE_PROTOCOL_COMPATIBILITY.md)
-for the precise mapping and known gaps.
+## Quick start
 
-## Structure
+From the repository root:
 
-| Component             | Responsibility                                                             |
-| --------------------- | -------------------------------------------------------------------------- |
-| `topics.ts`           | Typed **browser-only** topic names and payloads.                           |
-| `valves.ts`           | NILE's seven two-character valve handles and descriptive groups.           |
-| `modeRules.ts`        | Pure, advisory mode transition checks and manual valve permissions.        |
-| `fireTiming.ts`       | Field definitions and input validation for simulated Fire requests.        |
-| `UIController.ts`     | Frontend API for reports, requests, lifecycle status, and event recording. |
-| `MockTopicStore.ts`   | In-memory topic snapshots and publish/subscribe.                           |
-| `MockStand.ts`        | Queued request evaluation and simulated response/report generation.        |
-| `OperatorEventLog.ts` | Bounded, session-only records of requests, responses and reports.          |
-| `demoController.ts`   | One shared simulator, controller, topic store, and event log.              |
-| `useStandMode.ts`     | React subscription wrapper for reported mode changes.                      |
+```sh
+cd frontend
+npm ci
+cd packages/webconsole
+npm run build
+npm run lint
+npm run dev
+```
 
-React modules consume the `UIController` interface rather than reading or
-writing topics directly. The mock simulator is the only consumer that generates
-stand-like responses to these request topics.
+The Vite build and lint checks require installed frontend dependencies. Automated tests are deferred to a later phase.
 
-## Mode policy
+In the running UI, use **Mock stand simulator** to change the *reported* operating mode. Use **Mode requests** to issue an operator *request*. The header and mode-control module both display the stand report; they do not adopt a requested mode until a report arrives.
 
-The current rules implement the NILE console specification's **UI policy**, not
-stand-side safety interlocks. All valve conditions refer to the latest mock
-report; an absent/`UNKNOWN` value never satisfies a required condition.
+## Why this exists
 
-| Mode                  | Entry conditions                                                                        | Exit conditions         | Manual valves                        |
-| --------------------- | --------------------------------------------------------------------------------------- | ----------------------- | ------------------------------------ |
-| `SAFE`                | Bypasses ordinary pre-/postconditions                                                   | None specified          | None                                 |
-| `CHECKOUT`            | None specified                                                                          | None specified          | All seven                            |
-| `OX_FILL`             | All seven CLOSED                                                                        | All seven CLOSED        | Oxidizer fill (`OF`) and vent (`OV`) |
-| `PRESSURIZATION_FIRE` | Pressure (`OP`, `FP`), run (`OR`, `FR`) and fill (`OF`) CLOSED; vents (`OV`, `FV`) OPEN | Run (`OR`, `FR`) CLOSED | `OP`, `OV`, `FP`, `FV`               |
+The UI needs a way for independent modules to react to changes without importing or calling one another. The controller is a small boundary around a typed publish/subscribe transport. For now that transport is in memory; when the GDT PR is approved, replace it through an adapter rather than rewriting the UI.
 
-`evaluateModeTransition()` checks the current mode's exit conditions and the
-requested mode's entry conditions against one reported snapshot. It **does not**
-move valves to meet those conditions. Direct `OX_FILL` →
-`PRESSURIZATION_FIRE` is therefore unavailable: the former requires closed
-vents on exit, while the latter requires open vents on entry. No transition
-sequencing is defined here.
+## Architecture and responsibilities
 
-`canRequestValve()` centralizes manual permissions for both the UI and mock
-simulator. A reported SAFE mode prevents individual mock valve requests, but
-**SAFE does not mean all valves are closed**. In NILE hardware, safing is a
-separate predefined control action with valve-dependent behavior.
+| File | Responsibility | Does not do |
+| --- | --- | --- |
+| `topics.ts` | Defines mock topic names, payloads, and narrow read/write interfaces | Create network connections |
+| `MockTopicStore.ts` | Hold current values and notify subscribers | Persist, replay, or distribute data between processes |
+| `UIController.ts` | Convert reported mode values to UI state; publish operator requests | Decide physical safety or grant hardware permissions |
+| `MockStand.ts` | Represent *stand-originated* reports in demos | Implement a real stand |
+| `useStandMode.ts` | Bridge controller subscriptions into React state, with cleanup | Speak GDT directly |
+| `demoController.ts` | Instantiate and wire dependencies in one place | Make request acknowledgement automatic |
+| `ModeControlsModule.tsx` | Display the reported mode and issue user requests | Claim a request succeeded |
+| `MockStandModule.tsx` | Generate simulated stand reports | Control hardware |
 
-## Request and report lifecycle
+```text
+Operator -> ModeControlsModule -> UIController -> stand/mode/request
+                                                   (request only)
+MockStand -> stand/mode -> MockTopicStore -> UIController -> React subscribers
+                                     (reported authoritative state in demo)
+```
 
-1. The operator requests a mock mode/valve action through `UIController`.
-   The controller assigns a unique `demo-*` request ID and records `REQUEST`.
-2. `MockStand` queues the request and rechecks the current mock policy when
-   evaluating it. The simulator publishes a separate `RESPONSE` (accepted or
-   rejected). Acceptance does not change reported state.
-3. For accepted mode/valve requests, `MockStand` can publish a later simulated
-   `REPORT`. Only the report changes the mode or valve display.
-4. `UIController` retains the latest 100 request outcomes. A later matching
-   topic report may mark one accepted request `REPORTED`, but this correlation
-   is informational: reports do not contain a request ID or establish causality.
+## Topic contract (temporary; not a finalized stand protocol)
 
-Automatic simulation is enabled at application startup. The mock simulator UI
-can disable automatic processing to exercise delayed reports and explicit
-rejection. SAFE is prioritized within the simulator and cancels superseded
-work in automatic mode. These are **simulation behaviors**, not guarantees
-about command scheduling or safety in the actual stand.
+| Topic | Mock type | Publisher | Consumers |
+| --- | --- | --- | --- |
+| `stand/mode` | `OperatingMode` | `MockStand` (later: stand/backend) | Controller and mode-aware UI |
+| `stand/mode/request` | `OperatingMode` | Controller | Future request handler/backend |
 
-An accepted mock Fire request has no follow-on state topic. It is displayed as
-acknowledged, never as proof of a firing event. The UI exposes the three Rust
-`Control::Fire` timing fields in microseconds, but publishes only to the
-browser-only `stand/fire/request/mock` topic.
+Valid mock `OperatingMode` values: `SAFE`, `CHECKOUT`, `OX_FILL`, `PRESSURIZATION_FIRE`. `null` in the controller represents **missing or unrecognized reported mode** and is displayed as `UNKNOWN`. These topic strings and payloads must be reconciled with the open GDT PR before integration.
 
-## Operational limits
+### Subscription behavior
 
-- `nile-common` defines `Safe`, `OpenValve`, `CloseValve`, and `Fire`, **not** a
-  `SetMode` command. No physical mode changes are initiated by this UI.
-- `nile-console` demonstrates a stream client and TCP command client; River
-  Dash does not reuse its transport or copy its startup example commands.
-- The stand's available valve reports are inferred from controller outputs and
-  do not provide independent confirmation of physical positions. Missing
-  reports are shown as `UNKNOWN`.
-- The event log is limited to 500 entries in browser memory. It is not a
-  persistent stand log and does not implement replay.
-- There is no live connection health, timeout handling, authentication,
-  authoritative mode enforcement, or hardware command correlation in this
-  mock subsystem.
+A `TopicReader.subscribe(topic, callback)` implementation must:
 
-Any future hardware integration requires a reviewed, separate backend adapter
-and stand-side authorization. Never forward these mock topics directly to a
-live stand or equate a simulated acknowledgment with `CommandResponseKind::Success`.
+1. Register the callback, then immediately deliver the latest value, even if it is `undefined`.
+2. Call the callback whenever that topic publishes or is cleared.
+3. Return a cleanup function to remove the listener; after cleanup, it must receive no more updates.
+4. Keep subscriptions independent of one another. A component mounted later should not wait for the next publish to see the current report.
 
-## Automated tests
+This contract is necessary for modular dashboards where panels mount, unmount, or pop out over time. Mock notifications are synchronous and process-local; real GDT networking can be asynchronous and may require explicit reconnect handling.
 
-The controller's Vitest unit/system tests, separate Playwright browser/UI tests,
-commands, and the documented TDD regression are described in the repository's
-[`TESTING.md`](../../../../../TESTING.md). All tests use a local simulator;
-none sends hardware commands.
+### Read / request example
+
+```ts
+import { MockTopicStore } from './MockTopicStore.ts';
+import { MockStand } from './MockStand.ts';
+import { TopicUIController } from './UIController.ts';
+
+const store = new MockTopicStore();
+const controller = new TopicUIController(store, store);
+const stand = new MockStand(store);
+
+const unsubscribe = controller.subscribeToMode((mode) => {
+  console.log('Stand reports:', mode ?? 'UNKNOWN');
+});
+
+controller.requestMode('CHECKOUT'); // Writes request; reported mode unchanged.
+stand.reportMode('CHECKOUT');       // Separate simulated stand report.
+stand.reportMode('SAFE');           // Simulated stand-initiated SAFE.
+unsubscribe();                      // Stop receiving updates.
+```
+
+## SAFE behavior and failure states
+
+**Do not equate SAFE with closing all valves.** The River Dash requirements define SAFE as a mode that disables manual valve operation and may be entered without satisfying ordinary postconditions. The exact mechanical actions of the stand must be confirmed with the hardware/backend team.
+
+- An operator SAFE request updates **only** `stand/mode/request`. There is no command receipt, completion status, or automatic mode change in this mock.
+- A stand-originated SAFE report changes `stand/mode`; all subscribers observe it, even if the operator made no request.
+- A missing or malformed report maps to `null` / `UNKNOWN`, **never SAFE**. Do not claim an unknown stand state is safe.
+- The sample controls let the user request SAFE even if the current mode is missing, while other mode buttons require a valid report. **This is only demo UI behavior**, not a complete authorization, transition-condition, E-stop, or interlock implementation.
+- In real operation the backend/stand, not the frontend, must own command execution, mode validation, and hardware protections.
+
+## SOLID reasoning
+
+- **Single responsibility:** transport, mode interpretation, mock stand, React hook, and rendering are separated.
+- **Open/closed:** a new GDT-backed reader/writer can be supplied without changing `TopicUIController`.
+- **Liskov substitution:** new adapters must preserve current-snapshot delivery, notifications, and unsubscribe semantics; implementing the TypeScript method signatures alone is insufficient.
+- **Interface segregation:** reading and writing are separate interfaces; display-only consumers need only the narrow `UIController` interface.
+- **Dependency inversion:** `TopicUIController` takes `TopicReader` and `TopicWriter`, not `MockTopicStore` or concrete GDT classes.
+
+Do not add abstractions unless they make a real dependency boundary clearer. In particular, components must never import one another merely to broadcast a mode update.
+
+## How to replace the mock with GDT
+
+The uploaded `global_data_source.zip` has `GDT.get_topic`, `TopicOpenMode`, `EventTopicInitialized`, `EventTopicUpdate`, and `read_data`/`write_data`. A future `GdtTopicAdapter` can implement `TopicReader`/`TopicWriter` and be created in `demoController.ts` (renamed as the app's composition root). It should:
+
+1. Confirm exact topic names, wrapped data types (`Enum`, `Message`, etc.), writer ownership, and declaration format with the merged GDT code.
+2. Attach topic-initialized listeners **before** trying to open an absent topic; also subscribe to topic-update events.
+3. Convert and validate wrapped runtime values. Translate unavailable/invalid reports to `undefined` so the controller shows UNKNOWN.
+4. Reconcile initial snapshot vs update ordering and cleanup all event listeners; define reconnection semantics explicitly.
+5. Specify a real command protocol: IDs, acknowledgements, error handling, authorization, ordering, duplicate requests, and transport failures. The current `requestMode()` returns `void` and cannot report execution success.
+
+The provided GDT source's `network_stream.ts` does not demonstrate a working physical network transport. Do not assume browser-to-stand communication is complete.
+
+## Where it attaches to the current frontend
+
+- `App.tsx` is still the shell and passes the controller and simulator into `DashboardCanvas`.
+- `DashboardCanvas.tsx` owns windows and module layout, and hosts the two demo mode panels.
+- `ConsoleHeader.tsx` receives a display-only `standMode` prop and is not coupled to the controller implementation.
+- `ModuleFrame` and existing resize/layout logic are unchanged. Telemetry/graphs remain simulated and are labeled as demo data.
+
+## Review checklist (manual for now)
+
+Automated tests have been intentionally deferred. Before PR review, manually verify the following behaviors in the mock UI:
+
+- [ ] Requests never optimistically update the reported mode.
+- [ ] UNKNOWN and SAFE are visually distinct.
+- [ ] Unmounting panels removes subscriptions.
+- [ ] No UI module directly calls another module.
+- [ ] Simulated data and controls are clearly labeled.
+- [ ] Actual GDT integration and physical safety are left explicitly out of scope.
+
+Future work: add automated checks for missing reports, separate request/report topics, independent subscriptions, stand-initiated SAFE, late subscribers, cleanup, invalid data, and malformed requests.
+
+## Known limitations
+
+No real telemetry topic adapter, command response/acknowledgement, hardware connection, network reconciliation, or safety-interlock implementation is included. The mock is intended for development and architecture demonstrations, not operational control of a physical stand.
+
+## Integration with the October 30 River Dash source
+
+The dashboard retains its login route, fullscreen support, reset-layout behavior, and viewport-aware resizable modules. The UI Controller is instantiated separately and passed through props to the mode controls and mock stand simulator. The header receives only the reported mode as a value. No real stand transport is connected.
+
+The mock stand occupies the existing events-module slot for demonstration; it does not replace an actual event or command acknowledgment log.
+
+**Apply the patch from the repository root** with `git apply --check <patch-file>` and then `git apply <patch-file>`. Do not also apply the earlier patch.

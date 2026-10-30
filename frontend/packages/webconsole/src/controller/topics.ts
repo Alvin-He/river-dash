@@ -1,67 +1,53 @@
-/** Mock topic contracts. Valve IDs match nile-common; topic payloads remain demo-only. */
+/**
+ * Temporary topic names for the mock integration.
+ * Confirm the names and payloads with the global_data_table PR before connecting
+ * to a real stand.
+ */
 export const TOPICS = {
 	reportedMode: "stand/mode",
 	requestedMode: "stand/mode/request",
-	valveStates: "stand/valves",
-	valveRequest: "stand/valves/request",
-	commandResponse: "stand/commands/response",
-	/** Development-only request, never bridged to a physical Control::Fire. */
-	fireRequest: "stand/fire/request/mock",
 } as const;
 
+/** Mode identifiers shared by the mock request and report topics. */
 export const OPERATING_MODES = [
 	"SAFE",
 	"CHECKOUT",
 	"OX_FILL",
 	"PRESSURIZATION_FIRE",
 ] as const;
+
 export type OperatingMode = (typeof OPERATING_MODES)[number];
+
+/** Validate external runtime data; TypeScript types alone do not validate network input. */
 export function isOperatingMode(value: unknown): value is OperatingMode {
 	return OPERATING_MODES.some((mode) => mode === value);
 }
 
-// Canonical valve identifiers from nile-common (see valves.ts).
-export { VALVES, isValveId } from "./valves";
-export type { ValveId } from "./valves";
-import type { ValveId } from "./valves";
-import type { FireTiming } from "./fireTiming";
-
-export type ValveState = "OPEN" | "CLOSED" | "UNKNOWN";
-export type ValveStates = Record<ValveId, ValveState>;
-export type ValveCommand = {
-	id: string;
-	valve: ValveId;
-	target: "OPEN" | "CLOSED";
-};
-export type ModeCommand = { id: string; mode: OperatingMode };
-export type FireCommand = { id: string } & FireTiming;
-/**
- * Browser-only acknowledgment shape. This is NOT nile-common's wire-level
- * CommandResponse, which uses CommandResponseKind and command-type IDs.
- */
-export type MockCommandResponse = {
-	id: string;
-	accepted: boolean;
-	message: string;
-};
+/** Single source of truth for the type carried by each topic. */
 export type TopicValues = {
 	[TOPICS.reportedMode]: OperatingMode;
-	[TOPICS.requestedMode]: ModeCommand;
-	[TOPICS.valveStates]: ValveStates;
-	[TOPICS.valveRequest]: ValveCommand;
-	[TOPICS.fireRequest]: FireCommand;
-	[TOPICS.commandResponse]: MockCommandResponse;
+	[TOPICS.requestedMode]: OperatingMode;
 };
+
 export type TopicName = keyof TopicValues;
+
+/** Call when a UI subscriber unmounts; repeated calls should be harmless. */
 export type Unsubscribe = () => void;
-/** The subscriber gets the latest snapshot immediately, even when undefined. */
+
+/**
+ * A subscription emits the latest value immediately, including undefined when
+ * the topic has no data. Later updates are delivered to every subscriber.
+ * Implementations must preserve this contract for late-mounting modules.
+ */
 export interface TopicReader {
 	read<T extends TopicName>(topic: T): TopicValues[T] | undefined;
 	subscribe<T extends TopicName>(
 		topic: T,
-		callback: (value: TopicValues[T] | undefined) => void,
+		onUpdate: (value: TopicValues[T] | undefined) => void,
 	): Unsubscribe;
 }
+
+/** Publishers are separated from readers to limit write privileges. */
 export interface TopicWriter {
 	publish<T extends TopicName>(topic: T, value: TopicValues[T]): void;
 }

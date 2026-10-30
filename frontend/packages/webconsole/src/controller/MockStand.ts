@@ -1,119 +1,20 @@
-import { canRequestValve, evaluateModeTransition } from "./modeRules";
-import { validateFireTiming } from "./fireTiming";
-import {
-	TOPICS,
-	VALVES,
-	type MockCommandResponse,
-	type FireCommand,
-	type ModeCommand,
-	type OperatingMode,
-	type TopicReader,
-	type TopicWriter,
-	type Unsubscribe,
-	type ValveCommand,
-	type ValveId,
-	type ValveState,
-	type ValveStates,
-} from "./topics";
+import { TOPICS, type OperatingMode, type TopicWriter } from "./topics.ts";
 
-/** A simulated operator request, not a physical stand command. */
-export type PendingMockRequest =
-	| ({ kind: "MODE" } & ModeCommand)
-	| ({ kind: "VALVE" } & ValveCommand)
-	| ({ kind: "FIRE" } & FireCommand);
-
-/** An accepted mock mode request awaiting a separate simulated mode report. */
-export type AcceptedMockMode = Pick<ModeCommand, "id" | "mode">;
-/** An accepted mock valve command awaiting a distinct simulated report. */
-export type AcceptedMockValve = Pick<ValveCommand, "id" | "valve" | "target">;
-
-/** Separate timers make mock acceptance and mock telemetry distinguishable in the UI. */
-const AUTO_STEP_DELAY_MS = 120;
-
-export interface MockStandOptions {
-	/** Automatically generate mock responses and subsequent simulated reports. */
-	autoProcess?: boolean;
-}
-
-type MockTopics = TopicReader &
-	TopicWriter & {
-		clear(topic: typeof TOPICS.reportedMode | typeof TOPICS.valveStates): void;
-	};
-
+/** Development-only interface for simulating reports originating outside the UI Controller. */
 export interface StandSimulator {
-	isAutoProcessing(): boolean;
-	setAutoProcessing(enabled: boolean): void;
 	reportMode(mode: OperatingMode): void;
 	clearReportedMode(): void;
-	reportValve(valve: ValveId, state: ValveState): void;
-	clearValveReports(): void;
-	getPendingRequests(): readonly PendingMockRequest[];
-	getAcceptedModeReports(): readonly AcceptedMockMode[];
-	getAcceptedValveReports(): readonly AcceptedMockValve[];
-	subscribeToQueue(listener: () => void): Unsubscribe;
-	/** Evaluate the next mock request, or force a mock rejection. Never changes reported state. */
-	respondToPending(shouldAccept: boolean): MockCommandResponse | null;
-	/** Publish a simulated stand report for an already accepted mode request. */
-	publishAcceptedModeReport(): AcceptedMockMode | null;
-	/** Publish a *separate* mock valve telemetry update for one accepted command. */
-	publishAcceptedValveReport(): AcceptedMockValve | null;
 }
 
-/**
- * Development-only stand simulator. Not a hardware driver or stand interlock.
- *
- * Topic requests are queued in arrival order, with SAFE mode requests evaluated
- * first. Processing a request emits exactly one response. A positive response
- * DOES NOT itself mutate reported mode or valve state. In automatic demo mode,
- * a later timer publishes a *simulated* report; in manual mode an operator
- * must explicitly publish it. Neither path represents physical feedback.
- */
+/** Separate publisher: UI requests cannot directly alter reported stand state. */
 export class MockStand implements StandSimulator {
-	private readonly topics: MockTopics;
-	private readonly requests: PendingMockRequest[] = [];
-	private readonly acceptedModes: AcceptedMockMode[] = [];
-	private readonly acceptedValves: AcceptedMockValve[] = [];
-	private readonly seenIds = new Set<string>();
-	private readonly queueListeners = new Set<() => void>();
-	private readonly unsubscribeRequests: Unsubscribe[];
-	private autoProcessing: boolean;
-	private autoTimer: ReturnType<typeof setTimeout> | null = null;
-	private disposed = false;
+	private readonly topics: TopicWriter & { clear(topic: typeof TOPICS.reportedMode): void };
 
-	constructor(topics: MockTopics, options: MockStandOptions = {}) {
+	constructor(topics: TopicWriter & { clear(topic: typeof TOPICS.reportedMode): void }) {
 		this.topics = topics;
-		this.autoProcessing = options.autoProcess ?? false;
-		// Subscriptions receive the last snapshot on registration. Deduplicate by
-		// unique demo request ID so a replay cannot enqueue the same request twice.
-		this.unsubscribeRequests = [
-			topics.subscribe(TOPICS.requestedMode, (command) => {
-				if (command) this.enqueue({ ...command, kind: "MODE" });
-			}),
-			topics.subscribe(TOPICS.valveRequest, (command) => {
-				if (command) this.enqueue({ ...command, kind: "VALVE" });
-			}),
-			topics.subscribe(TOPICS.fireRequest, (command) => {
-				if (command) this.enqueue({ ...command, kind: "FIRE" });
-			}),
-		];
 	}
 
-	isAutoProcessing(): boolean {
-		return this.autoProcessing;
-	}
-
-	/** Switch between a realistic one-click demo and manual failure testing. */
-	setAutoProcessing(enabled: boolean): void {
-		if (this.disposed || this.autoProcessing === enabled) return;
-		this.autoProcessing = enabled;
-		if (!enabled && this.autoTimer !== null) {
-			clearTimeout(this.autoTimer);
-			this.autoTimer = null;
-		}
-		this.notifyQueue();
-	}
-
-	/** Direct mock telemetry injection; intentionally bypasses transition rules. */
+	/** Simulate the stand publishing an authoritative report. */
 	reportMode(mode: OperatingMode): void {
 		this.topics.publish(TOPICS.reportedMode, mode);
 	}

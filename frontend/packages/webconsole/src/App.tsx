@@ -1,9 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import {
-	uiController,
-	standSimulator,
-	operatorEvents,
-} from "./controller/demoController";
+import { uiController, standSimulator } from "./controller/demoController";
 import { useStandMode } from "./controller/useStandMode";
 import { canOpenDashboard, signOutOfMockSession } from "./auth/mockAuth";
 import { ConsoleMenu } from "./components/ConsoleHeader/ConsoleMenu";
@@ -244,7 +240,7 @@ function DashboardPage() {
 		<main ref={consoleRef} className="console">
 			<ConsoleMenu
 				isLocked={isLocked}
-				// standMode={standMode}
+				standMode={standMode}
 				isFullscreen={isFullscreen}
 				fullscreenSupported={fullscreenSupported}
 				fullscreenError={fullscreenError}
@@ -270,6 +266,7 @@ function DashboardPage() {
 				simulator={standSimulator}
 				eventLog={operatorEvents}
 			/>
+			<DashboardCanvas isLocked={isLocked} resetSequence={resetSequence} controller={uiController} simulator={standSimulator} />
 		</main>
 	);
 }
