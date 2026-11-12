@@ -5,10 +5,7 @@
 	3. sqlx lets us interface with our database file
 */
 
-use std::{
-	sync::Arc,
-	time::{SystemTime, UNIX_EPOCH},
-};
+use std::sync::Arc;
 
 use axum::{
 	Json, Router,
@@ -24,6 +21,7 @@ use nile_common::{
 	log::Severity,
 };
 
+use sqlx::SqlitePool;
 use tokio::task;
 
 /// So we can let through if on localhost
@@ -33,15 +31,9 @@ use axum::http::{HeaderValue, Method, header};
 /// Cookie use
 use tower_http::cors::CorsLayer;
 
+mod data_stream;
 mod sql;
-mod intake;
-mod stream;
-mod topics;
-
-/// default listen addr
-pub const BACKEND_DEFAULT_ADDR: &'static str = "0.0.0.0:9090";
-/// default number of slots per channel
-pub const BROADCAST_CHANNEL_SIZE: usize = 1028;
+mod tasks;
 
 // Log setup as seen in nile_common::log
 pub const LOG_TAG: &'static str = "Backend";
@@ -64,40 +56,18 @@ static TARGET: log::CompoundTarget<'_> = log::compile(
 // Connects to database and opens port for frontend connection
 #[tokio::main]
 async fn main() {
-	// TODO: Find permanent space where logs will live
-	if let Err(e) = std::fs::create_dir_all("log") {
-		eprintln!("Failed to create log directory: {e}");
-		std::process::exit(1);
-	}
+	let pool = sql::connect().await.expect("database connection failed");
 
-	// Set up logging, other operations will be able to see
-	log::set_global_target(&TARGET);
-	nile_common::info!(LOG_TAG, "Backend starting");
-
-	let pool = match sql::connect().await {
-		Ok(pool) => pool,
-		Err(e) => {
-			nile_common::critical!(
-				LOG_TAG,
-				"Database connection failed: {}",
-				e
-			);
-			std::process::exit(1);
-		}
-	};
-	nile_common::info!(LOG_TAG, "Database connected");
-
-	let replication_server = stream::replication::ReplicationServer::new();
-	let topic_register = topics::TopicRegistry::new(&replication_server);
-
-	let nile_stand = intake::nile_stand::NileClient::new(
+	let nile_stand = Arc::new(tasks::nile_client_receive::NileClient::new(
 		nile_common::comms::stream::client::StreamClient::connect(
-			"127.0.0.1:8369",
+			"127.0.0.1:9090",
 		)
-		.expect("Unable to connect to nile"),
-		topic_register.clone(),
-	);
-	nile_stand.run_full_thread();
+		.expect("To be able to connect to nile"),
+	));
+
+	let replication_server = data_stream::replication::ReplicationServer::new();
+	let _topic_register =
+		data_stream::topic_registry::TopicRegistry::new(&replication_server);
 
 	let database = sql::Database::new(pool);
 	database.spawn_session_cleanup();
@@ -109,8 +79,7 @@ async fn main() {
 		.allow_headers([header::CONTENT_TYPE, header::AUTHORIZATION])
 		.allow_credentials(true);
 
-
-	// Inner routes after authentication
+	/// Inner routes after authentication
 	let protected = Router::new()
 		.route(
 			"/configs",
