@@ -33,7 +33,22 @@ use tower_http::cors::CorsLayer;
 
 mod data_stream;
 mod sql;
+mod stream;
+mod topics;
 mod tasks;
+
+// Log setup as seen in nile_common::log
+const TAG: &str = "Backend";
+static FILE_TARGET: log::FileTarget<&str> = log::FileTarget::new(|| "backend.log");
+
+static TERM_TARGET: log::TargetFilter<log::TerminalTarget> =
+    log::TargetFilter::new(log::Severity::Info, log::TerminalTarget);
+
+static TARGET: log::CompoundTarget<'_> = log::compile(
+    &FILE_TARGET as &dyn log::Target,
+    &TERM_TARGET as &dyn log::Target,
+);
+
 
 // Log setup as seen in nile_common::log
 pub const LOG_TAG: &'static str = "Backend";
@@ -56,6 +71,12 @@ static TARGET: log::CompoundTarget<'_> = log::compile(
 // Connects to database and opens port for frontend connection
 #[tokio::main]
 async fn main() {
+
+	// Set up logging, other operations will be able to see
+	log::set_global_target(&TARGET);
+	
+
+
 	let pool = sql::connect().await.expect("database connection failed");
 
 	let nile_stand = Arc::new(tasks::nile_client_receive::NileClient::new(
