@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { uiController, standSimulator, operatorEvents } from "./controller/demoController";
+import {
+	uiController,
+	standSimulator,
+	operatorEvents,
+} from "./controller/demoController";
 import { useStandMode } from "./controller/useStandMode";
 import { canOpenDashboard, signOutOfMockSession } from "./auth/mockAuth";
 import { ConsoleMenu } from "./components/ConsoleHeader/ConsoleMenu";
@@ -266,7 +270,6 @@ function DashboardPage() {
 				simulator={standSimulator}
 				eventLog={operatorEvents}
 			/>
-			<DashboardCanvas isLocked={isLocked} resetSequence={resetSequence} controller={uiController} simulator={standSimulator} eventLog={operatorEvents} />
 		</main>
 	);
 }
