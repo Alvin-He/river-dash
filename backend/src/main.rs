@@ -35,11 +35,10 @@ mod data_stream;
 mod sql;
 mod stream;
 mod topics;
-mod tasks;
 
 // Log setup as seen in nile_common::log
 const TAG: &str = "Backend";
-static FILE_TARGET: log::FileTarget<&str> = log::FileTarget::new(|| "backend.log");
+static FILE_TARGET: log::FileTarget<&str> = log::FileTarget::new(|| "tmp/log.log");
 
 static TERM_TARGET: log::TargetFilter<log::TerminalTarget> =
     log::TargetFilter::new(log::Severity::Info, log::TerminalTarget);
@@ -74,10 +73,17 @@ async fn main() {
 
 	// Set up logging, other operations will be able to see
 	log::set_global_target(&TARGET);
+    nile_common::info!(TAG, "Backend starting");
 	
 
-
-	let pool = sql::connect().await.expect("database connection failed");
+	let pool = match sql::connect().await {
+		Ok(pool) => pool,
+		Err(e) => {
+			nile_common::critical!(TAG, "Database connection failed: {}", e);
+			std::process::exit(1);
+		}
+	};
+	nile_common::info!(TAG, "Database connected");
 
 	let nile_stand = Arc::new(tasks::nile_client_receive::NileClient::new(
 		nile_common::comms::stream::client::StreamClient::connect(
