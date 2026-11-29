@@ -32,7 +32,6 @@ pub struct Database {
 pub async fn connect() -> Result<SqlitePool, sqlx::Error> {
     info!(TAG, "Connecting to database at database/data.db");
 
-    // This used to be `.ok()`, which silently swallowed I/O errors.
     if let Err(e) = std::fs::create_dir_all("database") {
         error!(TAG, "I/O error creating database directory: {}", e);
     }
