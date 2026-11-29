@@ -99,6 +99,15 @@ async fn main() {
 	);
 	nile_stand.run_full_thread();
 
+	let nile_commands = intake::nile_commands::NileController::new(
+		nile_common::comms::commands::client::CommandClient::connect(
+			"127.0.0.1:8370"
+		)
+		.expect("Unable to connect to nile command server"),
+		topic_register.clone()
+	).await;
+	nile_commands.spawn_cmd_handler();
+	
 	let database = sql::Database::new(pool);
 	database.spawn_session_cleanup();
 
