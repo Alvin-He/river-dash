@@ -15,6 +15,7 @@ import { MockStandModule } from "../../modules/mock-stand/MockStandModule";
 import { ModeControlsModule } from "../../modules/mode-controls/ModeControlsModule";
 import { OperatorEventsModule } from "../../modules/operator-events/OperatorEventsModule";
 import { PlaceholderModule } from "../../modules/placeholder";
+import { PIDModule } from "../../modules/pid/PIDModule";
 import {
   demoTelemetryStream, TelemetryModule, type TelemetryModuleHandle,
 } from "../../modules/telemetry";
@@ -173,7 +174,7 @@ export const DashboardCanvas = forwardRef<DashboardCanvasHandle, DashboardCanvas
               {id === "pressure" ? (readOnly ? <PlaceholderModule title="Stand simulator" message="View-only access — simulator controls are unavailable" isAffected={affectedModuleIds.has(id)} /> : <MockStandModule controller={controller} simulator={simulator} isAffected={affectedModuleIds.has(id)} />) :
                 id === "controls" ? (readOnly ? <PlaceholderModule title="Mode & Valve Control" message="View-only access — simulated stand commands are unavailable" isAffected={affectedModuleIds.has(id)} /> : <ModeControlsModule controller={controller} isAffected={affectedModuleIds.has(id)} />) :
                   id === "events" ? <OperatorEventsModule log={eventLog} isAffected={affectedModuleIds.has(id)} /> :
-                    <PlaceholderModule title="P&ID" isAffected={affectedModuleIds.has(id)} />}
+                    <PIDModule title="P&ID" isAffected={affectedModuleIds.has(id)} />}
             </FloatingModule>
           ))}
           {instances.map(({ id, kind, label }) => (

@@ -69,11 +69,11 @@ Review updates to the pinned version/hash manually in `cloudflaredBinary.ts`.
 
 ## Security and deployment notes
 
-- Keep the Rust backend's **port 3000 inaccessible** to viewers. Its HTTP
+- Keep the Rust backend's **port 9090 inaccessible** to viewers. Its HTTP
   interface includes configuration and account-write endpoints. The frontend's viewer proxy does not protect
-  users who can connect directly to port 3000.
+  users who can connect directly to port 9090.
 - Keep the Cloudflare endpoint pointed ONLY to the viewer port **4174**.
-  Do not expose the operator port 5173 or backend port 3000.
+  Do not expose the operator port 5173 or backend port 9090.
 - The management API (`/api/remote-access`) is available only from the local
   operator address, with same-origin request checks; viewer requests are denied.
 - Quick Tunnels are for development/testing and have no uptime guarantee.

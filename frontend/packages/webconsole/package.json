@@ -11,14 +11,15 @@
     "preview:tunnel": "vite preview --mode tunnel-viewer --host 127.0.0.1 --port 4174",
     "test:lan-access": "tsc -p tsconfig.gateway-test.json && node --test .lan-test-build/lanAccess.test.js .lan-test-build/quickTunnel.test.js",
     "test": "npm run test:controller && npm run test:ui",
-    "test:controller": "vitest run src/controller",
+    "test:controller": "vitest run --config vitest.config.ts src/controller",
     "test:ui": "playwright test"
   },
   "dependencies": {
     "@river-dash/global-data-source": "^1.0.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "react-rnd": "^10.5.2"
+    "react-rnd": "^10.5.2",
+    "@de-nile/pid-viewer": "file:../denile/riverdash-handoff-0.1.1/de-nile-pid-viewer-0.1.1.tgz"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

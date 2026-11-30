@@ -1,34 +1,16 @@
-# Installed packages and generated build artifacts
-node_modules/
-frontend/**/dist/
-frontend/**/dist-ssr/
-*.tsbuildinfo
-frontend/**/.viewer-dist/
-frontend/**/.lan-test-build/
-backend/target/
+# General Files
+*.lock
 
-# Local runtime state (may contain credentials or session information)
-frontend/**/.river-dash-state/
-backend/**/*.db
-*.db-journal
-*.db-shm
-*.db-wal
-.env
-.env.*
-!.env.example
+# NODE/REACT/VITE/WEB
+node_modules
+package-lock.json
 
-# Local optional Cloudflare binaries; use the pinned download or provide a path
-/tools/cloudflared.exe
-/tools/cloudflared-windows-amd64.exe
-/tools/cloudflared
-
-# Python tooling and local editor artifacts
-__pycache__/
-*.pyc
-.DS_Store
-
-# Keep Cargo.lock and frontend/package-lock.json in version control so
-# developers get reproducible dependency versions.
+# RUST/CARGO/BACKEND
+backend/target
 
 # River Dash local application state
 .river-dash-state/
+*.db
+
+# logs
+*.log

@@ -38,7 +38,7 @@ operator enables remote viewing. To start it manually for testing, run
 
 ## Important limits
 
-Do **not** publish port `3000` or proxy it directly. The Rust backend
+Do **not** publish port `9090` or proxy it directly. The Rust backend
 accepts configuration writes and account creation through `/setup`. Its
 loopback authentication exception means the frontend proxy must reject viewer
 writes. Restrict direct access to the backend port with the host firewall.

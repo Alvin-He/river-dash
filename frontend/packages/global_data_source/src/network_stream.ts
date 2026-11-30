@@ -5,6 +5,7 @@ import type {
 } from "./network_serialize.ts";
 import {
 	NetworkStreamMessage_s,
+	SCHEMA_PROTO,
 	zod_parse,
 	type NetworkStreamMessage_st,
 } from "./network_schema.ts";
@@ -64,6 +65,78 @@ export class TransportNothing implements Transport {
 		return new Promise((r) => {
 			setTimeout(() => r(ok([])), 100);
 		});
+	}
+}
+
+/** A reconnection-capable transport for the local Rust pub/sub endpoint. */
+export class TransportWebsocket implements Transport {
+	public static readonly PROTOS = [SCHEMA_PROTO];
+	private socket: WebSocket | undefined;
+	private pending: Array<(value: Result<string[], string>) => void> = [];
+	private queued: string[] = [];
+	private reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+
+	constructor(private readonly endpoint: URL) {
+		this.connect();
+	}
+
+	private connect(): void {
+		if (this.reconnectTimer !== undefined) {
+			clearTimeout(this.reconnectTimer);
+			this.reconnectTimer = undefined;
+		}
+		let socket: WebSocket;
+		try {
+			socket = new WebSocket(this.endpoint, TransportWebsocket.PROTOS);
+		} catch (error) {
+			console.error(`WebSocket connection failed: ${String(error)}`);
+			this.scheduleReconnect();
+			return;
+		}
+		this.socket = socket;
+		socket.onmessage = (event) => {
+			if (this.socket !== socket || typeof event.data !== "string") return;
+			const next = this.pending.shift();
+			if (next) next(ok([event.data]));
+			else this.queued.push(event.data);
+		};
+		socket.onerror = () => {
+			// The close event is the single reconnection trigger.
+			socket.close();
+		};
+		socket.onclose = () => {
+			if (this.socket !== socket) return;
+			this.socket = undefined;
+			for (const resolve of this.pending.splice(0)) {
+				resolve(err("WebSocket disconnected"));
+			}
+			this.scheduleReconnect();
+		};
+	}
+
+	private scheduleReconnect(): void {
+		if (this.reconnectTimer === undefined) {
+			this.reconnectTimer = setTimeout(() => this.connect(), 1000);
+		}
+	}
+
+	public send_data(data: string): Promise<Result<void, string>> {
+		if (!this.socket || this.socket.readyState !== WebSocket.OPEN) {
+			return Promise.resolve(err("WebSocket not connected"));
+		}
+		try {
+			this.socket.send(data);
+			return Promise.resolve(ok());
+		} catch (error) {
+			return Promise.resolve(err(`WebSocket send failed: ${String(error)}`));
+		}
+	}
+
+	public receive_data(): Promise<Result<string[], string>> {
+		if (this.queued.length > 0) {
+			return Promise.resolve(ok(this.queued.splice(0)));
+		}
+		return new Promise((resolve) => this.pending.push(resolve));
 	}
 }
 

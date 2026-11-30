@@ -5,6 +5,7 @@ import {
 	NetworkStreamMessage,
 	NetworkTopicStream,
 	TransportNothing,
+	TransportWebsocket,
 	type Transport,
 } from "./network_stream.ts";
 import type {
@@ -56,6 +57,7 @@ class TopicRegistered
 
 	read_instances = new Array<WeakRef<TopicRead<Any>>>();
 	write_instances = 0;
+	is_local = true;
 
 	constructor(
 		name: string,
@@ -63,6 +65,7 @@ class TopicRegistered
 		type: DataTypes_t,
 		init_or_declaration: Any,
 		init_ts?: Temporal.Instant,
+		over_the_network = false,
 	) {
 		this.info = {
 			name,
@@ -72,6 +75,7 @@ class TopicRegistered
 		};
 		this.last_data = init_or_declaration;
 		this.last_data_ts = init_ts;
+		this.is_local = !over_the_network;
 	}
 
 	/** update this topic */
@@ -134,7 +138,7 @@ class TopicRegistered
 					},
 				),
 			)
-			.map((t) => new TopicRegistered(t.name, t.mode, t.type, t.declaration));
+			.map((t) => new TopicRegistered(t.name, t.mode, t.type, t.declaration, undefined, true));
 	}
 }
 TopicRegistered satisfies NetworkDeDeclare<TopicRegistered>;
@@ -375,12 +379,14 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 		init_ts?: Temporal.Instant,
 		peer_mode?: TopicOpenMode_t,
 	): TopicRW<D> | void {
+		const over_network = peer_mode !== undefined;
 		const topic = new TopicRegistered(
 			name,
 			mode,
 			type,
 			init_data_or_declaration,
 			init_ts,
+			over_network,
 		);
 
 		this.declare_new_topic(topic);
@@ -391,13 +397,14 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 		}
 
 		// when peer mode is specified
-		if (peer_mode != undefined) {
+		if (over_network) {
 			const peer_topic = new TopicRegistered(
 				name,
 				peer_mode,
 				type,
 				init_data_or_declaration,
 				init_ts,
+				true,
 			);
 
 			this.m_topic_stream_endpoint.stream_send_message(
@@ -451,6 +458,8 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 			topic.update(data, ts);
 			if (is_uninitialized)
 				this.dispatchEvent(new EventTopicInitialized(topic.info));
+
+			if (topic.is_local) return;
 
 			this.m_topic_stream_endpoint.stream_send_message(
 				new NetworkStreamMessage(
@@ -607,8 +616,21 @@ export class EventTopicInitialized extends Event {
 
 /**
  * Global {@link GlobalDataTable} Instance. Use this object unless you need a custom table.
+ * Experimental stream is disabled by default and only available to local
+ * operator pages with ?experimentalStream=1 (isolated simulation only).
+ * Viewer/tunnel devices are intentionally disconnected until proper stream
+ * authorization exists at the Rust boundary.
  */
-export const GDT: GlobalDataTable<TransportNothing> =
-	new GlobalDataTable<TransportNothing>(
-		new NetworkTopicStream(new TransportNothing()),
-	);
+function createDefaultTransport(): Transport {
+	if (typeof window !== "undefined" &&
+		["localhost", "127.0.0.1"].includes(window.location.hostname) &&
+		["5173", "4173"].includes(window.location.port) &&
+		window.location.protocol === "http:" &&
+		new URLSearchParams(window.location.search).get("experimentalStream") === "1") {
+		return new TransportWebsocket(new URL("ws://127.0.0.1:9090/stream/ws"));
+	}
+	return new TransportNothing();
+}
+
+export const GDT: GlobalDataTable<Transport> =
+	new GlobalDataTable(new NetworkTopicStream(createDefaultTransport()));

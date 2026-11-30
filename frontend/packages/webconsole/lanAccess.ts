@@ -102,7 +102,7 @@ export function lanAccessMiddleware(
 /** Proxy frontend API requests to the local Rust backend. */
 export function createBackendProxy(viewerOnly = false): ProxyOptions {
 	return {
-		target: process.env.RIVER_DASH_BACKEND_URL ?? "http://127.0.0.1:3000",
+		target: process.env.RIVER_DASH_BACKEND_URL ?? "http://127.0.0.1:9090",
 		changeOrigin: true,
 		rewrite: (path: string) => path.replace(/^\/api(?=\/|$)/, ""),
 		configure: (proxy) => {
