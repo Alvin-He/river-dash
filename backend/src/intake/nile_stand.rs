@@ -155,8 +155,6 @@ impl NileClient {
 						return;
 					};
 
-				log!(Severity::Debug, LOG_TAG, "Received Update");
-
 				_ = sender.send(TopicUpdate::new(
 					Self::from_nile_val_to_impl(u.value),
 					UNIX_EPOCH + Duration::from_micros(u.timestamp.micros()),

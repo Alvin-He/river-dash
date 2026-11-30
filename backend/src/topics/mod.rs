@@ -1,6 +1,6 @@
 use itertools::Itertools;
 use nile_common::log::{Severity};
-use nile_common::log;
+use nile_common::{info, log};
 use std::{
 	collections::HashMap,
 	ops::{Deref, DerefMut},
@@ -790,10 +790,13 @@ impl TopicRegistry {
 										}
 									};
 
+								info!(LOG_TAG, "Got Network Declaration for `{}`", deserialized.name);
+
 								this.lock()
 									.await
 									.network_topics
-									.insert(deserialized.name.to_owned(), dec);
+									.entry(deserialized.name.to_owned())
+									.or_insert(dec);
 							}
 						}
 					}

@@ -84,6 +84,37 @@ async fn main() {
 		nile_common::info!(LOG_TAG, "Stand intake disabled (RIVER_DASH_STAND_ADDR not set)");
 	}
 
+	// Local API startup w/o depending on NILE command server.
+	let nile_commands;
+
+	if let Ok(addr) = std::env::var("RIVER_DASH_COMMAND_ADDR") {
+		match nile_common::comms::commands::client::CommandClient::connect(
+			addr.as_str(),
+		) {
+			Ok(client) => {
+				nile_commands = intake::nile_commands::NileController::new(
+					client,
+					topic_register.clone(),
+				).await;
+
+				nile_commands.spawn_cmd_handler();
+
+				nile_common::info!(LOG_TAG, "NILE command client initialized");
+			}
+			Err(e) => {
+				nile_common::warning!(
+					LOG_TAG,
+					"NILE command server unavailable: {e}"
+				);
+			}
+		}
+	} else {
+		nile_common::info!(
+			LOG_TAG,
+			"Stand commands disabled (RIVER_DASH_COMMAND_ADDR not set)"
+		);
+	}
+
 	let database = sql::Database::new(pool);
 	database.spawn_session_cleanup();
 
