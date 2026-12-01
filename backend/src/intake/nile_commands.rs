@@ -1,8 +1,9 @@
 use std::{
 	collections::{HashMap, VecDeque},
 	ops::Deref,
+	process::exit,
 	sync::{Arc, LazyLock},
-	time::SystemTime,
+	time::{Duration, SystemTime},
 };
 
 use nile_common::{
@@ -14,9 +15,13 @@ use nile_common::{
 			VALVE_FUEL_VENT, VALVE_OXODIZER_FILL, VALVE_OXODIZER_PRESSURE,
 			VALVE_OXODIZER_RUN, VALVE_OXODIZER_VENT, ValveHandle,
 		},
-	}, error, info, warning,
+	},
+	critical, error, info, warning,
 };
-use tokio::sync::broadcast::{Receiver, Sender, error::RecvError};
+use tokio::sync::broadcast::{
+	Receiver, Sender,
+	error::{RecvError, TryRecvError},
+};
 
 use crate::{
 	LOG_TAG,
@@ -26,6 +31,10 @@ use crate::{
 		TopicUpdate,
 	},
 };
+
+pub const NILE_COMMAND_CLIENT_ADDR_TOPIC: &'static str =
+	"nile_stand_command_addr";
+pub const NILE_COMMAND_PULSE_TOPIC: &'static str = "nile_stand_command_alive";
 
 pub mod topic_def {
 	use super::*;
@@ -170,7 +179,6 @@ pub mod topic_def {
 	}
 }
 
-
 macro_rules! update_valve {
 	($valve:ident, $publisher:ident, $self:ident, $id:ident, $value:ident) => {
 		if let ImplTypes::Enumeration(Some(var)) = &**$value {
@@ -214,11 +222,14 @@ macro_rules! update_valve {
 }
 
 pub struct NileController {
-	client: CommandClient<std::net::TcpStream>,
+	client: Option<CommandClient<std::net::TcpStream>>,
+
+	addr_receiver: Receiver<TopicUpdate>,
 
 	// topics
 	command_topic: Receiver<TopicUpdate>,
 	command_response_topic: Sender<TopicUpdate>,
+    pulse_sender: Sender<TopicUpdate>,
 	// valves states
 	topic_v_f_pres: Sender<TopicUpdate>,
 	topic_v_f_run: Sender<TopicUpdate>,
@@ -230,8 +241,10 @@ pub struct NileController {
 }
 
 impl NileController {
-	pub async fn new(client: CommandClient<std::net::TcpStream>, topic_register: TopicRegistry) -> Self {
-		let command_topic;
+	pub async fn new(topic_register: TopicRegistry) -> Self {
+		let addr_receiver;
+		let pulse_sender;
+        let command_topic;
 		let command_response_topic;
 		let topic_v_f_pres;
 		let topic_v_f_run;
@@ -301,11 +314,44 @@ impl NileController {
 			topic_v_o_vent = Self::init_valve_state_topic(
 				&mut regi,
 				topic_def::valve::OX_VENT,
-            );
+			);
+
+			addr_receiver = if let Some(t) =
+				regi.get_topic(NILE_COMMAND_CLIENT_ADDR_TOPIC)
+			{
+				t.subscribe()
+			} else {
+				let t = Topic::new(
+					NILE_COMMAND_CLIENT_ADDR_TOPIC.to_owned(),
+					TopicOpenMode::Read,
+					DefTypes::Message,
+				);
+				let r = t.subscribe();
+				regi.init_network_topic(t, TopicOpenMode::ReadWriteMany);
+				r
+			};
+
+            pulse_sender = if let Some(t) =
+                regi.get_topic(NILE_COMMAND_PULSE_TOPIC)
+            {
+                t.publish()
+            } else {
+                let t = Topic::new(
+                    NILE_COMMAND_PULSE_TOPIC.to_owned(),
+                    TopicOpenMode::ReadWrite,
+                    DefTypes::U32,
+                );
+                let p = t.publish();
+                regi
+                    .init_network_topic(t, TopicOpenMode::Read);
+                p
+            };
 		}
 
-		Self {
-			client,
+		let mut this = Self {
+			client: None,
+			addr_receiver,
+            pulse_sender,
 			command_topic,
 			command_response_topic,
 			topic_v_f_pres,
@@ -315,25 +361,32 @@ impl NileController {
 			topic_v_o_pres,
 			topic_v_o_run,
 			topic_v_o_vent,
-		}
+		};
+
+        // check if we already have an addr
+        this.check_addr();
+
+        this
 	}
 
-    pub fn spawn_cmd_handler(mut self) {
-        tokio::task::spawn_blocking(move || {
-            loop{
-                match self.command_topic.blocking_recv() {
-                    Ok(update) => self.match_update(update),
-                    Err(RecvError::Closed) => {
-                        error!(LOG_TAG, "NILE Command topic closed.");
-                        break;
-                    }
-                    Err(RecvError::Lagged(n)) => {
-                        warning!(LOG_TAG, "NILE Command topic lagged {n}")
-                    }
-                }
-            }
-            info!(LOG_TAG, "NILE Command Handler shutting down.");
-        });
+	pub fn spawn_cmd_handler(mut self) {
+		tokio::task::spawn_blocking(move || {
+			loop {
+                self.check_addr();
+
+				match self.command_topic.blocking_recv() {
+					Ok(update) => self.match_update(update),
+					Err(RecvError::Closed) => {
+						error!(LOG_TAG, "NILE Command topic closed.");
+						break;
+					}
+					Err(RecvError::Lagged(n)) => {
+						warning!(LOG_TAG, "NILE Command topic lagged {n}")
+					}
+				}
+			}
+			info!(LOG_TAG, "NILE Command Handler shutting down.");
+		});
 	}
 
 	#[inline]
@@ -367,8 +420,11 @@ impl NileController {
 	#[inline]
 	fn send_command_response(&self, id: &String, code: u32, message: String) {
 		if code >= 300 {
-            error!(LOG_TAG, "Command Error: ID: {id} Code: {code} Msg: {message}");
-        }
+			error!(
+				LOG_TAG,
+				"Command Error: ID: {id} Code: {code} Msg: {message}"
+			);
+		}
 
 		_ = self.command_response_topic.send(TopicUpdate::new(
 			ImplTypes::Group(vec![
@@ -380,9 +436,74 @@ impl NileController {
 		));
 	}
 
+	/// check if addr_receiver has got a new addr
+	#[inline]
+	fn check_addr(&mut self) {
+		match self.addr_receiver.try_recv() {
+			Ok(addr) => {
+				if let ImplTypes::Message(addr) = addr.get_data() {
+					// disconnect(drop) if connected
+					if let Some(_) = self.client {
+						// old client gets dropped here
+						self.client = None;
+					}
+
+					self.client = match CommandClient::connect(addr) {
+						Ok(c) => {
+							info!(
+								LOG_TAG,
+								"Connected to CommandClient at {addr}"
+							);
+							Some(c)
+						}
+						Err(e) => {
+							error!(
+								LOG_TAG,
+								"Unable to connect to client at {addr}: {e}"
+							);
+							None
+						}
+					}
+				} else {
+					warning!(
+						LOG_TAG,
+						"NILE Command addr receiver got incorrect type."
+					);
+				}
+			
+                if self.client.is_some() {
+					_ = self.pulse_sender.send(TopicUpdate::new(ImplTypes::U32(1), SystemTime::now()));	
+				} else {
+					_ = self.pulse_sender.send(TopicUpdate::new(ImplTypes::U32(0), SystemTime::now()));	
+				}
+            }
+			Err(TryRecvError::Closed) => {
+				warning!(LOG_TAG, "NILE Command addr receiver closed.");
+				if self.client.is_none() {
+					critical!(
+						LOG_TAG,
+						"NILE Command no addr provider exists. Unable to communicate to stand."
+					);
+					exit(1);
+				}
+			}
+			Err(TryRecvError::Empty) => {}
+			Err(TryRecvError::Lagged(n)) => {
+				error!(LOG_TAG, "NILE Command addr receiver lagged by {n}");
+			}
+		}
+	}
+
 	#[inline]
 	fn send_command(&mut self, id: &String, cmd: impl Command) {
-		match self.client.send_command(cmd) {
+		let client = if let Some(c) = &mut self.client {
+			c
+		} else {
+            self.send_command_response(id, 502, "NILE Command client disconnected".into());
+            return;
+		};
+
+		match client.send_command(cmd) {
 			Ok(resp) => {
 				match resp.kind {
 					// 200
@@ -452,7 +573,7 @@ impl NileController {
 	}
 
 	#[inline]
-    fn match_cmd(&mut self, id: &String, adt: &ImplTypes) {
+	fn match_cmd(&mut self, id: &String, adt: &ImplTypes) {
 		match adt {
 			ImplTypes::ADT(Some(topic_def::command::IDX_CMD_SAFE), _) => {
 				self.send_command(id, Control::Safe);

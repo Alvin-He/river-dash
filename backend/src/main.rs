@@ -33,8 +33,8 @@ use axum::http::{HeaderValue, Method, header};
 /// Cookie use
 use tower_http::cors::CorsLayer;
 
-mod sql;
 mod intake;
+mod sql;
 mod stream;
 mod topics;
 
@@ -59,7 +59,6 @@ static TARGET: log::CompoundTarget<'_> = log::compile(
 	&FILE_TARGET as &dyn log::Target,
 	&TERM_TARGET as &dyn log::Target,
 );
-
 
 // Connects to database and opens port for frontend connection
 #[tokio::main]
@@ -90,24 +89,15 @@ async fn main() {
 	let replication_server = stream::replication::ReplicationServer::new();
 	let topic_register = topics::TopicRegistry::new(&replication_server);
 
-	let nile_stand = intake::nile_stand::NileClient::new(
-		nile_common::comms::stream::client::StreamClient::connect(
-			"127.0.0.1:8369",
-		)
-		.expect("Unable to connect to nile"),
-		topic_register.clone(),
-	);
+	let nile_stand =
+		intake::nile_stand::NileClient::new(topic_register.clone());
 	nile_stand.run_full_thread();
 
-	let nile_commands = intake::nile_commands::NileController::new(
-		nile_common::comms::commands::client::CommandClient::connect(
-			"127.0.0.1:8370"
-		)
-		.expect("Unable to connect to nile command server"),
-		topic_register.clone()
-	).await;
+	let nile_commands =
+		intake::nile_commands::NileController::new(topic_register.clone())
+			.await;
 	nile_commands.spawn_cmd_handler();
-	
+
 	let database = sql::Database::new(pool);
 	database.spawn_session_cleanup();
 
@@ -117,7 +107,6 @@ async fn main() {
 		.allow_methods([Method::GET, Method::POST, Method::DELETE])
 		.allow_headers([header::CONTENT_TYPE, header::AUTHORIZATION])
 		.allow_credentials(true);
-
 
 	// Inner routes after authentication
 	let protected = Router::new()
