@@ -22,6 +22,7 @@ export interface ConsoleMenuProps {
 	accessRole?: "operator" | "viewer";
 	statusLabel?: string;
 	signingOut?: boolean;
+	shortcutEnabled?: boolean;
 	layoutConfigurations?: LayoutConfiguration[];
 	layoutMessage?: { type: "success" | "error"; text: string } | null;
 	onSaveConfiguration?: (name: string) => boolean;
@@ -59,6 +60,7 @@ export function ConsoleMenu({
 	accessRole,
 	statusLabel,
 	signingOut = false,
+	shortcutEnabled = true,
 	layoutConfigurations = [],
 	layoutMessage,
 	onSaveConfiguration,
@@ -90,6 +92,7 @@ export function ConsoleMenu({
 	// disabled. The user can recover the menu using Shift+M (or reload the page).
 	useEffect(() => {
 		function onKeyDown(event: KeyboardEvent) {
+			if (!shortcutEnabled) return;
 			if (event.key === "Escape" && isOpen) {
 				setIsOpen(false);
 				if (buttonVisible && buttonInteractive) buttonRef.current?.focus();
@@ -110,10 +113,10 @@ export function ConsoleMenu({
 		}
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [isOpen, buttonVisible, buttonInteractive]);
+	}, [isOpen, buttonVisible, buttonInteractive, shortcutEnabled]);
 
 	useEffect(() => {
-		if (!isOpen) return;
+		if (!isOpen || !shortcutEnabled) return;
 		panelRef.current?.focus();
 		function onPointerDown(event: PointerEvent) {
 			if (
@@ -125,7 +128,7 @@ export function ConsoleMenu({
 		}
 		document.addEventListener("pointerdown", onPointerDown);
 		return () => document.removeEventListener("pointerdown", onPointerDown);
-	}, [isOpen]);
+	}, [isOpen, shortcutEnabled]);
 
 	function runAction(action: () => void) {
 		setIsOpen(false);
@@ -169,7 +172,7 @@ export function ConsoleMenu({
 				</button>
 			)}
 
-			{isOpen && (
+			{isOpen && shortcutEnabled && (
 				<div
 					id={menuId}
 					ref={panelRef}
@@ -181,7 +184,6 @@ export function ConsoleMenu({
 					<div className={styles.panelHeading}>
 						<div>
 							<strong>NILE CONSOLE</strong>
-							<span className={styles.subheading}>TS-01 / SOUTH PAD</span>
 						</div>
 						<kbd>Shift+M</kbd>
 					</div>

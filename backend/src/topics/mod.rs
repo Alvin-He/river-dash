@@ -81,9 +81,9 @@ impl From<&DefTypes> for ImplTypes {
 			DefTypes::Record(v) => {
 				ImplTypes::Record(Vec::with_capacity(v.capacity()))
 			}
-			// SAFETY: Data being uninit is fine as variant is None with DNE. Thus Data is not meaningful anyways
+			// Use an initialized placeholder for an unset variant.
 			DefTypes::ADT(_) => {
-				ImplTypes::ADT(None, unsafe { Box::new_uninit().assume_init() })
+				ImplTypes::ADT(None, Box::new(ImplTypes::Message(String::new())))
 			}
 			DefTypes::Group(v) => {
 				ImplTypes::Group(Vec::with_capacity(v.capacity()))
@@ -818,7 +818,7 @@ impl TopicRegistry {
 		tokio::spawn(async move {
 			let mut bootstrap =
 				{ this.lock().await.rc_server.watch_bootstrap() };
-				
+
 			loop {
 				let tx = match bootstrap.recv().await {
 					Ok(v) => v,

@@ -85,17 +85,12 @@ pub mod timestamp_string {
 		D: Deserializer<'de>,
 	{
 		let value = String::deserialize(deserializer)?;
-		Ok(UNIX_EPOCH
-			.checked_add(Duration::from_nanos_u128(
-				u128::from_str(&value).map_err(|e| {
-					serde::de::Error::custom(format!(
-						"Unable to convert from epoch nanoseconds: {e}"
-					))
-				})?,
-			))
-			.ok_or(serde::de::Error::custom(format!(
-				"Unable to convert from epoch nanoseconds: Too big"
-			)))?)
+		let nanos = u128::from_str(&value).map_err(serde::de::Error::custom)?;
+		let seconds = u64::try_from(nanos / 1_000_000_000)
+			.map_err(serde::de::Error::custom)?;
+		let duration = Duration::new(seconds, (nanos % 1_000_000_000) as u32);
+		UNIX_EPOCH.checked_add(duration).ok_or_else(||
+			serde::de::Error::custom("Unable to convert from epoch nanoseconds: Too big"))
 	}
 }
 
@@ -210,4 +205,3 @@ pub struct NetworkStreamMessageS<'a> {
 	pub message_type: NetworkStreamMessageType,
 	pub data: RawJson,
 }
-

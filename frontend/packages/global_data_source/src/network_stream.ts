@@ -68,87 +68,75 @@ export class TransportNothing implements Transport {
 	}
 }
 
+/** A reconnection-capable transport for the local Rust pub/sub endpoint. */
 export class TransportWebsocket implements Transport {
 	public static readonly PROTOS = [SCHEMA_PROTO];
+	private socket: WebSocket | undefined;
+	private pending: Array<(value: Result<string[], string>) => void> = [];
+	private queued: string[] = [];
+	private reconnectTimer: ReturnType<typeof setTimeout> | undefined;
 
-	declare private m_endpoint: URL;
-	declare private m_socket: WebSocket;
-	declare private m_data_queue: string[];
-	declare private m_awaiting_receive: [
-		(queue: string[]) => void,
-		(reason: string) => void,
-	][];
-
-	public constructor(endpoint: URL) {
-		this.m_endpoint = endpoint;
-
+	constructor(private readonly endpoint: URL) {
 		this.connect();
 	}
 
-	public connect() {
-		this.m_socket = new WebSocket(this.m_endpoint, TransportWebsocket.PROTOS);
-		this.m_awaiting_receive = [];
-		this.m_data_queue = [];
-
-		this.m_socket.onclose = (ev) => {
-			if (ev.wasClean)
-				console.log(
-					`Connection to ${this.m_endpoint} closed with code: ${ev.code}; reason: ${ev.reason}`,
-				);
-			else console.log(`Connection to ${this.m_endpoint} closed unexpectedly`);
-
-			this.try_reconnect();
+	private connect(): void {
+		if (this.reconnectTimer !== undefined) {
+			clearTimeout(this.reconnectTimer);
+			this.reconnectTimer = undefined;
+		}
+		let socket: WebSocket;
+		try {
+			socket = new WebSocket(this.endpoint, TransportWebsocket.PROTOS);
+		} catch (error) {
+			console.error(`WebSocket connection failed: ${String(error)}`);
+			this.scheduleReconnect();
+			return;
+		}
+		this.socket = socket;
+		socket.onmessage = (event) => {
+			if (this.socket !== socket || typeof event.data !== "string") return;
+			const next = this.pending.shift();
+			if (next) next(ok([event.data]));
+			else this.queued.push(event.data);
 		};
-
-		this.m_socket.onerror = () => {
-			console.log(`Connection to ${this.m_endpoint} closed due to an error.`);
-
-			this.try_reconnect();
+		socket.onerror = () => {
+			// The close event is the single reconnection trigger.
+			socket.close();
 		};
-
-		this.m_socket.onopen = () => {
-			console.log(`Connection to ${this.m_endpoint} established.`);
+		socket.onclose = () => {
+			if (this.socket !== socket) return;
+			this.socket = undefined;
+			for (const resolve of this.pending.splice(0)) {
+				resolve(err("WebSocket disconnected"));
+			}
+			this.scheduleReconnect();
 		};
+	}
 
-		this.m_socket.onmessage = (ev) => {
-			this.m_data_queue.push(ev.data as string);
-
-			void this.m_awaiting_receive.shift()?.[0](this.m_data_queue);
-			this.m_data_queue = [];
-		};
+	private scheduleReconnect(): void {
+		if (this.reconnectTimer === undefined) {
+			this.reconnectTimer = setTimeout(() => this.connect(), 1000);
+		}
 	}
 
 	public send_data(data: string): Promise<Result<void, string>> {
-		return new Promise((r) => {
-			try {
-				this.m_socket.send(data);
-				r(ok());
-			} catch (e) {
-				r(err(`Failed to send with error: ${String(e)}`));
-			}
-		});
+		if (!this.socket || this.socket.readyState !== WebSocket.OPEN) {
+			return Promise.resolve(err("WebSocket not connected"));
+		}
+		try {
+			this.socket.send(data);
+			return Promise.resolve(ok());
+		} catch (error) {
+			return Promise.resolve(err(`WebSocket send failed: ${String(error)}`));
+		}
 	}
 
 	public receive_data(): Promise<Result<string[], string>> {
-		return new Promise((resolve) => {
-			this.m_awaiting_receive.push([
-				(queue) => resolve(ok(queue)),
-				(r) => resolve(err(r)),
-			]);
-		});
-	}
-
-	private try_reconnect() {
-		for (const i of this.m_awaiting_receive) {
-			i[1]("Connection Closed");
+		if (this.queued.length > 0) {
+			return Promise.resolve(ok(this.queued.splice(0)));
 		}
-		this.m_awaiting_receive = [];
-		this.m_data_queue = [];
-
-		const wait_ms = Math.random() * 1000;
-		console.log(`Reconnecting in ${wait_ms} ms`);
-
-		setTimeout(() => this.connect(), wait_ms);
+		return new Promise((resolve) => this.pending.push(resolve));
 	}
 }
 
@@ -174,21 +162,18 @@ export class NetworkTopicStream<T extends Transport> {
 			return err(`Serialize: ${String(error)}`);
 		}
 
-		console.log("Stream message", msg);
-		console.log("Serialized: ", serialized);
-
 		this.m_transport.send_data(serialized).then(
 			(r) => {
 				if (r)
 					r.match(
 						() => undefined,
 						(e) => {
-							console.log(`Send msg error. Reason ${e}`);
+							console.error(`Failed to send topic message: ${e}`);
 						},
 					);
 			},
 			(e) => {
-				console.log(`Failed to send msg. Reason ${e}`);
+				console.error(`Failed to send topic message: ${e}`);
 			},
 		);
 
@@ -201,8 +186,6 @@ export class NetworkTopicStream<T extends Transport> {
 
 	public start() {
 		this.stop();
-		console.log("Start Receive");
-
 		this.m_receiving = new AbortController();
 		void this.get_new_msgs();
 	}
@@ -220,7 +203,7 @@ export class NetworkTopicStream<T extends Transport> {
 				try {
 					deserialized = JSON.parse(msg) as unknown;
 				} catch (error: unknown) {
-					console.log(`Deserialize: ${String(error)}`);
+					console.error(`Invalid topic message JSON: ${String(error)}`);
 					continue;
 				}
 
@@ -233,16 +216,16 @@ export class NetworkTopicStream<T extends Transport> {
 							if (this.m_msg_cb) this.m_msg_cb(msg);
 						},
 						(e) =>
-							console.log(
-								`PARSE: Error occurred whiling parsing new message: ${e}`,
-							),
+							console.error(`Invalid topic message: ${e}`),
 					);
 			}
 
-			// this is here so that if aborted the new data is discarded
+			// Each received batch is processed once. Never replay the last batch
+			// after a transport error or after a previous successful read.
+			msgs = [];
 			(await this.m_transport.receive_data()).match(
-				(m) => (msgs = m),
-				(e) => console.log(`Error while receiving. Reason: ${e}`),
+				(m) => { msgs = m; },
+				(e) => { console.error(`Failed to receive topic messages: ${e}`); },
 			);
 		}
 	}

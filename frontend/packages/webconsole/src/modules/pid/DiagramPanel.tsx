@@ -21,7 +21,7 @@ export function DiagramPanel() {
   );
   return (
     <div
-      style={{ width: "100%", height: "100%", minHeight: 500 }}>
+      style={{ width: "100%", height: "100%", minHeight: 0 }}>
       <PIDViewer
         diagram={diagram}
         presentation="symbols"

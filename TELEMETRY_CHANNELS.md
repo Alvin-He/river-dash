@@ -24,7 +24,7 @@ Newly saved named layouts include optional `telemetrySettings` alongside `layout
 - `layout/layoutConfigurations.ts`: optional telemetry settings in named layouts and portable files.
 - `telemetry/telemetrySettings.test.ts` and `layout/layoutConfigurations.test.ts`: unit cases.
 
-The current default telemetry stream is synthetic. When that stream is used, the header explicitly shows **Demo** rather than claiming verified live telemetry.
+The default data provider is synthetic. Both telemetry and graph headers explicitly show **Demo**. Other providers declare their origin as **Stream** or **Replay**; neither indicates sensor health. The AGE column remains unknown until a source-specific freshness policy exists. See [Data source integration](DATA_SOURCES.md).
 
 ## Local checks
 
@@ -32,9 +32,10 @@ From `frontend/`, after installing dependencies for your OS:
 
 ```sh
 npx tsc -p packages/webconsole/tsconfig.app.json --noEmit
-npm run lint -w webconsole
-npx vitest run packages/webconsole/src/modules/telemetry/telemetrySettings.test.ts packages/webconsole/src/layout/layoutConfigurations.test.ts
-npm run dev -w webconsole
+npm run lint -w @river-dash/webconsole
+npm run test:data -w @river-dash/webconsole
+npx vitest run packages/webconsole/src/layout/layoutConfigurations.test.ts
+npm run dev -w @river-dash/webconsole
 ```
 
 In the browser, test individual and bulk toggles, reload persistence, closing/reopening the panel, changing stream channel names, and save/load/export/import of a named layout. Verify that a 300px-wide / 190px-tall Telemetry Overview can scroll through the options without moving/resizing the dashboard module.

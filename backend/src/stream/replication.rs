@@ -135,7 +135,7 @@ impl ReplicationNode for WebsocketReplicationNode {
 							Severity::Debug,
 							LOG_TAG,
 							"WebSocket Ping: {}",
-							String::from_utf8_lossy_owned(msg.into())
+							String::from_utf8_lossy(&msg)
 						);
 					}
 					Message::Pong(_) => {}

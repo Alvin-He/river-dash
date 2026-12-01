@@ -17,7 +17,7 @@ nile-common = { git = "https://github.com/cpspacesystems/nile-common" }
 # nile-common = { path = "../../nile-common" }
 anyhow = "1.0"   # For clean error propagation
 dotenvy = "0.15" # For loading .env variables
-serde_json = "1" # Testing purposes
+serde_json = { version = "1", features = ["raw_value"] }
 tempfile = "3"   # Testing purposes (running connect() to sql)
 
 argon2 = { version = "0.5", features = ["std"] }
@@ -25,9 +25,9 @@ sha2 = "0.10"
 base64 = "0.22"
 time = "0.3"
 axum-extra = { version = "0.10", features = ["cookie"] }
-tower-http = { version = "0.6", features = ["cors"] }
 tower = { version = "0.5", features = ["util"] }
 http-body-util = "0.1"
+tower-http = { version = "0.6", features = ["cors"] }
 futures-util = "0.3.34"
 itertools = "0.15.0"
 

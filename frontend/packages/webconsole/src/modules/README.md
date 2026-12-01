@@ -8,9 +8,8 @@ implementing drag/resize behavior or duplicating the standard visual shell.
 
 - `telemetry/TelemetryModule.tsx` — raw telemetry display with an internal
   scrollable table, a **Channels** popover (per-channel show/hide, Show all,
-  Hide all), browser-local persistence, and a replaceable `TelemetryStream`
-  subscription adapter. Selections also travel with newly saved named layouts.
-  Its temporary data source is in `telemetry/demoTelemetryStream.ts`. See
+  Hide all), browser-local persistence, and source-independent reading props.
+  Selections also travel with newly saved named layouts. See
   [Telemetry controls](../../../../../TELEMETRY_CHANNELS.md) for details.
 - `time-series-graph/TimeSeriesGraphModule.tsx` — container-responsive graph
   with manual X/Y ranges, vertical wheel/drag panning, zoom, measurement
@@ -25,6 +24,8 @@ Graph and telemetry modules may now be added repeatedly from the floating
 menu. Each instance has a stable ID and its own saved channel/axis settings,
 and both types can be removed without touching fixed operational panels.
 Module counts and membership are preserved in the active and named layouts.
+Both modules receive projections of one shared data source; see
+[Data source integration](../../../../../DATA_SOURCES.md).
 
 ## Adding a new fixed module type
 

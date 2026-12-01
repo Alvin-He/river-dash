@@ -35,7 +35,7 @@ Scroll behavior only captures gestures over the **plot surface**. The module rem
 
 ## Measurements and trace appearance
 
-Every numeric channel from the supplied `GraphDataStream` is shown in **Measurements & traces**. Toggle a channel's checkbox, choose a color with the color picker, and select **Solid**, **Dashed**, **Dotted**, or **Dash-dot**. The legend displays each channel's name and unit, with a matching colored and styled swatch.
+Every numeric channel from the shared dashboard data source is shown in **Measurements & traces**. Toggle a channel's checkbox, choose a color with the color picker, and select **Solid**, **Dashed**, **Dotted**, or **Dash-dot**. The legend displays each channel's name and unit, with a matching colored and styled swatch.
 
 Selected channels currently share a **single Y-axis**. A `MIXED UNITS` warning appears when the selection spans incompatible measurement units, such as psi and kg. Hide unwanted units to get a meaningful shared scale; independent multi-unit axes are not implemented.
 
@@ -53,7 +53,8 @@ Selected channels currently share a **single Y-axis**. A `MIXED UNITS` warning a
 - `GraphPlot.tsx` — responsive SVG graph, wheel/drag/keyboard handlers.
 - `graphMath.ts` — viewport filtering, axis ticks, zoom, pan, line types.
 - `graphSettings.ts` — persistence, input validation and channel defaults.
-- `demoGraphStream.ts` — up to one hour of synthetic 1 Hz history.
+- `src/data/demoDataSource.ts` — up to one hour of synthetic 1 Hz history.
+- `toGraphSeries.ts` — numeric channel projection from a shared snapshot. See [data source integration](DATA_SOURCES.md).
 - `frontend/packages/webconsole/src/layout/layoutConfigurations.ts` — optional graph settings in portable named layouts.
 
 ## Verification instructions

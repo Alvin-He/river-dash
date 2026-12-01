@@ -4,6 +4,7 @@ import { TopicRead, TopicRW, type TopicAny } from "./topic.ts";
 import {
 	NetworkStreamMessage,
 	NetworkTopicStream,
+	TransportNothing,
 	TransportWebsocket,
 	type Transport,
 } from "./network_stream.ts";
@@ -64,7 +65,7 @@ class TopicRegistered
 		type: DataTypes_t,
 		init_or_declaration: Any,
 		init_ts?: Temporal.Instant,
-		over_the_network?: boolean,
+		over_the_network = false,
 	) {
 		this.info = {
 			name,
@@ -137,7 +138,7 @@ class TopicRegistered
 					},
 				),
 			)
-			.map((t) => new TopicRegistered(t.name, t.mode, t.type, t.declaration));
+			.map((t) => new TopicRegistered(t.name, t.mode, t.type, t.declaration, undefined, true));
 	}
 }
 TopicRegistered satisfies NetworkDeDeclare<TopicRegistered>;
@@ -224,7 +225,7 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 			} else {
 				const topic = this.m_topic_registry.get(msg.name);
 				if (topic == undefined) {
-					console.warn(`WARN: Unknown/Undeclared topic received! ${msg.name}`);
+					console.warn("WARN: Unknown/Undeclared topic received!");
 					return;
 				}
 
@@ -378,7 +379,7 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 		init_ts?: Temporal.Instant,
 		peer_mode?: TopicOpenMode_t,
 	): TopicRW<D> | void {
-		const over_network = peer_mode != undefined;
+		const over_network = peer_mode !== undefined;
 		const topic = new TopicRegistered(
 			name,
 			mode,
@@ -395,7 +396,7 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 			this.dispatchEvent(new EventTopicInitialized(topic.info));
 		}
 
-		// when topic is to be broadcasted over the network.
+		// when peer mode is specified
 		if (over_network) {
 			const peer_topic = new TopicRegistered(
 				name,
@@ -472,7 +473,6 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 
 	// called when adding a new topic to the registry
 	private declare_new_topic(entry: TopicRegistered) {
-		console.log(`Declared Topic ${entry.info.name}`);
 		this.m_topic_infos.set(entry.info.name, entry.info);
 		this.m_topic_registry.set(entry.info.name, entry);
 
@@ -616,10 +616,21 @@ export class EventTopicInitialized extends Event {
 
 /**
  * Global {@link GlobalDataTable} Instance. Use this object unless you need a custom table.
+ * Experimental stream is disabled by default and only available to local
+ * operator pages with ?experimentalStream=1 (isolated simulation only).
+ * Viewer/tunnel devices are intentionally disconnected until proper stream
+ * authorization exists at the Rust boundary.
  */
-export const GDT: GlobalDataTable<TransportWebsocket> =
-	new GlobalDataTable<TransportWebsocket>(
-		new NetworkTopicStream(
-			new TransportWebsocket(new URL("ws://127.0.0.1:9090/stream/ws")),
-		),
-	);
+function createDefaultTransport(): Transport {
+	if (typeof window !== "undefined" &&
+		["localhost", "127.0.0.1"].includes(window.location.hostname) &&
+		["5173", "4173"].includes(window.location.port) &&
+		window.location.protocol === "http:" &&
+		new URLSearchParams(window.location.search).get("experimentalStream") === "1") {
+		return new TransportWebsocket(new URL("ws://127.0.0.1:9090/stream/ws"));
+	}
+	return new TransportNothing();
+}
+
+export const GDT: GlobalDataTable<Transport> =
+	new GlobalDataTable(new NetworkTopicStream(createDefaultTransport()));

@@ -113,7 +113,7 @@ export function ValveControlModule({ isAffected = false }: { isAffected?: boolea
 
 There is **no dedicated layout context or resize API** exposed by `ModuleFrame` to its children. The public `ModuleFrame` surface is the props table above. `FloatingModule` receives callbacks from `useDashboardLayout` via `DashboardCanvas`; feature components don't currently receive those callbacks, panel dimensions, resize direction, or a `setMinSize` function.
 
-Feature modules can use normal React props/hooks and their own data adapters. For example, `TelemetryModule` accepts a readings array or stream object with `subscribe`, and the graph module accepts series or stream data. Those data contracts belong to each feature; they are not supplied by `ModuleFrame`.
+Feature modules can use normal React props/hooks and their own data adapters. `TelemetryModule` accepts `readings` and `origin`; `TimeSeriesGraphModule` accepts `series` and `origin`. `DashboardCanvas` subscribes once to the injected `DashboardDataSource` and projects its snapshot for both modules. The modules no longer select or subscribe to a concrete stream themselves. `ModuleFrame` does not supply data. See [Data source integration](DATA_SOURCES.md) for the provider contract and migration guidance.
 
 ### Where constraints actually live
 

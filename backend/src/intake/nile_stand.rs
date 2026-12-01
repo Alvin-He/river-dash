@@ -278,7 +278,9 @@ impl NileClient {
 					UNIX_EPOCH + Duration::from_micros(u.timestamp.micros()),
 				));
 			}
-			Ok(None) => {}
+			Ok(None) => {
+				tokio::time::sleep(THREAD_DEDICATED_MIN_LOOP_DELTA).await;
+			}
 			Err(e) => {
 				log!(
 					Severity::Error,

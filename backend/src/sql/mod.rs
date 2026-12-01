@@ -32,7 +32,6 @@ pub struct Database {
 pub async fn connect() -> Result<SqlitePool, sqlx::Error> {
     info!(TAG, "Connecting to database at database/data.db");
 
-    // This used to be `.ok()`, which silently swallowed I/O errors.
     if let Err(e) = std::fs::create_dir_all("database") {
         error!(TAG, "I/O error creating database directory: {}", e);
     }
@@ -66,6 +65,28 @@ pub async fn connect() -> Result<SqlitePool, sqlx::Error> {
         error!(TAG, "Failed to create configs table: {}", e);
         e
     })?;
+
+    // The branch no longer ships a database file. Initialize the existing
+    // authentication schema on fresh installs without deleting existing data.
+    sqlx::query(
+        "CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY,
+            username TEXT NOT NULL UNIQUE,
+            password_hash TEXT NOT NULL
+        )",
+    )
+    .execute(&pool)
+    .await?;
+
+    sqlx::query(
+        "CREATE TABLE IF NOT EXISTS sessions (
+            token_hash TEXT PRIMARY KEY NOT NULL,
+            user_id INTEGER NOT NULL REFERENCES users(id),
+            expires_at INTEGER NOT NULL
+        )",
+    )
+    .execute(&pool)
+    .await?;
 
     info!(TAG, "Database connected");
     Ok(pool)

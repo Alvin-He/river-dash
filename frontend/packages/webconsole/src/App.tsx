@@ -1,11 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import {
-	uiController,
-	standSimulator,
-	operatorEvents,
-} from "./controller/demoController";
-import { useStandMode } from "./controller/useStandMode";
-import { canOpenDashboard, signOutOfMockSession } from "./auth/mockAuth";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { authEvents, getAccess, SESSION_EXPIRED_EVENT, signInViewer, signOut, type AccessRole, type Credentials } from "./auth/authApi";
+import { uiController, standSimulator, operatorEvents } from "./controller/demoController";
+import { dashboardDataSource } from "./data/dashboardDataSource";
 import { ConsoleMenu } from "./components/ConsoleHeader/ConsoleMenu";
 import {
 	DashboardCanvas,
@@ -21,15 +17,15 @@ import {
 	writeLayoutConfigurations,
 } from "./layout/layoutConfigurations";
 import { LoginPage } from "./pages/LoginPage/LoginPage";
+import { ViewerAccounts } from "./components/ViewerAccounts/ViewerAccounts";
 import type { RepeatableModuleKind } from "./layout/dashboardLayout";
 import "./App.css";
-import "@river-dash/global-data-source";
-import { GDT } from "@river-dash/global-data-source";
 
 /** Existing dashboard, now available at /dashboard. */
-function DashboardPage() {
-	const [isLocked, setIsLocked] = useState(false);
-	const standMode = useStandMode(uiController);
+function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: AccessRole; onSignOut: () => void; signingOut: boolean; signOutError: string }) {
+	const [layoutLocked, setLayoutLocked] = useState(true);
+	const isOperator = role === "operator";
+	const isLocked = !isOperator || layoutLocked;
 	const [resetSequence, setResetSequence] = useState(0);
 	const consoleRef = useRef<HTMLElement>(null);
 	const canvasRef = useRef<DashboardCanvasHandle>(null);
@@ -43,6 +39,7 @@ function DashboardPage() {
 	} | null>(null);
 	const [isFullscreen, setIsFullscreen] = useState(false);
 	const [fullscreenError, setFullscreenError] = useState("");
+	const [managingAccounts, setManagingAccounts] = useState(false);
 	const fullscreenSupported =
 		typeof document.documentElement.requestFullscreen === "function" &&
 		typeof document.exitFullscreen === "function";
@@ -88,6 +85,7 @@ function DashboardPage() {
 
 	function handleSaveConfiguration(name: string): boolean {
 		try {
+			if (!isOperator) throw new Error("Viewer accounts cannot modify layouts.");
 			const snapshot = canvasRef.current?.getLayoutSnapshot();
 			if (!snapshot)
 				throw new Error("The dashboard isn't ready to save a layout yet.");
@@ -111,6 +109,7 @@ function DashboardPage() {
 
 	function handleLoadConfiguration(id: string): boolean {
 		try {
+			if (!isOperator) throw new Error("Viewer accounts cannot modify layouts.");
 			if (isLocked)
 				throw new Error(
 					"Unlock layout editing before loading a configuration.",
@@ -135,6 +134,7 @@ function DashboardPage() {
 	}
 
 	function handleDeleteConfiguration(id: string): void {
+		if (!isOperator) return;
 		const current = readLayoutConfigurations();
 		const configuration = current.find((item) => item.id === id);
 		if (
@@ -179,6 +179,7 @@ function DashboardPage() {
 
 	async function handleImportConfiguration(file: File): Promise<void> {
 		try {
+			if (!isOperator) throw new Error("Viewer accounts cannot modify layouts.");
 			if (file.size > MAX_LAYOUT_IMPORT_BYTES)
 				throw new Error("Layout file exceeds 128 KB.");
 			const { name, snapshot } = parseImportedLayoutConfiguration(
@@ -202,14 +203,11 @@ function DashboardPage() {
 
 	function handleAddModule(kind: RepeatableModuleKind): boolean {
 		try {
-			if (isLocked)
-				throw new Error("Unlock layout editing before adding modules.");
+			if (!isOperator) throw new Error("Viewer accounts cannot modify layouts.");
+			if (isLocked) throw new Error("Unlock layout editing before adding modules.");
 			const id = canvasRef.current?.addModule(kind);
 			if (!id) throw new Error("The dashboard isn't ready to add modules yet.");
-			setLayoutMessage({
-				type: "success",
-				text: `Added ${kind === "graphs" ? "time series graph" : "telemetry overview"} panel.`,
-			});
+			setLayoutMessage({ type: "success", text: `Added ${kind === "graphs" ? "time series graph" : "telemetry overview"} panel.` });
 			return true;
 		} catch (error) {
 			reportLayoutError(error);
@@ -219,15 +217,11 @@ function DashboardPage() {
 
 	function handleRemoveModule(id: string): boolean {
 		try {
-			if (isLocked)
-				throw new Error("Unlock layout editing before removing modules.");
-			if (!canvasRef.current)
-				throw new Error("The dashboard isn't ready to remove modules yet.");
+			if (!isOperator) throw new Error("Viewer accounts cannot modify layouts.");
+			if (isLocked) throw new Error("Unlock layout editing before removing modules.");
+			if (!canvasRef.current) throw new Error("The dashboard isn't ready to remove modules yet.");
 			canvasRef.current.removeModule(id);
-			setLayoutMessage({
-				type: "success",
-				text: "Module removed. Use Add module to restore it.",
-			});
+			setLayoutMessage({ type: "success", text: "Module removed. Use Add module to restore it." });
 			return true;
 		} catch (error) {
 			reportLayoutError(error);
@@ -235,23 +229,21 @@ function DashboardPage() {
 		}
 	}
 
-	function handleSignOut() {
-		signOutOfMockSession();
-		window.location.assign("/login");
-	}
-
 	return (
 		<main ref={consoleRef} className="console">
 			<ConsoleMenu
+				accessRole={role}
 				isLocked={isLocked}
-				// standMode={standMode}
 				isFullscreen={isFullscreen}
 				fullscreenSupported={fullscreenSupported}
 				fullscreenError={fullscreenError}
 				onToggleFullscreen={handleToggleFullscreen}
-				onToggleLock={() => setIsLocked((locked) => !locked)}
-				onResetLayout={() => setResetSequence((value) => value + 1)}
-				onSignOut={handleSignOut}
+				onToggleLock={isOperator ? () => setLayoutLocked((locked) => !locked) : undefined}
+				onResetLayout={isOperator ? () => setResetSequence((value) => value + 1) : undefined}
+				onManageAccounts={isOperator ? () => setManagingAccounts(true) : undefined}
+				onSignOut={!isOperator ? onSignOut : undefined}
+				signingOut={signingOut}
+				shortcutEnabled={!managingAccounts}
 				managedModules={managedModules}
 				onAddModule={handleAddModule}
 				onRemoveModule={handleRemoveModule}
@@ -264,37 +256,41 @@ function DashboardPage() {
 				onImportConfiguration={handleImportConfiguration}
 			/>
 			<DashboardCanvas
+				ref={canvasRef}
 				isLocked={isLocked}
 				resetSequence={resetSequence}
+				onModulesChange={setManagedModules}
 				controller={uiController}
 				simulator={standSimulator}
 				eventLog={operatorEvents}
+				dataSource={dashboardDataSource}
+				readOnly={!isOperator}
 			/>
+			{signOutError && <p className="auth-sign-out-error" role="alert">{signOutError}</p>}
+			{isOperator && managingAccounts && <ViewerAccounts role={role} onClose={() => setManagingAccounts(false)} />}
 		</main>
 	);
 }
 
-function RedirectToLogin() {
-	useEffect(() => {
-		window.location.replace("/login");
-	}, []);
-
-	return null;
-}
-
+type AuthStatus = "checking" | "unavailable" | "unauthenticated" | AccessRole;
 function App() {
-	if (window.location.pathname === "/dashboard") {
-		console.log(GDT);
-
-		return canOpenDashboard() ? <DashboardPage /> : <RedirectToLogin />;
-	}
-
-	if (window.location.pathname === "/login") {
-		return <LoginPage />;
-	}
-
-	// The root and unknown paths start at the login page.
-	return <RedirectToLogin />;
+	const [authStatus, setAuthStatus] = useState<AuthStatus>("checking");
+	const [authNotice, setAuthNotice] = useState("");
+	const [signingOut, setSigningOut] = useState(false);
+	const [signOutError, setSignOutError] = useState("");
+	const refreshAccess = useCallback(async (expired = false) => {
+		setAuthStatus("checking");
+		try { const role = await getAccess(); setAuthStatus(role ?? "unauthenticated"); setAuthNotice(role ? "" : expired ? "Your viewer session expired. Sign in again." : ""); }
+		catch (error) { setAuthNotice(error instanceof Error ? error.message : "Could not verify console access."); setAuthStatus("unavailable"); }
+	}, []);
+	useEffect(() => { void refreshAccess(); }, [refreshAccess]);
+	useEffect(() => { const onExpired = () => void refreshAccess(true); authEvents.addEventListener(SESSION_EXPIRED_EVENT, onExpired); return () => authEvents.removeEventListener(SESSION_EXPIRED_EVENT, onExpired); }, [refreshAccess]);
+	async function handleSignIn(credentials: Credentials) { await signInViewer(credentials); setAuthNotice(""); setAuthStatus("viewer"); }
+	async function handleSignOut() { if (signingOut || authStatus !== "viewer") return; setSigningOut(true); setSignOutError(""); try { await signOut(); setAuthStatus("unauthenticated"); } catch (error) { setSignOutError(error instanceof Error ? error.message : "Sign out failed. Please try again."); } finally { setSigningOut(false); } }
+	if (authStatus === "checking") return <main className="auth-checking" role="status">Checking dashboard access…</main>;
+	if (authStatus === "unavailable") return <main className="auth-unavailable"><section className="auth-unavailable-panel" role="alert"><h1>Cannot verify dashboard access</h1><p>{authNotice}</p><button type="button" onClick={() => void refreshAccess()}>Retry connection</button></section></main>;
+	if (authStatus === "unauthenticated") return <LoginPage onSignIn={handleSignIn} notice={authNotice} />;
+	return <DashboardPage role={authStatus} onSignOut={handleSignOut} signingOut={signingOut} signOutError={signOutError} />;
 }
 
 export default App;
