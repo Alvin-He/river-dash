@@ -7,6 +7,7 @@ All stand-controller tests are **browser-only simulations**. They do not send co
 | Level | Tool | Location | What it verifies |
 | --- | --- | --- | --- |
 | Unit | Vitest | `frontend/packages/webconsole/src/controller/*.unit.test.ts` and existing `*.test.ts` | Controller validation, mode/valve policy, fire timings, event-log limits, subscription isolation. |
+| Unit | Vitest | `frontend/packages/webconsole/src/data/dataSource.test.ts` and telemetry/graph unit tests | Shared provider snapshots, source projections, timer cleanup, settings and graph math. |
 | System | Vitest | `frontend/packages/webconsole/src/controller/UIController.system.test.ts` plus existing controller integration tests | `TopicUIController` + `MockTopicStore` + `MockStand` + event log request/response/report behavior. |
 | UI | Playwright (Chromium) | `frontend/packages/webconsole/e2e/controller.spec.ts` | The visible mode/valve panel with a real browser, operator clicks, mock rejection, reported status, and Fire form validation. |
 | Backend | Rust Test | `backend` | Unit tests on backend SQL and Auth. |
@@ -23,10 +24,11 @@ npx playwright install chromium
 npm test
 ```
 
-The full `npm test` command executes global data source tests, controller unit/system tests, and Playwright UI tests. Test scripts are defined in `frontend/package.json` and each workspace's `package.json`. To run a subset from `frontend`:
+The root frontend `npm test` command executes dashboard data tests, controller unit/system tests, LAN access tests and global data source tests. Playwright UI tests are run separately with `npm run test:ui`. Test scripts are defined in `frontend/package.json` and each workspace's `package.json`. To run a subset from `frontend`:
 
 ```sh
 npm run test:controller -w @river-dash/webconsole
+npm run test:data -w @river-dash/webconsole
 npm run test:ui -w @river-dash/webconsole
 npm run test -w @river-dash/global-data-source
 ```

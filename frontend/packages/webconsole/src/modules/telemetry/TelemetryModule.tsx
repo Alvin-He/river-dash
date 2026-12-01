@@ -8,7 +8,9 @@ import {
 	useState,
 } from "react";
 import { ModuleFrame } from "../../components/ModuleFrame";
-import { defaultReadings, demoTelemetryStream } from "./demoTelemetryStream";
+import type { DataOrigin } from "../../data/types";
+import { originLabel } from "../../data/originLabel";
+import type { TelemetryReading } from "./types";
 import {
 	isTelemetryChannelVisible,
 	parseTelemetrySettings,
@@ -21,25 +23,13 @@ import {
 import styles from "./TelemetryModule.module.css";
 import { TELEMETRY_CHANNEL_MIME } from "./channelDrag";
 
-export interface TelemetryReading {
-	name: string;
-	value: string;
-	age: string;
-}
-
-/** Adapter shape for the eventual NILE Stand stream client. */
-export interface TelemetryStream {
-	subscribe: (onReadings: (readings: TelemetryReading[]) => void) => () => void;
-}
-
 interface TelemetryModuleProps {
-	readings?: TelemetryReading[];
-	stream?: TelemetryStream;
+	readings: readonly TelemetryReading[];
+	origin: DataOrigin;
 	isAffected?: boolean;
 	storageKey?: string;
 	title?: string;
 	onRemove?: () => void;
-	canGraphChannel?: (channel: string) => boolean;
 	onChannelDragStart?: (channel: string) => void;
 	onChannelDragEnd?: () => void;
 }
@@ -56,20 +46,16 @@ export const TelemetryModule = forwardRef<
 >(function TelemetryModule(
 	{
 		readings,
-		stream,
+		origin,
 		isAffected = false,
 		storageKey,
 		title = "Telemetry overview",
 		onRemove,
-		canGraphChannel,
 		onChannelDragStart,
 		onChannelDragEnd,
 	},
 	ref,
 ) {
-	const [streamReadings, setStreamReadings] = useState<TelemetryReading[]>(
-		readings ?? defaultReadings,
-	);
 	const [settings, setSettings] = useState<TelemetrySettings>(() =>
 		readTelemetrySettings(storageKey),
 	);
@@ -90,10 +76,6 @@ export const TelemetryModule = forwardRef<
 		[settings],
 	);
 
-	useEffect(() => {
-		if (!stream) return;
-		return stream.subscribe(setStreamReadings);
-	}, [stream]);
 	useEffect(
 		() => writeTelemetrySettings(settings, storageKey),
 		[settings, storageKey],
@@ -102,18 +84,13 @@ export const TelemetryModule = forwardRef<
 		if (channelsOpen) channelsPanelRef.current?.focus();
 	}, [channelsOpen]);
 
-	const activeReadings = stream
-		? streamReadings
-		: (readings ?? defaultReadings);
 	const sortedReadings = useMemo(
 		() =>
-			[...activeReadings].sort((first, second) =>
+			[...readings].sort((first, second) =>
 				first.name.localeCompare(second.name),
 			),
-		[activeReadings],
+		[readings],
 	);
-	const usesDemoReadings =
-		stream === demoTelemetryStream || (!stream && !readings);
 	const visibleReadings = sortedReadings.filter((reading) =>
 		isTelemetryChannelVisible(settings, reading.name),
 	);
@@ -121,8 +98,8 @@ export const TelemetryModule = forwardRef<
 	return (
 		<ModuleFrame
 			title={title}
-			status={stream && !usesDemoReadings ? "live" : "idle"}
-			statusLabel={usesDemoReadings ? "Demo" : stream ? "Stream" : "Data"}
+			status="idle"
+			statusLabel={originLabel(origin)}
 			actions={
 				<>
 					<button
@@ -164,18 +141,18 @@ export const TelemetryModule = forwardRef<
 
 					{visibleReadings.map((reading) => (
 						<div
-							className={`${styles.row} ${canGraphChannel?.(reading.name) ? styles.draggableRow : ""}`}
+							className={`${styles.row} ${reading.canGraph ? styles.draggableRow : ""}`}
 							role="row"
 							key={reading.name}
 							title={
-								canGraphChannel?.(reading.name)
+								reading.canGraph
 									? `Drag ${reading.name} to a graph`
 									: reading.name
 							}
 							data-no-drag
-							draggable={canGraphChannel?.(reading.name) ?? false}
+							draggable={reading.canGraph ?? false}
 							onDragStart={(event) => {
-								if (!canGraphChannel?.(reading.name)) {
+								if (!reading.canGraph) {
 									event.preventDefault();
 									return;
 								}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { authEvents, getAccess, SESSION_EXPIRED_EVENT, signInViewer, signOut, type AccessRole, type Credentials } from "./auth/authApi";
 import { uiController, standSimulator, operatorEvents } from "./controller/demoController";
+import { dashboardDataSource } from "./data/dashboardDataSource";
 import { ConsoleMenu } from "./components/ConsoleHeader/ConsoleMenu";
 import {
 	DashboardCanvas,
@@ -262,6 +263,7 @@ function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: Ac
 				controller={uiController}
 				simulator={standSimulator}
 				eventLog={operatorEvents}
+				dataSource={dashboardDataSource}
 				readOnly={!isOperator}
 			/>
 			{signOutError && <p className="auth-sign-out-error" role="alert">{signOutError}</p>}

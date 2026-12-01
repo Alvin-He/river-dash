@@ -48,7 +48,7 @@ function createTicks(
 
 /** Auto-fit includes zero by default. The user may override this with a manual Y range. */
 export function getGraphScale(
-	points: GraphPoint[],
+	points: readonly GraphPoint[],
 	targetIntervals = 5,
 ): GraphScale {
 	let minimum = 0;
@@ -101,7 +101,7 @@ export function zoomYRange(range: AxisRange, factor: number): AxisRange {
 }
 
 export function pointsInTimeRange(
-	points: GraphPoint[],
+	points: readonly GraphPoint[],
 	start: number,
 	end: number,
 ): GraphPoint[] {
@@ -125,7 +125,7 @@ export function pointsInTimeRange(
 }
 
 export function createPolylinePoints(
-	points: GraphPoint[],
+	points: readonly GraphPoint[],
 	scale: GraphScale,
 	startTime: number,
 	endTime: number,

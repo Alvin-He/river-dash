@@ -1,6 +1,6 @@
 export interface GraphPoint {
-	timestamp: number;
-	value: number;
+	readonly timestamp: number;
+	readonly value: number;
 }
 
 export type GraphLineStyle = "solid" | "dash" | "dot" | "dash-dot";
@@ -10,10 +10,6 @@ export interface GraphSeries {
 	unit: string;
 	color: string;
 	lineStyle?: GraphLineStyle;
-	points: GraphPoint[];
+	points: readonly GraphPoint[];
 }
 
-/** Browser-facing interface for the eventual backend telemetry bridge. */
-export interface GraphDataStream {
-	subscribe: (onSeries: (series: GraphSeries[]) => void) => () => void;
-}

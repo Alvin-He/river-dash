@@ -1,7 +1,3 @@
 export { TelemetryModule } from "./TelemetryModule";
-export type {
-	TelemetryModuleHandle,
-	TelemetryReading,
-	TelemetryStream,
-} from "./TelemetryModule";
-export { demoTelemetryStream } from "./demoTelemetryStream";
+export type { TelemetryModuleHandle } from "./TelemetryModule";
+export type { TelemetryReading } from "./types";

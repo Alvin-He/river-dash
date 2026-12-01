@@ -1,5 +1,5 @@
 import {
-  forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState,
+  forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState,
 } from "react";
 import type { LayoutSnapshot } from "../../layout/layoutConfigurations";
 import {
@@ -17,7 +17,7 @@ import { OperatorEventsModule } from "../../modules/operator-events/OperatorEven
 import { PlaceholderModule } from "../../modules/placeholder";
 import { PIDModule } from "../../modules/pid/PIDModule";
 import {
-  demoTelemetryStream, TelemetryModule, type TelemetryModuleHandle,
+  TelemetryModule, type TelemetryModuleHandle,
 } from "../../modules/telemetry";
 import { TELEMETRY_SETTINGS_KEY } from "../../modules/telemetry/telemetrySettings";
 import {
@@ -25,7 +25,10 @@ import {
 } from "../../modules/time-series-graph";
 import { GRAPH_SETTINGS_KEY, type GraphSettings } from "../../modules/time-series-graph/graphSettings";
 import type { TelemetrySettings } from "../../modules/telemetry/telemetrySettings";
-import { demoGraphChannels } from "../../modules/time-series-graph/demoGraphStream";
+import type { DashboardDataSource } from "../../data/types";
+import { useDataSnapshot } from "../../data/useDataSnapshot";
+import { toTelemetryReadings } from "../../modules/telemetry/toTelemetryReadings";
+import { toGraphSeries } from "../../modules/time-series-graph/toGraphSeries";
 import styles from "./DashboardCanvas.module.css";
 
 export type ManagedModule = { id: string; kind: RepeatableModuleKind; label: string };
@@ -44,6 +47,7 @@ interface DashboardCanvasProps {
   controller: UIController;
   simulator: StandSimulator;
   eventLog: OperatorEventLog;
+  dataSource: DashboardDataSource;
   readOnly?: boolean;
 }
 
@@ -54,7 +58,10 @@ function settingsKey(id: string, kind: RepeatableModuleKind): string {
 
 /** Fixed operational panels are preserved; only graph/telemetry instances are removable. */
 export const DashboardCanvas = forwardRef<DashboardCanvasHandle, DashboardCanvasProps>(
-  function DashboardCanvas({ isLocked, resetSequence, onModulesChange, controller, simulator, eventLog, readOnly = false }, ref) {
+  function DashboardCanvas({ isLocked, resetSequence, onModulesChange, controller, simulator, eventLog, dataSource, readOnly = false }, ref) {
+    const snapshot = useDataSnapshot(dataSource);
+    const readings = useMemo(() => toTelemetryReadings(snapshot), [snapshot]);
+    const series = useMemo(() => toGraphSeries(snapshot), [snapshot]);
     const canvasRef = useRef<HTMLElement>(null);
     const graphRefs = useRef(new Map<string, TimeSeriesGraphHandle>());
     const telemetryRefs = useRef(new Map<string, TelemetryModuleHandle>());
@@ -184,6 +191,8 @@ export const DashboardCanvas = forwardRef<DashboardCanvasHandle, DashboardCanvas
             >
               {kind === "graphs" ? (
                 <TimeSeriesGraphModule
+                  series={series}
+                  origin={snapshot.origin}
                   ref={handle => {
                     if (handle) graphRefs.current.set(id, handle);
                     else graphRefs.current.delete(id);
@@ -201,12 +210,12 @@ export const DashboardCanvas = forwardRef<DashboardCanvasHandle, DashboardCanvas
                     if (handle) telemetryRefs.current.set(id, handle);
                     else telemetryRefs.current.delete(id);
                   }}
-                  stream={demoTelemetryStream}
+                  readings={readings}
+                  origin={snapshot.origin}
                   storageKey={settingsKey(id, kind)}
                   title={label}
                   onRemove={!isLocked ? () => removeInstance(id) : undefined}
                   isAffected={affectedModuleIds.has(id)}
-                  canGraphChannel={channel => demoGraphChannels.some(entry => entry.channel === channel)}
                   onChannelDragStart={setDraggedChannel}
                   onChannelDragEnd={() => setDraggedChannel(null)}
                 />

@@ -7,7 +7,8 @@ import {
 	useState,
 } from "react";
 import { ModuleFrame } from "../../components/ModuleFrame";
-import { createDemoGraphSeries, demoGraphStream } from "./demoGraphStream";
+import type { DataOrigin } from "../../data/types";
+import { originLabel } from "../../data/originLabel";
 import { GraphPlot } from "./GraphPlot";
 import {
 	getGraphScale,
@@ -33,12 +34,12 @@ import {
 } from "./graphSettings";
 import type { GraphSettings, ChannelDisplaySettings } from "./graphSettings";
 import styles from "./TimeSeriesGraphModule.module.css";
-import type { GraphDataStream, GraphLineStyle, GraphSeries } from "./types";
+import type { GraphLineStyle, GraphSeries } from "./types";
 import { TELEMETRY_CHANNEL_MIME } from "../telemetry/channelDrag";
 
 interface TimeSeriesGraphModuleProps {
-	series?: GraphSeries[];
-	stream?: GraphDataStream;
+	series: GraphSeries[];
+	origin: DataOrigin;
 	isAffected?: boolean;
 	storageKey?: string;
 	title?: string;
@@ -109,7 +110,7 @@ export const TimeSeriesGraphModule = forwardRef<
 >(function TimeSeriesGraphModule(
 	{
 		series,
-		stream = demoGraphStream,
+		origin,
 		isAffected = false,
 		storageKey,
 		title = "Time series graphs",
@@ -119,9 +120,6 @@ export const TimeSeriesGraphModule = forwardRef<
 	},
 	ref,
 ) {
-	const [streamSeries, setStreamSeries] = useState<GraphSeries[]>(
-		() => series ?? createDemoGraphSeries(),
-	);
 	const [settings, setSettings] = useState<GraphSettings>(() =>
 		readGraphSettings(undefined, storageKey),
 	);
@@ -147,13 +145,12 @@ export const TimeSeriesGraphModule = forwardRef<
 		[settings],
 	);
 
-	useEffect(() => stream?.subscribe(setStreamSeries), [stream]);
 	useEffect(
 		() => writeGraphSettings(settings, undefined, storageKey),
 		[settings, storageKey],
 	);
 
-	const availableSeries = series ?? streamSeries;
+	const availableSeries = series;
 	const latestTimestamp =
 		availableSeries.reduce((latest, current) => {
 			const last = current.points.at(-1)?.timestamp;
@@ -366,7 +363,7 @@ export const TimeSeriesGraphModule = forwardRef<
 			<ModuleFrame
 				title={title}
 				status="idle"
-				statusLabel="Demo"
+				statusLabel={originLabel(origin)}
 				actions={toolbarActions}
 				className={isAffected ? "affected-module" : ""}
 			>
