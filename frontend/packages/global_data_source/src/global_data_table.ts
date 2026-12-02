@@ -47,6 +47,24 @@ export interface TopicInfo {
 	declaration: Any;
 }
 
+/** Last successfully decoded network update, not a connectivity assertion.
+ * The wire payload is retained separately from GDT's mutable value objects.
+ */
+export interface RemoteTopicSample {
+	readonly data: unknown;
+	readonly sourceTimestampMs: number;
+	readonly sourceTimestampNs: string;
+	readonly receivedAtMs: number;
+}
+
+export interface RemoteTopicState {
+	readonly info: TopicInfo;
+	readonly sample: RemoteTopicSample | undefined;
+}
+
+/** Event emitted after a remote catalog change or successful network update. */
+export const REMOTE_TOPIC_CHANGED = "RiverDash:RemoteTopicChanged";
+
 /** internal topic tracking structure */
 class TopicRegistered
 	implements NetworkSerUpdate, NetworkDeUpdate, NetworkSerDeclare
@@ -58,6 +76,8 @@ class TopicRegistered
 	read_instances = new Array<WeakRef<TopicRead<Any>>>();
 	write_instances = 0;
 	is_local = true;
+	is_remote = false;
+	remote_sample: RemoteTopicSample | undefined;
 
 	constructor(
 		name: string,
@@ -108,12 +128,22 @@ class TopicRegistered
 
 	public network_deserialize_update(data: object): Result<void, string> {
 		return zod_parse(Topic_us, data)
-			.andThrough((t) =>
-				// ripple update topics
-				this.last_data.network_deserialize_update(t.data as object),
-			)
+			.andThrough((t) => {
+				// The protocol also permits an empty envelope. It is not a sample.
+				if (!t.ts || t.data === undefined)
+					return err("Missing topic update data or timestamp");
+				return this.last_data.network_deserialize_update(t.data as object);
+			})
 			.map((t) => {
-				// send topic update
+				// Capture the validated wire payload before publishing the update.
+				if (this.is_remote) {
+					this.remote_sample = {
+						data: t.data,
+						sourceTimestampMs: t.ts.epochMilliseconds,
+						sourceTimestampNs: t.ts.epochNanoseconds.toString(),
+						receivedAtMs: Date.now(),
+					};
+				}
 				this.last_data_ts = t.ts;
 				this.update(this.last_data, t.ts);
 			});
@@ -138,7 +168,13 @@ class TopicRegistered
 					},
 				),
 			)
-			.map((t) => new TopicRegistered(t.name, t.mode, t.type, t.declaration, undefined, true));
+			.map((t) => {
+				const topic = new TopicRegistered(
+					t.name, t.mode, t.type, t.declaration, undefined, true,
+				);
+				topic.is_remote = true;
+				return topic;
+			});
 	}
 }
 TopicRegistered satisfies NetworkDeDeclare<TopicRegistered>;
@@ -234,6 +270,8 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 					() => {
 						if (is_uninitialized)
 							this.dispatchEvent(new EventTopicInitialized(topic.info));
+						if (topic.is_remote)
+							this.dispatchEvent(new Event(REMOTE_TOPIC_CHANGED));
 					},
 					(e) => console.log(e),
 				);
@@ -451,6 +489,18 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 		return this.m_topic_infos;
 	}
 
+	/** Remote read-only declarations, excluding all locally created topics and
+	 * writable network topics. Treat returned declarations and payloads as read-only.
+	 * Sample identity changes only when a network update is accepted.
+	 */
+	public get_remote_read_topics(): readonly RemoteTopicState[] {
+		return Array.from(this.m_topic_registry.values())
+			.filter((topic) =>
+				topic.is_remote && topic.info.mode === TopicOpenMode.Read,
+			)
+			.map((topic) => ({ info: topic.info, sample: topic.remote_sample }));
+	}
+
 	// create a callback that sets a topic's data
 	private get_topic_data_setter(topic: TopicRegistered) {
 		return (data: Any, ts: Temporal.Instant) => {
@@ -473,10 +523,13 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 
 	// called when adding a new topic to the registry
 	private declare_new_topic(entry: TopicRegistered) {
+		const replacedRemote = this.m_topic_registry.get(entry.info.name)?.is_remote;
 		this.m_topic_infos.set(entry.info.name, entry.info);
 		this.m_topic_registry.set(entry.info.name, entry);
 
 		this.dispatchEvent(new EventTopicDeclared(entry.info));
+		if (entry.is_remote || replacedRemote)
+			this.dispatchEvent(new Event(REMOTE_TOPIC_CHANGED));
 	}
 }
 

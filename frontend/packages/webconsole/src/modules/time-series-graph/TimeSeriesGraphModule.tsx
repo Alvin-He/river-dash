@@ -12,6 +12,7 @@ import { originLabel } from "../../data/originLabel";
 import { GraphPlot } from "./GraphPlot";
 import {
 	getGraphScale,
+	getLatestSampleTime,
 	getManualGraphScale,
 	panYRange,
 	pointsInTimeRange,
@@ -127,7 +128,6 @@ export const TimeSeriesGraphModule = forwardRef<
 	const [settingsOpen, setSettingsOpen] = useState(false);
 	const [dragHover, setDragHover] = useState(false);
 	const [frozenLatest, setFrozenLatest] = useState<number | null>(null);
-	const [initialTimestamp] = useState(() => Date.now());
 	const [yMinimumDraft, setYMinimumDraft] = useState("");
 	const [yMaximumDraft, setYMaximumDraft] = useState("");
 	const [axisError, setAxisError] = useState("");
@@ -151,13 +151,8 @@ export const TimeSeriesGraphModule = forwardRef<
 	);
 
 	const availableSeries = series;
-	const latestTimestamp =
-		availableSeries.reduce((latest, current) => {
-			const last = current.points.at(-1)?.timestamp;
-			return typeof last === "number" && Number.isFinite(last)
-				? Math.max(latest, last)
-				: latest;
-		}, 0) || initialTimestamp;
+	const latestSampleTime = getLatestSampleTime(availableSeries);
+	const latestTimestamp = latestSampleTime ?? 0;
 	const viewEnd =
 		(frozenLatest ?? latestTimestamp) - settings.endOffsetSeconds * 1000;
 	const viewStart = viewEnd - settings.windowSeconds * 1000;
@@ -500,9 +495,12 @@ export const TimeSeriesGraphModule = forwardRef<
 								<div className={styles.buttonRow}>
 									<button
 										type="button"
+										disabled={
+											frozenLatest === null && latestSampleTime === undefined
+										}
 										onClick={() =>
 											setFrozenLatest((current) =>
-												current === null ? latestTimestamp : null,
+												current === null ? (latestSampleTime ?? null) : null,
 											)
 										}
 									>

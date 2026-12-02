@@ -1,4 +1,4 @@
-import type { GraphLineStyle, GraphPoint } from "./types";
+import type { GraphLineStyle, GraphPoint, GraphSeries } from "./types";
 
 export interface GraphScale {
 	minimum: number;
@@ -15,6 +15,19 @@ export interface AxisRange {
 export interface TimeTick {
 	position: number;
 	label: string;
+}
+
+/** Latest publisher time across all available numeric series, including zero. */
+export function getLatestSampleTime(
+	series: readonly GraphSeries[],
+): number | undefined {
+	let latest: number | undefined;
+	for (const { points } of series) {
+		const timestamp = points.at(-1)?.timestamp;
+		if (timestamp !== undefined && Number.isFinite(timestamp))
+			latest = latest === undefined ? timestamp : Math.max(latest, timestamp);
+	}
+	return latest;
 }
 
 const NICE_INTERVALS = [1, 2, 2.5, 5, 10];
@@ -122,6 +135,16 @@ export function pointsInTimeRange(
 		}
 	}
 	return selected;
+}
+
+/** Keep explicitly unavailable intervals out of rendered traces. */
+export function splitGraphSegments(points: readonly GraphPoint[]): GraphPoint[][] {
+	const segments: GraphPoint[][] = [];
+	for (const point of points) {
+		if (!segments.length || point.breakBefore) segments.push([]);
+		segments[segments.length - 1].push(point);
+	}
+	return segments;
 }
 
 export function createPolylinePoints(

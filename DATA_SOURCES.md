@@ -5,8 +5,8 @@
 The Telemetry Overview and Time Series Graphs display the same readings from a
 shared, read-only data source. Neither module generates synthetic data, opens
 network connections or depends on the Global Data Table (GDT) implementation.
-The dashboard currently uses the same eight synthetic numeric channels as before.
-This change does **not** connect the dashboard to a physical stand.
+Demo is the default source (eight synthetic numeric channels). A read-only
+GDT provider is available for isolated development and testing.
 
 ```text
 App.tsx / data/dashboardDataSource.ts (choose provider)
@@ -30,6 +30,8 @@ All source files below are relative to
 | `data/types.ts` | Source, channel, timestamp and snapshot contracts. |
 | `data/dashboardDataSource.ts` | Application's provider selection. |
 | `data/demoDataSource.ts` | Synthetic readings, bounded history and subscription lifecycle. |
+| `data/gdtDataSource.ts` | Read-only GDT adapter, bounded history and subscription lifecycle. |
+| `data/gdtChannels.ts` | Flatten declared fields and decode accepted wire values. |
 | `data/useDataSnapshot.ts` | React subscription and cleanup via `useSyncExternalStore`. |
 | `data/originLabel.ts` | Consistent, neutral source labels. |
 | `modules/telemetry/toTelemetryReadings.ts` | Convert current values into table rows. |
@@ -57,8 +59,9 @@ Each channel has a stable, unique `id` and a `unit` (empty string when no unit
 is applicable). These IDs are used in existing graph and telemetry settings,
 so do not change or reuse them for unrelated measurements. Numeric channels
 contain finite samples ordered by source timestamp (oldest first). Use
-milliseconds since the Unix epoch, not the time a component happens to render.
-Providers are responsible for mapping/validating timestamps, numbers and
+milliseconds on the source graph timeline, not the time a component happens
+to render. Samples from GDT also carry original source nanoseconds and receipt
+milliseconds. Providers are responsible for mapping/validating timestamps, numbers and
 units, including handling out-of-order input, deduplication and bounding history.
 Text and boolean channels hold their most recent sample or `null`.
 
@@ -72,16 +75,18 @@ telemetry-to-graph drag/drop no longer requires a hardcoded demo allowlist.
 This source boundary assumes providers have already validated external input;
 it is not a wire-protocol parser or a data-authentication mechanism. The table
 uses one decimal place for the demo only; real/replay numbers retain their
-normal string representation. AGE is `—` until an agreed source freshness
-policy exists. Headers show **Demo**, **Stream**, or **Replay**, never a green
-live-status claim based solely on the existence of a stream. On loss of data,
-a real provider should mark affected channels unavailable, not substitute demo
-measurements. Historical points do not assert current availability.
+normal string representation. AGE is elapsed browser receipt time in seconds
+(and `—` for no current sample or unknown receipt). It updates independently of
+topic updates and has no alarm thresholds or age-based colors. Headers show
+**Demo**, **Stream**, or **Replay**; Stream does not establish physical origin,
+connectivity or sensor health. Explicitly unavailable channels show `—` and
+retain numeric history. Silence retains last-known values and increasing age.
+Historical points do not assert current availability.
 
 ## Example: inject a different provider
 
-The example is deliberately a static replay fixture, not a live stand adapter.
-It can replace the export in `data/dashboardDataSource.ts` while testing:
+For local testing, replace the export in `data/dashboardDataSource.ts` with
+a static replay fixture:
 
 ```ts
 import type { DashboardDataSource, DataSnapshot } from "./types";
@@ -114,52 +119,135 @@ export const dashboardDataSource: DashboardDataSource = {
 An updating provider would replace its snapshot and call its subscribers after
 receiving validated samples. The app passes the chosen provider as a prop to
 `DashboardCanvas`; adding a provider does not require changing graph or telemetry
-components. There is no runtime provider picker in this patch.
+components. Source selection is configured at startup.
 
-## GDT / live integration follow-up
+## Read-only GDT integration
 
-The existing GDT is still the intended shared transport/registry for real
-River Dash data. Its documentation describes listening for topic initialization,
-opening initialized topics in `Read` mode and subscribing to update events.
-A read-only GDT adapter can implement this contract without coupling either UI
-module to GDT. Before wiring it up, agree on:
+### Enable the experimental provider
 
-- Allowed telemetry topics and stable channel IDs (including nested field paths).
-- Actual numeric types, scaling, units and timestamp/clock conversion.
-- Which declarations and updates indicate availability, disconnect and freshness.
-- Viewer/operator authorization for the telemetry transport, separate from
-  the local controller's simulated command/report topics.
-- Retention, replay and display notification cadence. Preserve raw sampling
-  timestamps; batch/coalesce display notifications where needed. The canvas
-  currently renders on each published snapshot, which is appropriate for the
-  demo's 1 Hz cadence but has not been profiled at live sampling rates.
+Run the usual local backend and frontend in separate terminals, using an isolated
+simulation or recorded fixture only. The normal dashboard URL still selects Demo.
+For the local experimental stream, use either of these URLs:
 
-No mock controller, GDT transport, hardware command, auth or backend files are
-changed by this patch. Logging and replay playback are not implemented here.
+- `http://localhost:5173/?experimentalStream=1&telemetrySource=gdt&timestampClock=monotonic`
+- `http://localhost:5173/?experimentalStream=1&telemetrySource=gdt&timestampClock=unix`
 
-## Behavior and migration
+`telemetrySource=gdt` selects the provider; `experimentalStream=1` enables the
+localhost-only GDT transport (port 9090). `timestampClock` specifies the
+publisher clock convention (`monotonic` by default, or `unix`). It is metadata
+only and does not affect plotted timestamps. Reload without the query parameters
+to return to Demo. An empty or disconnected GDT source never falls back to Demo.
 
-- Existing demo names, units, default trace styles, 1 Hz sampling and up to
-  3,601 samples (one hour) per channel are retained. One provider owns the
+The experimental stream is restricted to local testing, not production or
+viewer/tunnel access. The local-only guard is not an authorization mechanism.
+Control modules use a separate mock controller even when Stream is selected.
+
+### Input boundary
+
+`GlobalDataTable.get_remote_read_topics()` exposes network-origin declarations
+in `Read` mode only and their latest accepted wire sample, if any.
+`REMOTE_TOPIC_CHANGED` signals changes to that catalog or successful updates.
+Network decoding can mutate GDT's typed values, so the read-only API retains
+the last accepted wire payload separately. A declaration
+contains layout only; its placeholder values are never treated as measurements.
+The adapter uses a two-method `RemoteTopicReader` port and has no write API.
+Local mock topics and writable remote topics are excluded. This filter is an
+input selection policy, not an authorization boundary.
+
+GDT rejects timestamp-less or empty update envelopes as samples and accepts
+enum/ADT discriminant zero. `get_variants()` exposes variant declarations
+without selecting an active variant.
+
+### Channel mapping
+
+| GDT type | Dashboard representation |
+| --- | --- |
+| F32, F64, I16, I32, U16, U32 | Finite numeric readings and graph points |
+| I64, U64 | Exact decimal text (no lossy JavaScript number conversion) |
+| Message | Text |
+| Enum | Declared variant name, including discriminant zero |
+| Group, Record | Recursive field channels |
+| ADT | Variant-name channel plus recursively declared variant fields; inactive/missing fields are unavailable |
+
+Channel IDs are namespaced `gdt/<topic>/<field>`. Escape `~` as `~0` and `/` as
+`~1` inside names. Duplicate sibling names get `~2<index>`; ADT discriminants
+are encoded in `~4<discriminant>`, and `~3` denotes the active variant name.
+These rules avoid collisions and keep IDs stable for unchanged declarations.
+They also keep demo and GDT settings distinct. The existing graph and telemetry
+settings limits (120/240 character IDs respectively) still apply; very long paths
+can display but may not persist in saved settings. Reattach desired GDT channels
+to graphs using drag and drop; demo channel selections are not auto-mapped.
+
+No separate unit metadata is supplied by the current GDT protocol. Preserve
+names, including unit text embedded in them, but leave the unit field blank.
+Do not convert readings, assume calibration values or infer engineering units.
+
+### Timestamp and freshness semantics
+
+- `sourceTimestampNs`: the exact publisher timestamp from the GDT wire, encoded
+  as a decimal nanosecond string. The backend currently wraps the stand's
+  monotonic timestamp in an epoch-shaped value.
+- `timestamp`: publisher nanoseconds converted to graph milliseconds (including
+  fractional milliseconds, subject to JavaScript number precision). Graphs
+  compare timestamps directly, so plotted topics must share a clock domain.
+  GDT does not identify clock domains or detect clock resets. Out-of-order
+  timestamps are ignored within a declaration. After a publisher clock reset,
+  redeclare all affected topics or reload the dashboard before comparing traces.
+- `receivedAtMs`: local wall-clock time when the browser GDT accepted the frame.
+  AGE is the elapsed time since the receipt of the last displayed value, not
+  network latency or sensor age. A replayed/cached value can have a recent
+  receipt. Local wall-clock changes can affect AGE; negative ages are clamped.
+- `freshness.availability`: `not-received`, `last-known`, or `unavailable`.
+  `freshness.lastReceivedAtMs` records the last accepted topic frame, including
+  one that explicitly marks a field unavailable. The sample's receipt time
+  identifies the last displayed value.
+
+For P&ID freshness handling, see the [viewer integration](frontend/packages/webconsole/src/modules/pid/README.md).
+
+The backend does not propagate stand undeclaration or a trustworthy connection
+health signal through this API, and it may skip failed samples. Silence alone
+cannot distinguish a slow topic, a disconnected sensor, or a stopped stream.
+GDT does not declare expected update rates or distinguish real from simulated
+streams. Age-based alarms require an explicit freshness policy.
+
+### Retention and lifecycle
+
+The provider keeps up to 3,601 points and one hour of source time per numeric
+channel, whichever limit is reached first. Samples with identical graph
+timestamps replace the previous point. High-rate streams therefore retain less
+than an hour. Older source frames do not replace the last accepted value or
+reset its age. Explicit missing readings break the next graph segment; silence
+alone does not imply a gap.
+The in-memory buffer does not provide logging, replay or historical backfill.
+Redeclaration clears that topic's history. After the last dashboard subscription
+is removed, the provider stops listening; a later read/subscribe can recover
+GDT's current snapshot but not intervening samples. The underlying GDT transport remains
+active independently of the provider subscription. Snapshots remain immutable
+and identity-stable between accepted updates.
+
+## Demo and saved settings
+
+- Demo uses fixed channel names, units and default trace styles, with 1 Hz
+  sampling and up to 3,601 samples (one hour) per channel. One provider owns the
   timer/history, regardless of the number of open panels.
 - The subscription follows the dashboard lifetime, not individual panels.
   Removing/hiding panels does not interrupt the shared feed. On dashboard
   unmount the last subscription stops the timer; the demo retains its last
   bounded history until the next subscription. There is no backfill of samples
   during the unsubscribed period.
-- Saved layout and graph/telemetry settings formats and storage keys are
-  unchanged. A channel disappearing from a source does not erase its settings.
-- The previous internal `TelemetryStream` and `GraphDataStream` props and
-  `demoTelemetryStream.ts` / `demoGraphStream.ts` are removed intentionally.
-  Existing external callers, if any, must pass projected `readings` or `series`
-  and `origin` to the UI modules, or inject a `DashboardDataSource` into the
-  canvas. Only the canvas used the old streams in the supplied snapshot.
+- A channel disappearing from a source does not erase its saved layout, graph
+  or telemetry settings.
+- Pass projected `readings` or `series` and `origin` to the UI modules, or
+  inject a `DashboardDataSource` into the canvas.
 
 ## Testing
 
 From `frontend/`, after installing dependencies appropriate to your OS:
+Rebuild GDT first so its generated exports match the source.
 
 ```sh
+npm run build -w @river-dash/global-data-source -- --force
+npm run test -w @river-dash/global-data-source
 npm run test:data -w @river-dash/webconsole
 npx tsc -p packages/webconsole/tsconfig.app.json --noEmit
 npm run lint -w @river-dash/webconsole
@@ -181,3 +269,22 @@ plus the existing graph and telemetry unit tests. For browser verification:
 5. Try the static replay fixture above: headers should show **Replay**, only
    the numeric row should be draggable, and no demo channel should appear.
    An empty fixture should show no channels, not a synthetic fallback.
+
+`src/data/gdtDataSource.test.ts` exercises the read-only port and
+an in-memory GDT transport, without opening a socket. It covers discovery,
+local/writable filtering, invalid frames, zero variants, nested paths, 64-bit
+precision, clock modes, cross-topic alignment under delayed/out-of-order arrival,
+sub-millisecond timing, zero-time graph anchors, receipt age, bounds, gap markers
+and lifecycle.
+
+Additional browser checks in an isolated test environment:
+
+1. Load the GDT URL without a stand feed. Both data panels must show Stream with
+   no demo readings; the backend can be running while the catalog is empty.
+2. With an approved isolated telemetry fixture, check declaration-only rows,
+   received values, numeric drag/drop, and matching graph/table values.
+3. Stop the fixture. Values should remain last-known and AGE should increase;
+   no synthetic values or automatic stale alarms should appear.
+4. Verify re-declaration, unavailable branches, source-clock selection and
+   saved graph settings. Confirm controls still identify their mock source.
+5. Return to the default URL; confirm the demo still works independently.

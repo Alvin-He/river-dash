@@ -19,8 +19,8 @@ then run `npm install`
 
 run `npm run build` to compile all files into "./dist".
 
-You*MUST** compile before attempting to import this package. Otherwise
-the import will just not work.
+You **must** compile the package before importing it. Its `exports` map
+points to generated JavaScript in `dist/`.
 
 # Documentation
 
@@ -54,21 +54,20 @@ opened in either of 3 modes:
     multiple writers. This is your log messages and anything broad cast
     message. Using `ReadWriteMany` means that the latest timestamp may
     no longer be the latest across the entire network. You are
-    guaranteed to receive data and a timestamp associated with said
-    data. But _YOU are not guaranteed to have the latest data._ Use
+    supplied with a timestamp when an update is delivered.
+    However, _you are not guaranteed to have the latest data_. Use
     `ReadWriteMany` only when you don't care about synchronization and
     order of data.
 
 #### Why use a Topic over JS primitives or REACT mechanisms:
 
-1. All Data is replicated or sent across the entire network. That means
-   if you update a topic. It is **guaranteed** that another window open
-   or another client connected on the same backend will receive that
-   data. This means:
-   - UI can be consistent across devices
-   - Any global state will be truly global instead of just one device
-   - You don't have to worry about synchronizing windows/devices
-   - You get the ability to broadcast data to everybody (aka very useful for log messages or announcements)
+1. Network-enabled topics are propagated through the configured transport.
+   Connected peers can receive those updates, but delivery is **not guaranteed**
+   during disconnections or transport failures. This allows:
+   - UI state can be shared across connected devices
+   - Sharing application state beyond a single browser session
+   - Coordinating windows/devices through the topic transport
+   - Broadcast updates to connected peers (useful for logs or announcements)
 
 2. You don't have to worry about the representation of data. Anything
    published over a Topic is basically a direct translation of NILE-stand
@@ -76,12 +75,10 @@ opened in either of 3 modes:
    documentation), you will be providing valid data to NILE stand.
 
 3. Network Serialization/Deserialization is all handled. The topic
-   system will provide serialization and deserialization. Along with
-   data verification. So you can assume that you have valid data.
-   Unless some piece of data have additional special meaning attached,
-   such as a `Message` containing JSON data. _Note: the Topic system
-   guarantees the data will be valid, but weather or not that data
-   makes sense is up to your interpretation._
+   system performs serialization, deserialization and type/range checks.
+   These checks do **not** verify sensor integrity, freshness, physical
+   state or any application-specific meaning (such as JSON inside a
+   `Message`). Consumers must interpret the values appropriately.
 
 There are obviously some drawbacks to this architecture, namely:
 
@@ -144,6 +141,26 @@ timestamp. Then the `init_data_or_declaration` parameter will be treated
 as an valid init value. If not, then `init_data_or_declaration` will be
 treated as a declaration of what is contained in the topic. In which any
 data contained in it is treated as invalid.
+
+### Reading remote telemetry in the dashboard
+
+The webconsole supports an **opt-in, read-only** GDT data source for local
+integration tests; see [Dashboard data inputs](../../../DATA_SOURCES.md) for
+connection requirements, clock selection, and limitations. It does not enable
+hardware control.
+
+`GDT.get_remote_read_topics()` returns remote declarations in `Read` mode
+and their most recent *successfully decoded* wire samples. A topic can be
+declared before its first sample. The declaration's placeholder values are
+not measurements. Listen for `REMOTE_TOPIC_CHANGED` to refresh consumers;
+its event indicates a catalog change or accepted update, **not** verified
+connectivity or a safe/healthy sensor. The API intentionally excludes local
+and remote writable topics. Publisher timestamps are distinct from browser
+receipt times, and per-topic expected update rates are not declared.
+
+For UI work, pass the existing `GDT` singleton into a shared data adapter;
+never create a second table or a separate socket in every module.
+`TopicOpenMode` is available from the `./literals` package subpath.
 
 ### Common Usage of GDT - Topics
 

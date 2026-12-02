@@ -1,9 +1,17 @@
 import type { DataSnapshot } from "../../data/types";
 import type { TelemetryReading } from "./types";
 
+/** Age of the last accepted receipt, without freshness thresholds or colors. */
+export function formatReceiptAge(receivedAtMs: number | undefined, now: number): string {
+	if (receivedAtMs === undefined || !Number.isFinite(receivedAtMs)) return "—";
+	const seconds = Math.max(0, Math.floor((now - receivedAtMs) / 1000));
+	return `${seconds}s`;
+}
+
 /** Translate source values to display text; never manufacture a missing value. */
 export function toTelemetryReadings(
 	snapshot: DataSnapshot,
+	now = Date.now(),
 ): TelemetryReading[] {
 	return snapshot.channels.map((channel) => {
 		const sample =
@@ -19,12 +27,12 @@ export function toTelemetryReadings(
 				: typeof value === "number" && snapshot.origin === "demo"
 					? value.toFixed(1)
 					: String(value);
+		const receivedAtMs = sample?.receivedAtMs ?? (snapshot.origin === "demo" ? sample?.timestamp : undefined);
 		return {
 			name: channel.id,
 			value: channel.unit ? `${text} ${channel.unit}` : text,
-			// Freshness policy is not yet defined for the stand. A source timestamp
-			// is not, by itself, evidence of a healthy physical sensor.
-			age: "—",
+			age: formatReceiptAge(receivedAtMs, now),
+			...(receivedAtMs !== undefined ? { receivedAtMs } : {}),
 			canGraph: channel.kind === "number",
 		};
 	});

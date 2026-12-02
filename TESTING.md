@@ -7,7 +7,7 @@ All stand-controller tests are **browser-only simulations**. They do not send co
 | Level | Tool | Location | What it verifies |
 | --- | --- | --- | --- |
 | Unit | Vitest | `frontend/packages/webconsole/src/controller/*.unit.test.ts` and existing `*.test.ts` | Controller validation, mode/valve policy, fire timings, event-log limits, subscription isolation. |
-| Unit | Vitest | `frontend/packages/webconsole/src/data/dataSource.test.ts` and telemetry/graph unit tests | Shared provider snapshots, source projections, timer cleanup, settings and graph math. |
+| Unit | Vitest | `frontend/packages/webconsole/src/data/*.test.ts` and telemetry/graph unit tests | Shared provider snapshots, GDT read-only integration and validation, source projections, timer cleanup, settings and graph math. |
 | System | Vitest | `frontend/packages/webconsole/src/controller/UIController.system.test.ts` plus existing controller integration tests | `TopicUIController` + `MockTopicStore` + `MockStand` + event log request/response/report behavior. |
 | UI | Playwright (Chromium) | `frontend/packages/webconsole/e2e/controller.spec.ts` | The visible mode/valve panel with a real browser, operator clicks, mock rejection, reported status, and Fire form validation. |
 | Backend | Rust Test | `backend` | Unit tests on backend SQL and Auth. |
@@ -57,7 +57,7 @@ The test demonstrates a meaningful safety-of-display property: changing a local 
 
 ## Coverage and test behavior
 
-- **Unit:** tests cover valid/invalid stand commands, reported-mode subscriptions and cleanup, independent valve snapshots, `validateFireTiming` signed/unsigned integer boundaries, and `OperatorEventLog` ordering, bounded retention, and callbacks. Existing mode-policy tests cover transitions and SAFE exceptions.
+- **Unit:** the GDT adapter tests cover remote-only discovery, rejected wire frames, nested types, precision, source/receipt timestamps, shared-clock alignment despite receipt jitter, sub-millisecond samples, and zero-time graph anchors; the P&ID wrapper checks that unsupported silence timeouts do not become warnings. Controller tests cover valid/invalid stand commands, reported-mode subscriptions and cleanup, independent valve snapshots, `validateFireTiming` signed/unsigned integer boundaries, and `OperatorEventLog` ordering, bounded retention, and callbacks. Existing mode-policy tests cover transitions and SAFE exceptions.
 - **System:** one test sends a valve request through the controller to the mock stand, checks its acceptance does **not** change the valve report, then checks the separate report and correlated log. Another changes a mode-entry prerequisite after the request but before mock evaluation, requiring rejection. A third confirms SAFE is available with missing telemetry and does **not** imply every valve is closed.
 - **UI:** Playwright uses an explicit, deterministic development fixture containing the real React `ModeControlsModule` and `MockStandModule`, not direct React state manipulation. Tests click an Open button and the simulator's acknowledge/report buttons, verify SAFE hides manual valve controls and rejected requests do not change reported mode, and verify invalid Fire timings prevent submitting.
 
@@ -65,5 +65,5 @@ The test demonstrates a meaningful safety-of-display property: changing a local 
 
 - `MockStand` is not a real control system. There are no hardware interlock, protocol, authentication, network, timeout, or physical feedback tests. Never interpret acceptance as proof of a physical actuation.
 - Browser tests use Chromium and the test-only fixture rather than complete app login/navigation. Add end-to-end authorization and live transport contract tests when those integrations exist.
-- A full test run requires native dependencies installed for the executing OS. The supplied archive included Windows-native `rolldown` dependencies, so its copied `node_modules` cannot execute Vite/Vitest on Linux; perform a clean `npm install` first.
+- A full test run requires native dependencies installed for the executing OS. Install dependencies on the target OS rather than copying `node_modules` between platforms.
 - In CI, consider multiple browsers, accessibility checks, real connection-loss scenarios, log persistence/replay, and automated TypeScript checking (`npm run build -w @river-dash/webconsole`).

@@ -6,6 +6,7 @@ import {
 	getTickPosition,
 	getTimeTicks,
 	pointsInTimeRange,
+	splitGraphSegments,
 } from "./graphMath";
 import type { GraphScale } from "./graphMath";
 import type { GraphSeries } from "./types";
@@ -208,20 +209,18 @@ export function GraphPlot({
 								y2="100"
 							/>
 						))}
-						{series.map((currentSeries) => (
-							<polyline
-								key={currentSeries.channel}
-								className={styles.trace}
-								points={createPolylinePoints(
-									pointsInTimeRange(currentSeries.points, startTime, endTime),
-									scale,
-									startTime,
-									endTime,
-								)}
-								stroke={currentSeries.color}
-								strokeDasharray={getStrokeDasharray(currentSeries.lineStyle)}
-							/>
-						))}
+						{series.flatMap((currentSeries) =>
+							splitGraphSegments(pointsInTimeRange(currentSeries.points, startTime, endTime))
+								.map((segment, index) => (
+									<polyline
+										key={`${currentSeries.channel}:${index}`}
+										className={styles.trace}
+										points={createPolylinePoints(segment, scale, startTime, endTime)}
+										stroke={currentSeries.color}
+										strokeDasharray={getStrokeDasharray(currentSeries.lineStyle)}
+									/>
+								)),
+						)}
 					</svg>
 					<div className={styles.timeAxis} aria-hidden="true">
 						{timeTicks.map((tick) => (

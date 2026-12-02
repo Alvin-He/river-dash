@@ -1,6 +1,7 @@
 export interface GraphPoint {
 	readonly timestamp: number;
 	readonly value: number;
+	readonly breakBefore?: boolean;
 }
 
 export type GraphLineStyle = "solid" | "dash" | "dot" | "dash-dot";
