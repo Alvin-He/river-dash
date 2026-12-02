@@ -30,6 +30,7 @@ use crate::{
 		DefTypes, ImplTypes, Topic, TopicRegistry, TopicRegistryData,
 		TopicUpdate,
 	},
+	intake::command_log::{CommandLog, EntryKind},
 };
 
 pub const NILE_COMMAND_CLIENT_ADDR_TOPIC: &'static str =
@@ -238,6 +239,8 @@ pub struct NileController {
 	topic_v_o_pres: Sender<TopicUpdate>,
 	topic_v_o_run: Sender<TopicUpdate>,
 	topic_v_o_vent: Sender<TopicUpdate>,
+	// logging
+	cmd_log: Option<CommandLog>,
 }
 
 impl NileController {
@@ -346,7 +349,16 @@ impl NileController {
                     .init_network_topic(t, TopicOpenMode::Read);
                 p
             };
+
 		}
+
+		let cmd_log = match CommandLog::open() {
+			Ok(l) => Some(l),
+			Err(e) => {
+				error!(LOG_TAG, "Unable to open command log: {e}");
+				None // keep control even if logging is down
+			}
+		};
 
 		let mut this = Self {
 			client: None,
@@ -361,6 +373,7 @@ impl NileController {
 			topic_v_o_pres,
 			topic_v_o_run,
 			topic_v_o_vent,
+			cmd_log,
 		};
 
         // check if we already have an addr
@@ -419,6 +432,7 @@ impl NileController {
 
 	#[inline]
 	fn send_command_response(&self, id: &String, code: u32, message: String) {
+		self.log_entry(EntryKind::Reply, id, &code.to_string(), &message);
 		if code >= 300 {
 			error!(
 				LOG_TAG,
@@ -701,6 +715,8 @@ impl NileController {
 		match update.get_data() {
 			ImplTypes::Group(g) => match g.as_slice() {
 				[ImplTypes::Message(id), adt] => {
+					let (name, data) = describe_cmd(adt);
+					self.log_entry(EntryKind::Command, id, &name, &data);
 					self.match_cmd(id, adt);
 				}
 				_ => {
@@ -711,5 +727,65 @@ impl NileController {
 				error!(LOG_TAG, "Incorrect type of command struct");
 			}
 		}
+	}
+
+	#[inline]
+	fn log_entry(&self, kind: EntryKind, id: &str, name: &str, data: &str) {
+		if let Some(log) = &self.cmd_log {
+			if let Err(e) = log.write(kind, id, name, data) {
+				warning!(LOG_TAG, "Failed to write command log: {e}");
+			}
+		}
+	}
+}
+
+fn describe_cmd(adt: &ImplTypes) -> (String, String) {
+	use topic_def::{command as c, valve};
+
+	match adt {
+		ImplTypes::ADT(Some(c::IDX_CMD_SAFE), _) => {
+			("Safe".into(), String::new())
+		}
+
+		ImplTypes::ADT(Some(c::IDX_CMD_FIRE), params) => {
+			let data = match params.deref() {
+				ImplTypes::Group(p) => match p.as_slice() {
+					[
+						ImplTypes::U64(burn),
+						ImplTypes::I64(ign),
+						ImplTypes::I64(prop),
+					] => format!(
+						"burn_time_micros={burn};ignition_offset_micros={ign};propellants_offset_micros={prop}"
+					),
+					_ => "invalid params".into(),
+				},
+				_ => "invalid params type".into(),
+			};
+			("Fire".into(), data)
+		}
+
+		ImplTypes::ADT(Some(idx), value) => {
+			let name = match *idx {
+				c::IDX_CMD_VALVE_FUEL_PRESSURE => valve::FUEL_PRESSURE,
+				c::IDX_CMD_VALVE_FUEL_RUN => valve::FUEL_RUN,
+				c::IDX_CMD_VALVE_FUEL_VENT => valve::FUEL_VENT,
+				c::IDX_CMD_VALVE_OX_FILL => valve::OX_FILL,
+				c::IDX_CMD_VALVE_OX_PRESSURE => valve::OX_PRESSURE,
+				c::IDX_CMD_VALVE_OX_RUN => valve::OX_RUN,
+				c::IDX_CMD_VALVE_OX_VENT => valve::OX_VENT,
+				_ => return ("Unknown".into(), format!("idx={idx}")),
+			};
+			let state = match &**value {
+				ImplTypes::Enumeration(Some(s)) => match *s {
+					valve::states::IDX_OPEN => valve::states::OPEN,
+					valve::states::IDX_CLOSE => valve::states::CLOSED,
+					_ => valve::states::UNKNOWN,
+				},
+				_ => "invalid type",
+			};
+			(name.into(), state.into())
+		}
+
+		_ => ("Unknown".into(), String::new()),
 	}
 }
