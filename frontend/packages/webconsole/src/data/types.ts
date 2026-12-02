@@ -46,9 +46,18 @@ export type DiscreteChannel = Channel &
 
 export type DataChannel = NumericChannel | DiscreteChannel;
 
+/** One publisher declaration (or a single simulated feed), not individual fields. */
+export interface TelemetryFeed {
+	readonly id: string;
+	readonly lastReceivedAtMs?: number;
+	/** Explicit approved receipt-silence limit; absent for unverified/event-driven feeds. */
+	readonly maxSilenceMs?: number;
+}
+
 export interface DataSnapshot {
 	readonly origin: DataOrigin;
 	readonly channels: readonly DataChannel[];
+	readonly feeds?: readonly TelemetryFeed[];
 }
 
 /**

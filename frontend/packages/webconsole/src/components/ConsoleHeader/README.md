@@ -1,23 +1,22 @@
-# Floating console menu
+# Console menu
 
-`ConsoleMenu` replaces the old `ConsoleHeader`. It is an absolutely positioned
-sibling of `DashboardCanvas` inside `.console`. **There is no top bar and no
-reserved header height**; the dashboard surface uses the entire viewport.
-The trigger sits in the upper-right corner and the menu overlays, rather than
-reflows, draggable modules.
+`ConsoleMenu` is mounted inside the horizontal `StatusBar`. The trigger uses
+reserved bar space, while the menu overlays the canvas inward from the dock.
+When the bar is hidden, there is no floating icon or reserved space; Shift+M
+still opens the menu from the top-right corner.
 
 ## Operator interactions
 
-- Click the floating icon, or press **Shift+M**, to open/close the menu.
+- Click the menu icon or press **Shift+M** to open/close the menu.
 - Press **Escape** or click outside to close it. Escape is not prevented, so
   browsers can still exit fullscreen normally.
-- `Shift+M` is ignored while typing in a text field or editable element.
-- The **Show floating icon** and **Allow icon clicks** checkboxes are
-  independent. Both default to enabled and reset on page reload. If either or
-  both are disabled, **Shift+M still opens the menu**, so it cannot become
-  permanently inaccessible.
+- **Status bar** offers Hide/Show and Dock at top/bottom. **Shift+S** toggles the
+  bar even when it is hidden. Both shortcuts ignore typing/editing targets and
+  are suspended during account management.
 - Layout reset remains disabled while layout editing is locked. Fullscreen
   remains disabled when unsupported by the browser.
+- Dock and visibility are session preferences, reset on reload, and do not
+  affect viewer/operator access or saved layout configuration.
 
 ## Auth branch integration
 

@@ -7,6 +7,7 @@ import type {
 
 const HISTORY_LENGTH = 3601;
 const SAMPLE_INTERVAL_MS = 1000;
+const DEMO_MAX_SILENCE_MS = 5 * SAMPLE_INTERVAL_MS;
 
 const definitions = [
 	{ id: "ox_pressure", unit: "psi", baseline: 428, variation: 3.5 },
@@ -45,6 +46,13 @@ export function createDemoDataSource(): DashboardDataSource {
 			const initialTime = Date.now();
 			snapshot = {
 				origin: "demo",
+				feeds: [
+					{
+						id: "Demo telemetry",
+						lastReceivedAtMs: initialTime,
+						maxSilenceMs: DEMO_MAX_SILENCE_MS,
+					},
+				],
 				channels: definitions.map((definition): NumericChannel => ({
 					id: definition.id,
 					unit: definition.unit,
@@ -89,7 +97,17 @@ export function createDemoDataSource(): DashboardDataSource {
 				],
 			};
 		});
-		snapshot = { origin: "demo", channels };
+		snapshot = {
+			origin: "demo",
+			channels,
+			feeds: [
+				{
+					id: "Demo telemetry",
+					lastReceivedAtMs: timestamp,
+					maxSilenceMs: DEMO_MAX_SILENCE_MS,
+				},
+			],
+		};
 		for (const listener of listeners) listener();
 	}
 

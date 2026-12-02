@@ -53,7 +53,7 @@ const frame = (
 });
 
 /** Deterministic input port used to exercise the provider independently of GDT. */
-function fixture(clock: "unix" | "monotonic" = "monotonic") {
+function fixture(clock: "unix" | "monotonic" = "monotonic", limits = new Map<string, number>()) {
 	let topics: readonly RemoteTopicState[] = [];
 	const callbacks = new Set<() => void>();
 	const reader: RemoteTopicReader = {
@@ -66,7 +66,7 @@ function fixture(clock: "unix" | "monotonic" = "monotonic") {
 		},
 	};
 	return {
-		source: createGdtDataSource(reader, clock),
+		source: createGdtDataSource(reader, clock, limits),
 		publish(next: RemoteTopicState[]) {
 			topics = next;
 			for (const callback of callbacks) callback();
@@ -372,4 +372,23 @@ test("GDT decodes enum discriminant zero as a real state", () => {
 	const enumeration = new Enum().associate(0, "zero");
 	assert.equal(enumeration.network_deserialize_update({ variant: 0 }).isOk(), true);
 	assert.equal(enumeration.get_active()?.name, "zero");
+});
+
+test("status metadata uses accepted declaration receipts, not individual fields or rejected older frames", () => {
+	const f = fixture("monotonic", new Map([["pressure", 5000]]));
+	const declaration = info();
+	const stop = f.source.subscribe(() => {});
+	f.publish([{ info: declaration, sample: undefined }]);
+	assert.deepEqual(f.source.getSnapshot().feeds, [
+		{ id: "pressure", lastReceivedAtMs: undefined, maxSilenceMs: 5000 },
+	]);
+	f.publish([frame(declaration, 20, WALL, { decimal: 42 })]);
+	assert.equal(f.source.getSnapshot().feeds?.[0].lastReceivedAtMs, WALL);
+	f.publish([frame(declaration, 10, WALL + 9000, { decimal: 43 })]);
+	assert.equal(f.source.getSnapshot().feeds?.[0].lastReceivedAtMs, WALL);
+	f.publish([{ info: info(), sample: undefined }]);
+	assert.equal(f.source.getSnapshot().feeds?.[0].lastReceivedAtMs, undefined);
+	f.publish([]);
+	assert.deepEqual(f.source.getSnapshot().feeds, []);
+	stop();
 });

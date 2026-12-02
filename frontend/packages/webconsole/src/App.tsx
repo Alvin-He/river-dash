@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { authEvents, getAccess, SESSION_EXPIRED_EVENT, signInViewer, signOut, type AccessRole, type Credentials } from "./auth/authApi";
 import { uiController, standSimulator, operatorEvents } from "./controller/demoController";
 import { dashboardDataSource } from "./data/dashboardDataSource";
+import { StatusBar, type StatusBarPosition } from "./components/StatusBar/StatusBar";
 import { ConsoleMenu } from "./components/ConsoleHeader/ConsoleMenu";
+import { isTextEditingTarget } from "./components/ConsoleHeader/keyboardShortcuts";
 import {
 	DashboardCanvas,
 	type DashboardCanvasHandle,
@@ -40,6 +42,18 @@ function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: Ac
 	const [isFullscreen, setIsFullscreen] = useState(false);
 	const [fullscreenError, setFullscreenError] = useState("");
 	const [managingAccounts, setManagingAccounts] = useState(false);
+	const [statusBarVisible, setStatusBarVisible] = useState(true);
+	const [statusBarPosition, setStatusBarPosition] = useState<StatusBarPosition>("bottom");
+	const toggleStatusBar = useCallback(() => setStatusBarVisible((visible) => !visible), []);
+	useEffect(() => {
+		function onKeyDown(event: KeyboardEvent) {
+			if (managingAccounts || event.defaultPrevented || event.isComposing || event.repeat || !event.shiftKey || event.ctrlKey || event.altKey || event.metaKey || event.key.toLowerCase() !== "s" || isTextEditingTarget(event.target)) return;
+			event.preventDefault();
+			toggleStatusBar();
+		}
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, [managingAccounts, toggleStatusBar]);
 	const fullscreenSupported =
 		typeof document.documentElement.requestFullscreen === "function" &&
 		typeof document.exitFullscreen === "function";
@@ -231,7 +245,17 @@ function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: Ac
 
 	return (
 		<main ref={consoleRef} className="console">
-			<ConsoleMenu
+			<StatusBar
+				position={statusBarPosition}
+				visible={statusBarVisible}
+				dataSource={dashboardDataSource}
+				eventLog={operatorEvents}
+				consoleError={fullscreenError || signOutError || (layoutMessage?.type === "error" ? layoutMessage.text : undefined)}
+				menu={<ConsoleMenu
+				statusBarVisible={statusBarVisible}
+				statusBarPosition={statusBarPosition}
+				onToggleStatusBar={toggleStatusBar}
+				onSetStatusBarPosition={setStatusBarPosition}
 				accessRole={role}
 				isLocked={isLocked}
 				isFullscreen={isFullscreen}
@@ -254,6 +278,7 @@ function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: Ac
 				onDeleteConfiguration={handleDeleteConfiguration}
 				onExportConfiguration={handleExportConfiguration}
 				onImportConfiguration={handleImportConfiguration}
+				/>}
 			/>
 			<DashboardCanvas
 				ref={canvasRef}
@@ -266,6 +291,7 @@ function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: Ac
 				dataSource={dashboardDataSource}
 				readOnly={!isOperator}
 			/>
+			{!statusBarVisible && fullscreenError && <p className="auth-sign-out-error" role="alert">{fullscreenError}</p>}
 			{signOutError && <p className="auth-sign-out-error" role="alert">{signOutError}</p>}
 			{isOperator && managingAccounts && <ViewerAccounts role={role} onClose={() => setManagingAccounts(false)} />}
 		</main>

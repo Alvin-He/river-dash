@@ -1,16 +1,21 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { isTextEditingTarget } from "./keyboardShortcuts";
 import styles from "./ConsoleMenu.module.css";
 import type { LayoutConfiguration } from "../../layout/layoutConfigurations";
 import type { RepeatableModuleKind } from "../../layout/dashboardLayout";
+import type { StatusBarPosition } from "../StatusBar/StatusBar";
 import type { ManagedModule } from "../DashboardCanvas/DashboardCanvas";
 
 /**
- * Navigation is a floating overlay, not a header: it must never consume module
- * layout space. Optional actions let frontend-auth supply its role-aware
- * controls later without introducing an authentication dependency here.
+ * Navigation lives in the horizontal status bar; its panel overlays the canvas.
+ * When hidden, the menu remains recoverable with Shift+M.
  */
 export interface ConsoleMenuProps {
 	isLocked: boolean;
+	statusBarVisible: boolean;
+	statusBarPosition: StatusBarPosition;
+	onToggleStatusBar: () => void;
+	onSetStatusBarPosition: (position: StatusBarPosition) => void;
 	isFullscreen: boolean;
 	fullscreenSupported: boolean;
 	fullscreenError: string;
@@ -35,20 +40,12 @@ export interface ConsoleMenuProps {
 	onRemoveModule?: (id: string) => boolean;
 }
 
-/** Shortcuts must not interfere with operators typing into controls. */
-function isTextEditingTarget(target: EventTarget | null): boolean {
-	return (
-		target instanceof Element &&
-		Boolean(
-			target.closest(
-				'input:not([type="checkbox"]):not([type="radio"]), textarea, select, [contenteditable=""], [contenteditable="true"], [role="textbox"]',
-			),
-		)
-	);
-}
-
 export function ConsoleMenu({
 	isLocked,
+	statusBarVisible,
+	statusBarPosition,
+	onToggleStatusBar,
+	onSetStatusBarPosition,
 	isFullscreen,
 	fullscreenSupported,
 	fullscreenError,
@@ -73,8 +70,6 @@ export function ConsoleMenu({
 	onRemoveModule,
 }: ConsoleMenuProps) {
 	const [isOpen, setIsOpen] = useState(false);
-	const [buttonVisible, setButtonVisible] = useState(true);
-	const [buttonInteractive, setButtonInteractive] = useState(true);
 	const [layoutName, setLayoutName] = useState("");
 	const fileRef = useRef<HTMLInputElement>(null);
 	const layoutNameId = useId();
@@ -88,14 +83,14 @@ export function ConsoleMenu({
 		!isViewer && Boolean(onSaveConfiguration && onLoadConfiguration);
 	const canManageModules = !isViewer && Boolean(onAddModule && onRemoveModule);
 
-	// This shortcut always works, even when the floating icon is hidden or
-	// disabled. The user can recover the menu using Shift+M (or reload the page).
+	// Shift+M opens the menu even when the status bar is hidden.
 	useEffect(() => {
 		function onKeyDown(event: KeyboardEvent) {
-			if (!shortcutEnabled) return;
+			if (!shortcutEnabled || event.defaultPrevented || event.isComposing)
+				return;
 			if (event.key === "Escape" && isOpen) {
 				setIsOpen(false);
-				if (buttonVisible && buttonInteractive) buttonRef.current?.focus();
+				if (statusBarVisible) buttonRef.current?.focus();
 				return; // Do not cancel the browser's Escape/fullscreen behavior.
 			}
 			if (
@@ -113,7 +108,7 @@ export function ConsoleMenu({
 		}
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [isOpen, buttonVisible, buttonInteractive, shortcutEnabled]);
+	}, [isOpen, statusBarVisible, shortcutEnabled]);
 
 	useEffect(() => {
 		if (!isOpen || !shortcutEnabled) return;
@@ -136,21 +131,19 @@ export function ConsoleMenu({
 	}
 
 	return (
-		<div ref={rootRef} className={styles.root}>
-			{buttonVisible && (
+		<div
+			ref={rootRef}
+			className={`${styles.root} ${!statusBarVisible ? styles.hidden : styles[statusBarPosition]}`}
+		>
+			{statusBarVisible && (
 				<button
 					ref={buttonRef}
 					className={styles.trigger}
 					type="button"
-					disabled={!buttonInteractive}
 					aria-label="Toggle console menu (Shift+M)"
 					aria-controls={menuId}
 					aria-expanded={isOpen}
-					title={
-						buttonInteractive
-							? "Console menu (Shift+M)"
-							: "Menu button disabled — use Shift+M"
-					}
+					title="Console menu (Shift+M)"
 					onClick={() => setIsOpen((open) => !open)}
 				>
 					<svg
@@ -198,6 +191,11 @@ export function ConsoleMenu({
 
 					<div className={styles.group}>
 						<span className={styles.groupTitle}>Dashboard</span>
+						{fullscreenError && (
+							<p className={styles.error} role="alert">
+								{fullscreenError}
+							</p>
+						)}
 						{canEditLayout && (
 							<>
 								<button
@@ -241,29 +239,57 @@ export function ConsoleMenu({
 						<div className={styles.group}>
 							<span className={styles.groupTitle}>Modules</span>
 							<div className={styles.moduleAddRow}>
-								<button type="button" className={styles.smallButton} disabled={isLocked}
-									onClick={() => { if (onAddModule?.("graphs")) setIsOpen(false); }}>
+								<button
+									type="button"
+									className={styles.smallButton}
+									disabled={isLocked}
+									onClick={() => {
+										if (onAddModule?.("graphs")) setIsOpen(false);
+									}}
+								>
 									+ Time series graph
 								</button>
-								<button type="button" className={styles.smallButton} disabled={isLocked}
-									onClick={() => { if (onAddModule?.("telemetry")) setIsOpen(false); }}>
+								<button
+									type="button"
+									className={styles.smallButton}
+									disabled={isLocked}
+									onClick={() => {
+										if (onAddModule?.("telemetry")) setIsOpen(false);
+									}}
+								>
 									+ Telemetry overview
 								</button>
 							</div>
 							{managedModules.length ? (
-								<ul className={styles.savedList} aria-label="Graph and telemetry modules">
+								<ul
+									className={styles.savedList}
+									aria-label="Graph and telemetry modules"
+								>
 									{managedModules.map((module) => (
 										<li key={module.id} className={styles.savedItem}>
 											<span className={styles.savedName}>{module.label}</span>
-											<button type="button" className={styles.smallButton} disabled={isLocked}
-												aria-label={`Remove ${module.label}`} onClick={() => onRemoveModule?.(module.id)}>
+											<button
+												type="button"
+												className={styles.smallButton}
+												disabled={isLocked}
+												aria-label={`Remove ${module.label}`}
+												onClick={() => onRemoveModule?.(module.id)}
+											>
 												Remove
 											</button>
 										</li>
 									))}
 								</ul>
-							) : <p className={styles.hint}>No graph or telemetry modules. Add one above.</p>}
-							{isLocked && <p className={styles.hint}>Unlock layout editing to add or remove modules.</p>}
+							) : (
+								<p className={styles.hint}>
+									No graph or telemetry modules. Add one above.
+								</p>
+							)}
+							{isLocked && (
+								<p className={styles.hint}>
+									Unlock layout editing to add or remove modules.
+								</p>
+							)}
 						</div>
 					)}
 
@@ -427,38 +453,45 @@ export function ConsoleMenu({
 					)}
 
 					<div className={styles.group}>
-						<span className={styles.groupTitle}>Menu button</span>
-						<label className={styles.preference}>
-							<input
-								type="checkbox"
-								checked={buttonVisible}
-								onChange={(event) =>
-									setButtonVisible(event.currentTarget.checked)
-								}
-							/>
-							<span>Show floating icon</span>
-						</label>
-						<label className={styles.preference}>
-							<input
-								type="checkbox"
-								checked={buttonInteractive}
-								onChange={(event) =>
-									setButtonInteractive(event.currentTarget.checked)
-								}
-							/>
-							<span>Allow icon clicks</span>
-						</label>
+						<span className={styles.groupTitle}>Status bar</span>
+						<button
+							type="button"
+							className={styles.item}
+							onClick={() => runAction(onToggleStatusBar)}
+						>
+							<span>
+								{statusBarVisible ? "Hide status bar" : "Show status bar"}
+							</span>
+							<span className={styles.itemNote}>Shift+S</span>
+						</button>
+						<button
+							type="button"
+							className={styles.item}
+							aria-pressed={statusBarPosition === "top"}
+							onClick={() => runAction(() => onSetStatusBarPosition("top"))}
+						>
+							Dock at top{" "}
+							{statusBarPosition === "top" && (
+								<span className={styles.itemNote}>Selected</span>
+							)}
+						</button>
+						<button
+							type="button"
+							className={styles.item}
+							aria-pressed={statusBarPosition === "bottom"}
+							onClick={() => runAction(() => onSetStatusBarPosition("bottom"))}
+						>
+							Dock at bottom{" "}
+							{statusBarPosition === "bottom" && (
+								<span className={styles.itemNote}>Selected</span>
+							)}
+						</button>
 						<p className={styles.hint}>
-							Shift+M opens this menu even when the icon is hidden or disabled.
-							These options reset when the page reloads.
+							Shift+S restores the bar; Shift+M opens this menu even while
+							hidden. Preferences reset on reload.
 						</p>
 					</div>
 				</div>
-			)}
-			{fullscreenError && (
-				<p className={styles.error} role="alert">
-					{fullscreenError}
-				</p>
 			)}
 		</div>
 	);

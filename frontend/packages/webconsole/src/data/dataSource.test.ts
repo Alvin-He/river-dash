@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, test, vi } from "vitest";
 import { createDemoDataSource } from "./demoDataSource";
 import { originLabel } from "./originLabel";
 import type { DashboardDataSource, DataSnapshot } from "./types";
@@ -173,4 +173,19 @@ describe("shared demo provider", () => {
 			timestamp + 5000,
 		);
 	});
+});
+
+test("demo status metadata identifies its known simulated update schedule", () => {
+	vi.useFakeTimers();
+	vi.setSystemTime(timestamp);
+	const source = createDemoDataSource();
+	const stop = source.subscribe(() => {});
+	expect(source.getSnapshot().feeds).toEqual([
+		{ id: "Demo telemetry", lastReceivedAtMs: timestamp, maxSilenceMs: 5000 },
+	]);
+	vi.advanceTimersByTime(1000);
+	expect(source.getSnapshot().feeds?.[0].lastReceivedAtMs).toBe(
+		timestamp + 1000,
+	);
+	stop();
 });

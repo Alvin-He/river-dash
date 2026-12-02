@@ -19,12 +19,16 @@ interface TopicHistory {
 	state: RemoteTopicState;
 	channels: readonly DataChannel[];
 	lastSourceNs?: bigint;
+	lastAcceptedReceiptMs?: number;
 }
 
 const MAX_POINTS = 3601;
 const HISTORY_MS = 3_600_000;
 
-function appendSample(previous: readonly Sample<number>[], sample: Sample<number>) {
+function appendSample(
+	previous: readonly Sample<number>[],
+	sample: Sample<number>,
+) {
 	// Do not regress the latest reading or insert out-of-order publisher times.
 	const last = previous.at(-1);
 	if (last && sample.timestamp < last.timestamp) return previous;
@@ -55,10 +59,13 @@ function projectTopic(
 			? undefined
 			: Number(sourceNs / 1_000_000n) +
 				Number(sourceNs % 1_000_000n) / 1_000_000;
-	const previous = new Map(history.channels.map((channel) => [channel.id, channel]));
+	const previous = new Map(
+		history.channels.map((channel) => [channel.id, channel]),
+	);
 	return flattenGdtTopic(topic).map((field): DataChannel => {
 		const old = previous.get(field.id);
-		const lastSample = old?.kind === "number" ? old.samples.at(-1) : old?.sample;
+		const lastSample =
+			old?.kind === "number" ? old.samples.at(-1) : old?.sample;
 		// Ignore older updates for this channel, but never invent a fresh sample.
 		if (
 			timestamp !== undefined &&
@@ -98,7 +105,9 @@ function projectTopic(
 						? appendSample(samples, {
 								...metadata,
 								value: field.value,
-								...(old?.kind === "number" && !old.available && samples.length > 0
+								...(old?.kind === "number" &&
+								!old.available &&
+								samples.length > 0
 									? { breakBefore: true }
 									: {}),
 							})
@@ -120,6 +129,7 @@ function projectTopic(
 export function createGdtDataSource(
 	reader: RemoteTopicReader,
 	clock: SourceClock,
+	maxSilenceByTopic: ReadonlyMap<string, number> = new Map(),
 ): DashboardDataSource {
 	let snapshot: DataSnapshot = { origin: "live", channels: [] };
 	const histories = new Map<string, TopicHistory>();
@@ -160,6 +170,7 @@ export function createGdtDataSource(
 				continue;
 			}
 			if (sourceNs !== undefined) history.lastSourceNs = sourceNs;
+			history.lastAcceptedReceiptMs = topic.sample?.receivedAtMs;
 			history.channels = projectTopic(topic, history, clock, sourceNs);
 			history.state = topic;
 			changed = true;
@@ -167,7 +178,14 @@ export function createGdtDataSource(
 		if (changed)
 			snapshot = {
 				origin: "live",
-				channels: Array.from(histories.values()).flatMap((topic) => topic.channels),
+				channels: Array.from(histories.values()).flatMap(
+					(topic) => topic.channels,
+				),
+				feeds: Array.from(histories, ([id, history]) => ({
+					id,
+					lastReceivedAtMs: history.lastAcceptedReceiptMs,
+					maxSilenceMs: maxSilenceByTopic.get(id),
+				})),
 			};
 		return changed;
 	}

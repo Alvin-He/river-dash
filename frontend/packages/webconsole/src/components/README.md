@@ -5,8 +5,11 @@ feature modules in `../modules/` supply domain content and its internal styling.
 
 ## Responsibilities
 
-- `ConsoleMenu` — floating, keyboard-accessible dashboard menu. It replaces the top bar and provides layout/fullscreen/account controls, named save/load/export/import layout actions,
-  and independent menu-button visibility/interactivity toggles.
+- `StatusBar` — horizontal top/bottom status surface with telemetry receipt status,
+  recent command messages, and severity colors. It reserves space only when visible.
+- `ConsoleMenu` — keyboard-accessible menu inside the status bar; overlays the
+  canvas and provides layout/fullscreen/account controls, named layouts, and
+  status bar visibility/docking. Shift+M recovers it when the bar is hidden.
 - `DashboardCanvas` — viewport measurement, registration of visible panels,
   layout-hook wiring, and scrollable canvas. It does not implement geometry math.
 - `FloatingModule` — `react-rnd` positioning and all eight resize handles;
