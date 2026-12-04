@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ADT, Enum, Group, U32, DataTypes } from "@river-dash/global-data-source/types";
 import { COMMAND_TOPIC, RESPONSE_TOPIC, createPendingCommandSource, parseCommandRequest, terminalResponseId } from "./pendingCommandTracker";
 
 const request = (id: string, variant = 0, value: object = { int: 0 }) => [{ str: id }, { variant, value }];
@@ -26,10 +27,20 @@ function fixture() {
 }
 
 describe("pending command observation", () => {
-	it("decodes actual NILE request and response Group payloads", () => {
-		expect(parseCommandRequest(request("a"))).toEqual({ id: "a", label: "Safe" });
-		expect(parseCommandRequest(request("b", 7, { variant: 1 }))).toEqual({ id: "b", label: "Oxidizer run: Close" });
-		expect(parseCommandRequest(request("c", 2, { variant: 0 }))?.label).toContain("ambiguous");
+	it("decodes request labels from declared variants and correlates terminal replies", () => {
+		const action = new Enum();
+		action.associate(-7, "Open");
+		action.associate(9, "Closed");
+		const commands = new ADT();
+		commands.associate(14, "Safe", U32.from(0)._unsafeUnwrap(), DataTypes.U32);
+		commands.associate(27, "Valve_Ox_Run", action, DataTypes.Enum);
+		commands.associate(2, "Valve_Ox_Pressure", action, DataTypes.Enum);
+		const declaration = new Group();
+		declaration.add_value(commands, "command", DataTypes.ADT);
+		expect(parseCommandRequest(request("a", 14), declaration)).toEqual({ id: "a", label: "Safe" });
+		expect(parseCommandRequest(request("b", 27, { variant: 9 }), declaration)).toEqual({ id: "b", label: "Oxidizer run: Close" });
+		expect(parseCommandRequest(request("c", 2, { variant: -7 }), declaration)?.label).toContain("ambiguous");
+		expect(parseCommandRequest(request("d", 7, { variant: 1 }))).toEqual({ id: "d", label: "Command variant 7" });
 		expect(terminalResponseId(response("b", 502))).toBe("b");
 	});
 	it("starts unavailable, then tracks multiple identical requests independently", () => {

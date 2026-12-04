@@ -1,4 +1,4 @@
-/* All controls are mock-only. Keep the content scrollable in a resizable module. */
+/* Keep control and report panels scrollable in resizable modules. */
 .container {
 	display: flex;
 	flex: 1 1 auto;

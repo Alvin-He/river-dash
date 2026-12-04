@@ -31,7 +31,7 @@ impl ReplicationServer {
 		}
 	}
 
-	pub fn subscribe_incoming(&self) -> broadcast::Receiver<JSONMsg> {
+	pub fn subscribe_outgoing(&self) -> broadcast::Receiver<JSONMsg> {
 		self.channel.subscribe()
 	}
 
@@ -73,8 +73,7 @@ impl WebsocketReplicationNode {
 }
 impl ReplicationNode for WebsocketReplicationNode {
 	fn replicate_to(self, server: &ReplicationServer) {
-		let mut rep_rx = server.subscribe_incoming();
-		let rep_tx = server.publish_outgoing();
+		let mut rep_rx = server.subscribe_outgoing();
 		let server = server.clone();
 
 		let (mut tx, mut rx) = (self.tx, self.rx);
@@ -116,12 +115,12 @@ impl ReplicationNode for WebsocketReplicationNode {
 			_ = tx.close().await;
 		});
 
-		// self incoming -> outgoing
+		// The experimental browser endpoint is read-only.
 		tokio::spawn(async move {
 			while let Some(Ok(msg)) = rx.next().await {
 				match msg {
-					Message::Text(utf8_bytes) => {
-						_ = rep_tx.send(utf8_bytes);
+					Message::Text(_) => {
+						log!(Severity::Warning, LOG_TAG, "Ignoring write on read-only WebSocket stream");
 					}
 					Message::Binary(_) => {
 						log!(

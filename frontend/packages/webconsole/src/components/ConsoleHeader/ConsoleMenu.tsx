@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { isTextEditingTarget } from "./keyboardShortcuts";
 import styles from "./ConsoleMenu.module.css";
 import type { LayoutConfiguration } from "../../layout/layoutConfigurations";
@@ -26,6 +26,7 @@ export interface ConsoleMenuProps {
 	onSignOut?: () => void;
 	accessRole?: "operator" | "viewer";
 	statusLabel?: string;
+	connectionDetails?: ReactNode;
 	signingOut?: boolean;
 	shortcutEnabled?: boolean;
 	layoutConfigurations?: LayoutConfiguration[];
@@ -56,6 +57,7 @@ export function ConsoleMenu({
 	onSignOut,
 	accessRole,
 	statusLabel,
+	connectionDetails,
 	signingOut = false,
 	shortcutEnabled = true,
 	layoutConfigurations = [],
@@ -186,6 +188,13 @@ export function ConsoleMenu({
 								<span>{isViewer ? "VIEW ONLY" : "LOCAL OPERATOR"}</span>
 							)}
 							{statusLabel && <span>{statusLabel}</span>}
+						</div>
+					)}
+
+					{!isViewer && connectionDetails && (
+						<div className={styles.group}>
+							<span className={styles.groupTitle}>Stand connection</span>
+							{connectionDetails}
 						</div>
 					)}
 

@@ -40,7 +40,7 @@ Open the floating menu using **Shift+M**, unlock the layout, and use the
 same group lists current instances and offers a Remove action; an unlocked
 panel also shows a remove button in its header. At most eight panels of each
 kind may exist. These two panel types are the only removable ones: Propellant
-pressures, P&ID, Mode & Valve Control and Operator event log are fixed.
+pressures, P&ID, Mode & Valve Control and Communication log are fixed.
 
 Added panels have stable IDs (`graphs`, `graphs-1`, etc.; `telemetry`,
 `telemetry-1`, etc.). Their positions and sizes are independent, and their

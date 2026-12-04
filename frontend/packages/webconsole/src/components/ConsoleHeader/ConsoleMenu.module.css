@@ -288,3 +288,21 @@
 .moduleAddRow button {
 	flex: 1 1 120px;
 }
+
+.connectionDetails {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: 8px 12px;
+	margin: 8px;
+	font-size: 0.76rem;
+}
+
+.connectionDetails dt {
+	color: var(--color-text-secondary);
+}
+
+.connectionDetails dd {
+	margin: 0;
+	text-align: right;
+	overflow-wrap: anywhere;
+}

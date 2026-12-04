@@ -1,13 +1,13 @@
 # Testing River Dash
 
-All stand-controller tests are **browser-only simulations**. They do not send commands to NILE hardware or prove physical valve positions, even if a simulated request is accepted or marked `REPORTED`.
+Stand-controller tests use browser-only simulations or in-memory backend-format frames. They do not send commands to NILE hardware or prove physical valve positions, even if a simulated request is accepted or marked `REPORTED`.
 
 ## Tools and test levels
 
 | Level | Tool | Location | What it verifies |
 | --- | --- | --- | --- |
 | Unit | Vitest | `frontend/packages/webconsole/src/controller/*.unit.test.ts` and existing `*.test.ts` | Controller validation, mode/valve policy, fire timings, event-log limits, subscription isolation. |
-| Unit | Vitest | `frontend/packages/webconsole/src/data/*.test.ts` and telemetry/graph unit tests | Shared provider snapshots, GDT read-only integration and validation, source projections, timer cleanup, settings and graph math. |
+| Unit | Vitest | `frontend/packages/webconsole/src/data/*.test.ts` and telemetry/graph/P&ID unit tests | Shared provider snapshots, GDT read-only integration and validation, source projections, timer cleanup, settings and graph math. |
 | System | Vitest | `frontend/packages/webconsole/src/controller/UIController.system.test.ts` plus existing controller integration tests | `TopicUIController` + `MockTopicStore` + `MockStand` + event log request/response/report behavior. |
 | UI | Playwright (Chromium) | `frontend/packages/webconsole/e2e/controller.spec.ts` | The visible mode/valve panel with a real browser, operator clicks, mock rejection, reported status, and Fire form validation. |
 | Backend | Rust Test | `backend` | Unit tests on backend SQL and Auth. |
@@ -20,6 +20,7 @@ Use Node.js compatible with Vite 8 (Node 22.12+ or a later supported version) an
 ```sh
 cd frontend
 npm install
+npm run build -w @river-dash/global-data-source
 npx playwright install chromium
 npm test
 ```
@@ -43,21 +44,27 @@ cd backend
 cargo test
 ```
 
-This runs all tests on the backend. Including tests on SQL, Auth, and others systems.
+This runs backend tests, including SQL, authentication, command declaration
+consistency, retained-state bootstrap, and startup address configuration.
+Address tests check independent destinations, invalid inputs, and delivery to
+existing topic subscribers. These tests use in-memory replication channels,
+not a connected stand.
 
-## TDD: Keep reported valve snapshots separate from consumers
+## Report snapshot isolation
 
-**Requirement / bug:** The controller returned the same mutable `ValveStates` object held by the shared mock topic store. A consumer assigning `controller.getValveStates()!.OF = "OPEN"` could silently modify another consumer's latest reported snapshot **without any stand report**. The same risk existed for the subscription callback. This is especially important because operator-facing telemetry must not be confused with commands or UI state.
-
-1. **Red**: Added `UIController.unit.test.ts` test `does not let a consumer mutate a reported valve snapshot (TDD regression)`. On the original implementation it failed with `AssertionError: 'OPEN' !== 'CLOSED'`: after editing the returned object, the topic store appeared to report `OPEN`.
-2. **Green**: Changed `TopicUIController.getValveStates()` and `subscribeToValves()` to hand callers a shallow copy of the valve-state record, or `null` when no report is available. The failing regression then passed using a direct TypeScript-transpiled Node assertion runner. All valve state entries are scalar strings, so a shallow copy suffices.
-3. **Refactor / regression**: Applied the same copy-at-controller-boundary rule to both snapshot and subscription paths; added a second regression test for subscriber mutation and unsubscription. The change does not modify the topic store, stand simulator, or reported states. Kept the type-check clean.
-
-The test demonstrates a meaningful safety-of-display property: changing a local object is not a report from the mock stand. It is **not** a guarantee of authenticity or integrity of hardware telemetry.
+`UIController.unit.test.ts` verifies that consumers cannot modify the mock
+stand's stored valve state by mutating a returned snapshot or subscription
+payload. `TopicUIController` returns shallow copies because all valve state
+entries are scalar strings. The tests also verify unsubscription. This protects
+local report isolation; it does not authenticate hardware telemetry.
 
 ## Coverage and test behavior
 
-- **Unit:** the GDT adapter tests cover remote-only discovery, rejected wire frames, nested types, precision, source/receipt timestamps, shared-clock alignment despite receipt jitter, sub-millisecond samples, and zero-time graph anchors; the P&ID wrapper checks that unsupported silence timeouts do not become warnings. Controller tests cover valid/invalid stand commands, reported-mode subscriptions and cleanup, independent valve snapshots, `validateFireTiming` signed/unsigned integer boundaries, and `OperatorEventLog` ordering, bounded retention, and callbacks. Existing mode-policy tests cover transitions and SAFE exceptions.
+- **Unit:** the GDT adapter tests cover remote-only discovery, rejected wire frames, nested types, precision, source/receipt timestamps, shared-clock alignment despite receipt jitter, sub-millisecond samples, and zero-time graph anchors; the P&ID adapter tests check exact channel binding, current versus historical readings, missing values and subscription cleanup. Controller tests cover valid/invalid stand commands, reported-mode subscriptions and cleanup, independent valve snapshots, `validateFireTiming` signed/unsigned integer boundaries, and `OperatorEventLog` ordering, bounded retention, and callbacks. Existing mode-policy tests cover transitions and SAFE exceptions.
+- **Communication log:** backend-format GDT frames cover all five stand log severities, unrecognized headers, multiline messages, request/response IDs and status codes, replies without observed requests, declaration-driven command and action labels, unchanged-sample suppression, connection-report changes, history retention and subscription cleanup. Status-bar error selection and pending-command semantics remain unchanged. Controller event-log tests cover the 500-entry limit.
+- **Connection settings:** backend-format GDT frames cover read-only address declarations, independent connection reports, out-of-order updates within a declaration, new declaration clock resets, disconnect/reconnect and absence of transport writes. Address topics are excluded from telemetry discovery.
+- **NILE telemetry and P&ID:** synthetic declarations check exact operational-topic exclusions, configured sensor discovery, declared enum labels, duplicate and mislabeled valve fields, and history retention across reported stand connection loss. The diagram adapter rejects ambiguous bindings and never reuses historical points as current readings.
+- **Live monitoring:** backend-format GDT frames exercise the NILE 2.3.0 `Valve States` record, duplicate and mislabeled fields, declaration-driven enum decoding with arbitrary signed discriminants, dynamic field counts, classification, independence from command acknowledgments, stand/browser disconnects, and absence of writes.
 - **System:** one test sends a valve request through the controller to the mock stand, checks its acceptance does **not** change the valve report, then checks the separate report and correlated log. Another changes a mode-entry prerequisite after the request but before mock evaluation, requiring rejection. A third confirms SAFE is available with missing telemetry and does **not** imply every valve is closed.
 - **UI:** Playwright uses an explicit, deterministic development fixture containing the real React `ModeControlsModule` and `MockStandModule`, not direct React state manipulation. Tests click an Open button and the simulator's acknowledge/report buttons, verify SAFE hides manual valve controls and rejected requests do not change reported mode, and verify invalid Fire timings prevent submitting.
 

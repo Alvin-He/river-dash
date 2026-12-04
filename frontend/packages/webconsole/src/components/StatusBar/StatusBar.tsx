@@ -6,18 +6,15 @@ import {
 	useSyncExternalStore,
 	type ReactNode,
 } from "react";
-import {
-	mockPendingCommandSource,
-	pendingCommandSource,
-} from "../../data/pendingCommandSource";
+import type { StandProvider } from "../../controller/standProvider";
 import type { PendingCommand } from "../../data/pendingCommandTracker";
 import { standConnection, pendingSummary } from "./statusModel";
-import { statusSource } from "./statusSource";
 import styles from "./StatusBar.module.css";
 
 export type StatusBarPosition = "top" | "bottom";
 
 interface Props {
+	provider: StandProvider;
 	position: StatusBarPosition;
 	visible: boolean;
 	menu: ReactNode;
@@ -46,16 +43,10 @@ function connectionLabel(connected: boolean | undefined): string {
 	return connected ? "Connected" : "Not Connected";
 }
 
-export function StatusBar({ position, visible, menu }: Props) {
-	const snapshot = useSyncExternalStore(statusSource.subscribe, statusSource.getSnapshot);
-	const livePending = useSyncExternalStore(
-		pendingCommandSource.subscribe,
-		pendingCommandSource.getSnapshot,
-	);
-	const mockPending = useSyncExternalStore(
-		mockPendingCommandSource.subscribe,
-		mockPendingCommandSource.getSnapshot,
-	);
+export function StatusBar({ provider, position, visible, menu }: Props) {
+	const snapshot = useSyncExternalStore(provider.status.subscribe, provider.status.getSnapshot);
+	const pending = useSyncExternalStore(provider.pending.subscribe, provider.pending.getSnapshot);
+	const simulation = provider.kind === "simulation";
 	const [detailsOpen, setDetailsOpen] = useState(false);
 	const detailsRef = useRef<HTMLDivElement>(null);
 	const triggerRef = useRef<HTMLButtonElement>(null);
@@ -90,12 +81,12 @@ export function StatusBar({ position, visible, menu }: Props) {
 	}, [visible, detailsOpen]);
 
 	const connected = standConnection(snapshot.streamConnected, snapshot.commandConnected);
-	const connection = connectionLabel(connected);
+	const connection = simulation ? "Simulation" : connectionLabel(connected);
 	const connectionStyle = connected === undefined
 		? undefined
 		: connected ? styles.connected : styles.warning;
-	const pendingText = pendingSummary(mockPending, livePending);
-	const log = snapshot.latestLog;
+	const pendingText = pendingSummary(pending, provider.kind);
+	const log = simulation ? undefined : snapshot.latestLog;
 	const logText = log
 		? `${log.severity} · ${log.tag}: ${log.message}`
 		: "No error/critical log received";
@@ -113,7 +104,7 @@ export function StatusBar({ position, visible, menu }: Props) {
 			{menu}
 			{visible && (
 				<>
-					<span className={styles.connection} title="Last reported stand connection">
+					<span className={styles.connection} title={simulation ? "Simulated stand" : "Last reported stand connection"}>
 						Stand: <strong className={connectionStyle}>{connection}</strong>
 					</span>
 					<button
@@ -122,16 +113,16 @@ export function StatusBar({ position, visible, menu }: Props) {
 						className={styles.summary}
 						aria-expanded={detailsOpen}
 						aria-controls={detailsId}
-						aria-label={`Status details: Pending ${pendingText}. ${logText}`}
+						aria-label={`Status details: Pending ${pendingText}${simulation ? "" : `. ${logText}`}`}
 						onClick={() => setDetailsOpen((open) => !open)}
 					>
 						<span className={styles.pending} title={`Pending: ${pendingText}`}>
 							Pending: {pendingText}
 						</span>
-						<span className={styles.message} title={logText}>{logText}</span>
+						{!simulation && <span className={styles.message} title={logText}>{logText}</span>}
 					</button>
 					<span className={styles.srOnly} role="status">
-						Stand: {connection}. Pending: {pendingText}. {logText}
+						Stand: {connection}. Pending: {pendingText}. {!simulation && logText}
 					</span>
 					{detailsOpen && (
 						<div
@@ -141,27 +132,33 @@ export function StatusBar({ position, visible, menu }: Props) {
 							role="region"
 							aria-label="Status details"
 						>
-							<h2>Stand connection</h2>
-							<p>Last reported: {connection}</p>
-							<p>Telemetry: {connectionLabel(snapshot.streamConnected)}</p>
-							<p>Commands: {connectionLabel(snapshot.commandConnected)}</p>
-							<h2>Pending commands — Simulation</h2>
-							<PendingList commands={mockPending} emptyLabel="None" />
-							<h2>Pending commands — Live</h2>
+							<h2>Stand {simulation ? "source" : "connection"}</h2>
+							{simulation ? <p>Simulation</p> : (
+								<>
+									<p>Last reported: {connection}</p>
+									<p>Telemetry: {connectionLabel(snapshot.streamConnected)}</p>
+									<p>Commands: {connectionLabel(snapshot.commandConnected)}</p>
+								</>
+							)}
+							<h2>Pending commands</h2>
 							<PendingList
-								commands={livePending.commands}
-								emptyLabel={livePending.available ? "None observed" : "Unavailable"}
+								commands={pending.commands}
+								emptyLabel={pendingSummary(pending, provider.kind)}
 							/>
-							{livePending.commands.length > 0 && !livePending.available && (
+							{!pending.available && pending.commands.length > 0 && (
 								<p>Live updates unavailable</p>
 							)}
-							<h2>Latest error / critical log</h2>
-							{log ? (
+							{!simulation && (
 								<>
-									<p className={styles.error}>{logText}</p>
-									<p>Source time: {log.timestampMicros} µs (monotonic)</p>
+									<h2>Latest error / critical log</h2>
+									{log ? (
+										<>
+											<p className={styles.error}>{logText}</p>
+											<p>Source time: {log.timestampMicros} µs (monotonic)</p>
+										</>
+									) : <p>{logText}</p>}
 								</>
-							) : <p>{logText}</p>}
+							)}
 						</div>
 					)}
 				</>

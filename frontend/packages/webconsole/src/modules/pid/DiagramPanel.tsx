@@ -1,32 +1,20 @@
 import { useMemo } from "react";
-import {
-  PIDViewer,
-  createRiverDashSource,
-  parseDiagram
-} from "@de-nile/pid-viewer";
-import config from "@de-nile/pid-viewer/team-example";
+import { PIDViewer, parseDiagram } from "@de-nile/pid-viewer";
 import "@de-nile/pid-viewer/style.css";
-import { GDT } from "@river-dash/global-data-source";
-import { withoutUnverifiedStaleTimeout } from "./withoutUnverifiedStaleTimeout";
+import type { DashboardDataSource } from "../../data/types";
+import { createDiagramDataSource } from "./diagramDataSource";
+import config from "./team-diagram.json";
 
-// Demo bindings only. Copy config to a local JSON file and replace the bindings
-// after the telemetry topic names, units and state values are agreed.
 const diagram = parseDiagram(config);
 
-export function DiagramPanel() {
-  // Reuse the global table. A fixed silence threshold is not a sensor alarm.
+export function DiagramPanel({ dataSource }: { dataSource?: DashboardDataSource }) {
   const source = useMemo(
-    () => withoutUnverifiedStaleTimeout(createRiverDashSource(GDT, "R")),
-    []
+    () => dataSource ? createDiagramDataSource(dataSource) : undefined,
+    [dataSource],
   );
   return (
-    <div
-      style={{ width: "100%", height: "100%", minHeight: 0 }}>
-      <PIDViewer
-        diagram={diagram}
-        presentation="symbols"
-        dataSource={source}
-      />
+    <div style={{ width: "100%", height: "100%", minHeight: 0 }}>
+      <PIDViewer diagram={diagram} presentation="symbols" dataSource={source} />
     </div>
   );
 }

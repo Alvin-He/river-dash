@@ -90,12 +90,14 @@
 .message {
 	display: block;
 	line-height: 1.35;
+	white-space: pre-wrap;
 	text-align: left;
 }
 .warning {
 	border-left: 2px solid var(--color-caution);
 }
-.error {
+.error,
+.critical {
 	border-left: 2px solid #cf5858;
 }
 .empty {

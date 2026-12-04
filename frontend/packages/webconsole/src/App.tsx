@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { authEvents, getAccess, SESSION_EXPIRED_EVENT, signInViewer, signOut, type AccessRole, type Credentials } from "./auth/authApi";
-import { uiController, standSimulator, operatorEvents } from "./controller/demoController";
-import { dashboardDataSource } from "./data/dashboardDataSource";
+import { createStandProvider } from "./controller/standProvider";
 import { StatusBar, type StatusBarPosition } from "./components/StatusBar/StatusBar";
 import { ConsoleMenu } from "./components/ConsoleHeader/ConsoleMenu";
+import { StandConnectionDetails } from "./components/ConsoleHeader/StandConnectionDetails";
 import { isTextEditingTarget } from "./components/ConsoleHeader/keyboardShortcuts";
 import {
 	DashboardCanvas,
@@ -22,6 +22,8 @@ import { LoginPage } from "./pages/LoginPage/LoginPage";
 import { ViewerAccounts } from "./components/ViewerAccounts/ViewerAccounts";
 import type { RepeatableModuleKind } from "./layout/dashboardLayout";
 import "./App.css";
+
+const standProvider = createStandProvider(new URLSearchParams(window.location.search));
 
 function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: AccessRole; onSignOut: () => void; signingOut: boolean; signOutError: string }) {
 	const [layoutLocked, setLayoutLocked] = useState(true);
@@ -256,6 +258,7 @@ function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: Ac
 	return (
 		<main ref={consoleRef} className="console">
 			<StatusBar
+				provider={standProvider}
 				position={statusBarPosition}
 				visible={statusBarVisible}
 				menu={
@@ -264,6 +267,9 @@ function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: Ac
 						statusBarPosition={statusBarPosition}
 						onToggleStatusBar={toggleStatusBar}
 						onSetStatusBarPosition={setStatusBarPosition}
+						connectionDetails={isOperator && standProvider.kind === "live"
+							? <StandConnectionDetails source={standProvider.status} />
+							: undefined}
 						accessRole={role}
 						isLocked={isLocked}
 						isFullscreen={isFullscreen}
@@ -294,10 +300,7 @@ function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: Ac
 				isLocked={isLocked}
 				resetSequence={resetSequence}
 				onModulesChange={setManagedModules}
-				controller={uiController}
-				simulator={standSimulator}
-				eventLog={operatorEvents}
-				dataSource={dashboardDataSource}
+				provider={standProvider}
 				readOnly={!isOperator}
 			/>
 			{fullscreenError && <p className="auth-sign-out-error" role="alert">{fullscreenError}</p>}

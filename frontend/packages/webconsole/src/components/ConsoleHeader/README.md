@@ -33,6 +33,19 @@ Operational status belongs to the [status bar](../StatusBar/README.md); a
 persistent critical-alarm surface remains a separate requirement. Telemetry
 rates must be based on verified declarations rather than hardcoded labels.
 
+## Stand connection
+
+Live operator sessions include a read-only **Stand connection** group. It
+shows the configured telemetry and command destinations separately from their
+last-reported connection states. Missing reports are shown as Not reported or
+Unknown, and cached addresses are cleared on browser disconnect. Simulation and
+viewer sessions do not show this group.
+
+The group consumes the selected provider's status snapshot. Destinations are
+configured in the backend's process environment, not by the menu. See
+[stand connection configuration](../../../../../../DATA_SOURCES.md#stand-connection-configuration).
+Browser address writes are not supported by the read-only transport.
+
 ## Saved layouts
 
 The **Saved layouts** group appears when optional `onSaveConfiguration` and
