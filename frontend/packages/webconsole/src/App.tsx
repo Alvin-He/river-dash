@@ -23,7 +23,6 @@ import { ViewerAccounts } from "./components/ViewerAccounts/ViewerAccounts";
 import type { RepeatableModuleKind } from "./layout/dashboardLayout";
 import "./App.css";
 
-/** Existing dashboard, now available at /dashboard. */
 function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: AccessRole; onSignOut: () => void; signingOut: boolean; signOutError: string }) {
 	const [layoutLocked, setLayoutLocked] = useState(true);
 	const isOperator = role === "operator";
@@ -47,7 +46,18 @@ function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: Ac
 	const toggleStatusBar = useCallback(() => setStatusBarVisible((visible) => !visible), []);
 	useEffect(() => {
 		function onKeyDown(event: KeyboardEvent) {
-			if (managingAccounts || event.defaultPrevented || event.isComposing || event.repeat || !event.shiftKey || event.ctrlKey || event.altKey || event.metaKey || event.key.toLowerCase() !== "s" || isTextEditingTarget(event.target)) return;
+			if (
+				managingAccounts ||
+				event.defaultPrevented ||
+				event.isComposing ||
+				event.repeat ||
+				!event.shiftKey ||
+				event.ctrlKey ||
+				event.altKey ||
+				event.metaKey ||
+				event.key.toLowerCase() !== "s" ||
+				isTextEditingTarget(event.target)
+			) return;
 			event.preventDefault();
 			toggleStatusBar();
 		}
@@ -248,37 +258,36 @@ function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: Ac
 			<StatusBar
 				position={statusBarPosition}
 				visible={statusBarVisible}
-				dataSource={dashboardDataSource}
-				eventLog={operatorEvents}
-				consoleError={fullscreenError || signOutError || (layoutMessage?.type === "error" ? layoutMessage.text : undefined)}
-				menu={<ConsoleMenu
-				statusBarVisible={statusBarVisible}
-				statusBarPosition={statusBarPosition}
-				onToggleStatusBar={toggleStatusBar}
-				onSetStatusBarPosition={setStatusBarPosition}
-				accessRole={role}
-				isLocked={isLocked}
-				isFullscreen={isFullscreen}
-				fullscreenSupported={fullscreenSupported}
-				fullscreenError={fullscreenError}
-				onToggleFullscreen={handleToggleFullscreen}
-				onToggleLock={isOperator ? () => setLayoutLocked((locked) => !locked) : undefined}
-				onResetLayout={isOperator ? () => setResetSequence((value) => value + 1) : undefined}
-				onManageAccounts={isOperator ? () => setManagingAccounts(true) : undefined}
-				onSignOut={!isOperator ? onSignOut : undefined}
-				signingOut={signingOut}
-				shortcutEnabled={!managingAccounts}
-				managedModules={managedModules}
-				onAddModule={handleAddModule}
-				onRemoveModule={handleRemoveModule}
-				layoutConfigurations={layoutConfigurations}
-				layoutMessage={layoutMessage}
-				onSaveConfiguration={handleSaveConfiguration}
-				onLoadConfiguration={handleLoadConfiguration}
-				onDeleteConfiguration={handleDeleteConfiguration}
-				onExportConfiguration={handleExportConfiguration}
-				onImportConfiguration={handleImportConfiguration}
-				/>}
+				menu={
+					<ConsoleMenu
+						statusBarVisible={statusBarVisible}
+						statusBarPosition={statusBarPosition}
+						onToggleStatusBar={toggleStatusBar}
+						onSetStatusBarPosition={setStatusBarPosition}
+						accessRole={role}
+						isLocked={isLocked}
+						isFullscreen={isFullscreen}
+						fullscreenSupported={fullscreenSupported}
+						fullscreenError={fullscreenError}
+						onToggleFullscreen={handleToggleFullscreen}
+						onToggleLock={isOperator ? () => setLayoutLocked((locked) => !locked) : undefined}
+						onResetLayout={isOperator ? () => setResetSequence((value) => value + 1) : undefined}
+						onManageAccounts={isOperator ? () => setManagingAccounts(true) : undefined}
+						onSignOut={!isOperator ? onSignOut : undefined}
+						signingOut={signingOut}
+						shortcutEnabled={!managingAccounts}
+						managedModules={managedModules}
+						onAddModule={handleAddModule}
+						onRemoveModule={handleRemoveModule}
+						layoutConfigurations={layoutConfigurations}
+						layoutMessage={layoutMessage}
+						onSaveConfiguration={handleSaveConfiguration}
+						onLoadConfiguration={handleLoadConfiguration}
+						onDeleteConfiguration={handleDeleteConfiguration}
+						onExportConfiguration={handleExportConfiguration}
+						onImportConfiguration={handleImportConfiguration}
+					/>
+				}
 			/>
 			<DashboardCanvas
 				ref={canvasRef}
@@ -291,7 +300,7 @@ function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: Ac
 				dataSource={dashboardDataSource}
 				readOnly={!isOperator}
 			/>
-			{!statusBarVisible && fullscreenError && <p className="auth-sign-out-error" role="alert">{fullscreenError}</p>}
+			{fullscreenError && <p className="auth-sign-out-error" role="alert">{fullscreenError}</p>}
 			{signOutError && <p className="auth-sign-out-error" role="alert">{signOutError}</p>}
 			{isOperator && managingAccounts && <ViewerAccounts role={role} onClose={() => setManagingAccounts(false)} />}
 		</main>

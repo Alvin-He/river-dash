@@ -18,26 +18,20 @@ still opens the menu from the top-right corner.
 - Dock and visibility are session preferences, reset on reload, and do not
   affect viewer/operator access or saved layout configuration.
 
-## Auth branch integration
+## Access and status
 
-The menu does not import authentication or controller code. `App.tsx` in the UI
-branch passes the existing layout, fullscreen, and mock sign-out callbacks.
-When bringing the auth branch forward, pass these optional props:
+`App.tsx` supplies layout, fullscreen, and account callbacks. The menu does
+not import authentication or controller code.
 
-- `accessRole="viewer" | "operator"`: hides layout editing and account
-  management for view-only sessions.
-- `onManageAccounts`: adds **Viewer management** for operators only.
-- `onSignOut`, `signingOut`: shows the existing sign-out action (supply only
-  where the auth branch allows sign-out).
-- `statusLabel`: displays an authoritative, noninteractive status label in
-  the menu. **Actual hardware mode, safety status, and critical warnings
-  should also stay persistently visible in a dedicated status surface, not
-  solely in this menu.**
+- `accessRole` controls visibility of layout editing and account management.
+- `onManageAccounts` exposes viewer management to operators.
+- `onSignOut` and `signingOut` control the sign-out action when available.
+- `statusLabel` accepts an optional authoritative, noninteractive label.
 
-Do not restore the old `LIVE · 24.8 Hz` string: it was hardcoded in the UI
-branch and does not represent verified telemetry. Likewise, `Shift+M` must not
-interfere with operator text inputs, and presentation-level role checks do
-not replace server-side authorization.
+Presentation-level access checks do not replace server-side authorization.
+Operational status belongs to the [status bar](../StatusBar/README.md); a
+persistent critical-alarm surface remains a separate requirement. Telemetry
+rates must be based on verified declarations rather than hardcoded labels.
 
 ## Saved layouts
 

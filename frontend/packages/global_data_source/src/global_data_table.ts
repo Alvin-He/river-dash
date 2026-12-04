@@ -501,6 +501,14 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 			.map((topic) => ({ info: topic.info, sample: topic.remote_sample }));
 	}
 
+	/** Read an explicitly named remote sample, including RWM log topics.
+	 * This accessor exposes no write handle and does not change transport access.
+	 */
+	public get_remote_topic(name: string): RemoteTopicState | undefined {
+		const topic = this.m_topic_registry.get(name);
+		return topic?.is_remote ? { info: topic.info, sample: topic.remote_sample } : undefined;
+	}
+
 	// create a callback that sets a topic's data
 	private get_topic_data_setter(topic: TopicRegistered) {
 		return (data: Any, ts: Temporal.Instant) => {

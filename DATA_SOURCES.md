@@ -290,7 +290,7 @@ Additional browser checks in an isolated test environment:
 5. Return to the default URL; confirm the demo still works independently.
 
 
-## Status bar receipt metadata
+## Optional telemetry receipt metadata
 
 `DataSnapshot.feeds` is optional metadata describing one declared publisher topic
 (or the single simulated feed). It is independent of flattened channel fields,
@@ -302,4 +302,6 @@ per-topic limits to `streamSilenceLimits` in `data/dashboardDataSource.ts`; the
 map is intentionally empty by default. Demo has a known 1 s generation schedule
 and a demo-only 5 s silence limit. Replay does not generate stale alarms. A
 missing sample, unavailable receipt clock, or unconfigured limit never implies
-freshness or stand health. See `components/StatusBar/README.md` in the webconsole.
+freshness or stand health. Operational status is independent of telemetry freshness. See the
+[status bar documentation](frontend/packages/webconsole/src/components/StatusBar/README.md)
+for connection reports, command tracking, and logs.

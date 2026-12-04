@@ -3,8 +3,8 @@ import { createDemoDataSource } from "./demoDataSource";
 import { createGdtDataSource } from "./gdtDataSource";
 import type { DashboardDataSource } from "./types";
 
-// Only add verified periodic declarations here, with an approved maximum
-// receipt-silence interval in milliseconds. Never infer limits from field names.
+// Verified maximum receipt intervals (milliseconds), keyed by topic.
+// An empty map leaves stream freshness thresholds unspecified.
 const streamSilenceLimits = new Map<string, number>();
 
 // Explicit opt-in; the existing GDT transport retains its own localhost-only

@@ -5,8 +5,8 @@ feature modules in `../modules/` supply domain content and its internal styling.
 
 ## Responsibilities
 
-- `StatusBar` — horizontal top/bottom status surface with telemetry receipt status,
-  recent command messages, and severity colors. It reserves space only when visible.
+- `StatusBar` — horizontal top/bottom status surface with backend stand connection,
+  pending commands, and the latest error/critical log. It reserves space only when visible.
 - `ConsoleMenu` — keyboard-accessible menu inside the status bar; overlays the
   canvas and provides layout/fullscreen/account controls, named layouts, and
   status bar visibility/docking. Shift+M recovers it when the bar is hidden.

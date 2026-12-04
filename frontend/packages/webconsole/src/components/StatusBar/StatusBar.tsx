@@ -2,21 +2,18 @@ import {
 	useCallback,
 	useEffect,
 	useId,
-	useMemo,
 	useRef,
 	useState,
 	useSyncExternalStore,
 	type ReactNode,
 } from "react";
-import type { DashboardDataSource } from "../../data/types";
-import { originLabel } from "../../data/originLabel";
-import type { OperatorEventLog } from "../../controller/OperatorEventLog";
 import {
-	formatAge,
-	relevantEvents,
-	statusSeverity,
-	summarizeTelemetry,
-} from "./statusModel";
+	mockPendingCommandSource,
+	pendingCommandSource,
+} from "../../data/pendingCommandSource";
+import type { PendingCommand } from "../../data/pendingCommandTracker";
+import { currentStatus, pendingSummary } from "./statusModel";
+import { statusSource } from "./statusSource";
 import styles from "./StatusBar.module.css";
 
 export type StatusBarPosition = "top" | "bottom";
@@ -24,49 +21,50 @@ export type StatusBarPosition = "top" | "bottom";
 interface Props {
 	position: StatusBarPosition;
 	visible: boolean;
-	dataSource: DashboardDataSource;
-	eventLog: OperatorEventLog;
-	consoleError?: string;
 	menu: ReactNode;
 }
 
-const stateLabels = {
-	waiting: "Awaiting first sample",
-	unmonitored: "No verified silence limit",
-	current: "Within receipt limit",
-	stale: "Stale receipt",
-	unknown: "Receipt time unknown",
-};
+function PendingList({ commands, emptyLabel }: {
+	commands: readonly PendingCommand[];
+	emptyLabel: string;
+}) {
+	if (commands.length === 0) return <p>{emptyLabel}</p>;
 
-export function StatusBar({
-	position,
-	visible,
-	dataSource,
-	eventLog,
-	consoleError,
-	menu,
-}: Props) {
+	return (
+		<ul>
+			{commands.map((command) => (
+				<li key={command.id}>
+					<strong>{command.label}</strong>
+					<small>ID: {command.id}</small>
+				</li>
+			))}
+		</ul>
+	);
+}
+
+export function StatusBar({ position, visible, menu }: Props) {
 	const [now, setNow] = useState(Date.now);
-	const subscribeData = useCallback(
-		(listener: () => void) =>
-			dataSource.subscribe(() => {
-				setNow(Date.now());
-				listener();
-			}),
-		[dataSource],
+	const subscribe = useCallback((listener: () => void) => {
+		return statusSource.subscribe(() => {
+			setNow(Date.now());
+			listener();
+		});
+	}, []);
+	const snapshot = useSyncExternalStore(subscribe, statusSource.getSnapshot);
+	const livePending = useSyncExternalStore(
+		pendingCommandSource.subscribe,
+		pendingCommandSource.getSnapshot,
 	);
-	const getData = useCallback(() => dataSource.getSnapshot(), [dataSource]);
-	const snapshot = useSyncExternalStore(subscribeData, getData);
-	const subscribe = useCallback(
-		(listener: () => void) => eventLog.subscribe(listener),
-		[eventLog],
+	const mockPending = useSyncExternalStore(
+		mockPendingCommandSource.subscribe,
+		mockPendingCommandSource.getSnapshot,
 	);
-	const getEvents = useCallback(() => eventLog.snapshot(), [eventLog]);
-	const events = useSyncExternalStore(subscribe, getEvents);
 	const [detailsOpen, setDetailsOpen] = useState(false);
 	const detailsRef = useRef<HTMLDivElement>(null);
 	const triggerRef = useRef<HTMLButtonElement>(null);
 	const detailsId = useId();
+
+	// Connection reports expire even when no new messages arrive.
 	useEffect(() => {
 		const tick = () => setNow(Date.now());
 		const timer = window.setInterval(tick, 500);
@@ -76,33 +74,27 @@ export function StatusBar({
 			document.removeEventListener("visibilitychange", tick);
 		};
 	}, []);
-	const telemetry = summarizeTelemetry(snapshot, now);
-	const messages = useMemo(() => relevantEvents(events), [events]);
-	const latest = messages[0];
-	const severity = statusSeverity(telemetry.stale, latest, consoleError);
-	const message = consoleError
-		? `Console error: ${consoleError}`
-		: latest
-			? `Mock · ${latest.severity.toUpperCase()} · ${latest.kind}: ${latest.message}`
-			: "No command or console messages";
+
 	useEffect(() => {
 		if (!visible || !detailsOpen) return;
+
 		function onPointerDown(event: PointerEvent) {
-			if (
-				event.target instanceof Node &&
-				!detailsRef.current?.contains(event.target) &&
-				!triggerRef.current?.contains(event.target)
-			)
-				setDetailsOpen(false);
+			if (!(event.target instanceof Node)) return;
+			const insideDetails = detailsRef.current?.contains(event.target);
+			const insideTrigger = triggerRef.current?.contains(event.target);
+			if (!insideDetails && !insideTrigger) setDetailsOpen(false);
 		}
+
 		function onKeyDown(event: KeyboardEvent) {
 			if (event.key === "Escape") {
 				setDetailsOpen(false);
 				triggerRef.current?.focus();
 			}
-			if (event.shiftKey && ["m", "s"].includes(event.key.toLowerCase()))
+			if (event.shiftKey && ["m", "s"].includes(event.key.toLowerCase())) {
 				setDetailsOpen(false);
+			}
 		}
+
 		document.addEventListener("pointerdown", onPointerDown);
 		window.addEventListener("keydown", onKeyDown);
 		return () => {
@@ -110,19 +102,22 @@ export function StatusBar({
 			window.removeEventListener("keydown", onKeyDown);
 		};
 	}, [visible, detailsOpen]);
-	const summary = telemetry.stale
-		? `${telemetry.stale} stale`
-		: telemetry.waiting
-			? `${telemetry.waiting} awaiting data`
-			: !telemetry.feeds.length
-				? snapshot.origin === "live" && !snapshot.channels.length
-					? "No stream topics"
-					: "No feed metadata"
-				: telemetry.unknown
-					? "Receipt time unknown"
-					: telemetry.unmonitored
-						? "Freshness unverified"
-						: "Within receipt limits";
+
+	const stand = currentStatus(snapshot.stand, snapshot.receivedAt, now);
+	const connection = stand === undefined ? "Unknown" : stand.connected ? "Connected" : "Not Connected";
+	const connectionLabel = stand === undefined
+		? "Unknown"
+		: stand.connected ? "Connected" : "Disconnected";
+	const connectionStyle = stand === undefined
+		? undefined
+		: stand.connected ? styles.connected : styles.warning;
+	const pendingText = pendingSummary(mockPending, livePending);
+	const log = snapshot.latestLog;
+	const logText = log
+		? `${log.severity} · ${log.tag}: ${log.message}`
+		: "No error/critical log received";
+	const severity = log ? "error" : stand?.connected === false ? "warning" : "info";
+
 	return (
 		<div
 			className={`${styles.root} ${styles[position]} ${!visible ? styles.hidden : ""}`}
@@ -131,48 +126,29 @@ export function StatusBar({
 			role={visible ? "region" : undefined}
 			aria-label={visible ? "Status bar" : undefined}
 		>
-			{/* Keep menu mounted when hidden so Shift+M still works. */}
+			{/* The menu owns the recovery shortcut and must stay mounted. */}
 			{menu}
 			{visible && (
 				<>
-					<div
-						className={styles.origin}
-						title="Data origin, not stand connectivity"
-					>
-						{originLabel(snapshot.origin)}
-					</div>
+					<span className={styles.connection} title="Stand connection">
+						Stand: <strong className={connectionStyle}>{connection}</strong>
+					</span>
 					<button
 						ref={triggerRef}
 						type="button"
-						className={styles.telemetry}
+						className={styles.summary}
 						aria-expanded={detailsOpen}
 						aria-controls={detailsId}
+						aria-label={`Status details: Pending ${pendingText}. ${logText}`}
 						onClick={() => setDetailsOpen((open) => !open)}
-						aria-label={`Status details: ${summary}`}
-						title="View telemetry receipt details and recent messages"
 					>
-						<span className={telemetry.stale ? styles.warning : undefined}>
-							{" "}
-							{summary}
+						<span className={styles.pending} title={`Pending: ${pendingText}`}>
+							Pending: {pendingText}
 						</span>
-						{telemetry.oldestAgeMs !== undefined && (
-							<span className={styles.age}>
-								{" "}
-								· Oldest receipt {formatAge(telemetry.oldestAgeMs)}
-							</span>
-						)}
+						<span className={styles.message} title={logText}>{logText}</span>
 					</button>
-					{severity !== "info" && (
-						<span className={styles.severity}>
-							{severity === "error" ? "Error" : "Warning"}
-						</span>
-					)}
-					<span className={styles.message} title={message}>
-						{message}
-					</span>
-					{/* Announce severity transitions, not the continuously changing age. */}
 					<span className={styles.srOnly} role="status">
-						{summary}. {message}
+						Stand: {connection}. Pending: {pendingText}. {logText}
 					</span>
 					{detailsOpen && (
 						<div
@@ -182,64 +158,25 @@ export function StatusBar({
 							role="region"
 							aria-label="Status details"
 						>
-							<h2>Telemetry receipt</h2>
-							<p>
-								Time since browser receipt, not sensor age or connection health.
-								Only feeds with verified limits can be marked stale.
-							</p>
-							{!telemetry.feeds.length && (
-								<p>No telemetry feed metadata available.</p>
+							<h2>Stand connection</h2>
+							<p>{connectionLabel}</p>
+							<h2>Pending commands — Simulation</h2>
+							<PendingList commands={mockPending} emptyLabel="None" />
+							<h2>Pending commands — Live</h2>
+							<PendingList
+								commands={livePending.commands}
+								emptyLabel={livePending.available ? "None observed" : "Unavailable"}
+							/>
+							{livePending.commands.length > 0 && !livePending.available && (
+								<p>Live updates unavailable</p>
 							)}
-							<ul>
-								{telemetry.feeds.map((feed) => (
-									<li
-										key={feed.id}
-										className={
-											feed.state === "stale" ? styles.warning : undefined
-										}
-									>
-										<strong>{feed.id}</strong>
-										<span>
-											{stateLabels[feed.state]} · {formatAge(feed.ageMs)}
-											{feed.maxSilenceMs !== undefined &&
-											snapshot.origin !== "replay"
-												? ` / limit ${feed.maxSilenceMs / 1000}s`
-												: ""}
-										</span>
-									</li>
-								))}
-							</ul>
-							<h2>Recent messages</h2>
-							<p>
-								Controller messages are simulated, even with Stream telemetry
-								selected. History is not an active alarm list.
-							</p>
-							{consoleError && (
-								<p className={styles.error}>Console: {consoleError}</p>
-							)}
-							{!messages.length && <p>No messages yet.</p>}
-							<ul>
-								{messages.slice(0, 20).map((event) => (
-									<li
-										key={event.id}
-										className={
-											event.severity === "error"
-												? styles.error
-												: event.severity === "warning"
-													? styles.warning
-													: undefined
-										}
-									>
-										<strong>
-											{event.severity.toUpperCase()} · Mock {event.kind}
-										</strong>
-										<span>{event.message}</span>
-										<small>
-											{new Date(event.occurredAt).toLocaleTimeString()}
-										</small>
-									</li>
-								))}
-							</ul>
+							<h2>Latest error / critical log</h2>
+							{log ? (
+								<>
+									<p className={styles.error}>{logText}</p>
+									<p>Source time: {log.timestampMicros} µs (monotonic)</p>
+								</>
+							) : <p>{logText}</p>}
 						</div>
 					)}
 				</>

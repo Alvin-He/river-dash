@@ -42,16 +42,21 @@ test("status bar docks horizontally, disappears and restores with either shortcu
 	await expect(bar).toHaveAttribute("data-position", "top");
 });
 
-test("viewer can recover menu and inspect telemetry but not unlock layout", async ({
+test("viewer can recover menu and inspect status but not unlock layout", async ({
 	page,
 }) => {
 	await openDashboard(page, "viewer");
 	const bar = page.getByRole("region", { name: "Status bar" });
-	await expect(bar.getByText("Demo", { exact: true })).toBeVisible();
+	await expect(bar.getByText("Stand:", { exact: false })).toBeVisible();
 	await bar.getByRole("button", { name: /Status details:/ }).click();
 	await expect(
 		page.getByRole("region", { name: "Status details" }),
-	).toContainText("Demo telemetry");
+	).toContainText("Unknown");
+	const details = page.getByRole("region", { name: "Status details" });
+	await expect(details.getByRole("heading", { name: "Pending commands — Simulation" })).toBeVisible();
+	await expect(details.getByRole("heading", { name: "Pending commands — Live" })).toBeVisible();
+	await expect(details).not.toContainText("GDT");
+	await expect(bar).not.toContainText("GDT");
 	await page.keyboard.press("Escape");
 	await page.keyboard.press("Shift+M");
 	await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();

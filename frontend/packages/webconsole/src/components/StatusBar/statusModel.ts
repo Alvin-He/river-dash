@@ -1,72 +1,78 @@
-import type { DataSnapshot, TelemetryFeed } from "../../data/types";
-import type {
-	OperatorEvent,
-	EventSeverity,
-} from "../../controller/OperatorEventLog";
+import type { PendingCommand, PendingSnapshot } from "../../data/pendingCommandTracker";
 
-export type FeedState =
-	"waiting" | "unmonitored" | "current" | "stale" | "unknown";
-export type FeedStatus = TelemetryFeed & { ageMs?: number; state: FeedState };
-
-/** Receipt silence is not sensor health, source age or connection state. */
-export function summarizeTelemetry(snapshot: DataSnapshot, now: number) {
-	const feeds: FeedStatus[] = (snapshot.feeds ?? []).map((feed) => {
-		const receipt = feed.lastReceivedAtMs;
-		const limit = feed.maxSilenceMs;
-		const ageMs =
-			receipt !== undefined && Number.isFinite(receipt) && now >= receipt
-				? now - receipt
-				: undefined;
-		const monitored =
-			snapshot.origin !== "replay" &&
-			limit !== undefined &&
-			Number.isFinite(limit) &&
-			limit > 0;
-		const state: FeedState =
-			receipt === undefined
-				? "waiting"
-				: ageMs === undefined
-					? "unknown"
-					: !monitored
-						? "unmonitored"
-						: ageMs >= limit!
-							? "stale"
-							: "current";
-		return { ...feed, ageMs, state };
-	});
-	const stale = feeds.filter((feed) => feed.state === "stale").length;
-	const waiting = feeds.filter((feed) => feed.state === "waiting").length;
-	const unmonitored = feeds.filter(
-		(feed) => feed.state === "unmonitored",
-	).length;
-	const unknown = feeds.filter((feed) => feed.state === "unknown").length;
-	const oldestAgeMs = feeds.reduce<number | undefined>(
-		(oldest, feed) =>
-			feed.ageMs === undefined ? oldest : Math.max(oldest ?? 0, feed.ageMs),
-		undefined,
-	);
-	return { feeds, stale, waiting, unmonitored, unknown, oldestAgeMs };
+export interface BackendLog {
+	readonly severity: "ERROR" | "CRITICAL";
+	readonly timestampMicros: string;
+	readonly tag: string;
+	readonly message: string;
+	readonly raw: string;
 }
 
-/** Ignore routine unsolicited state reports, but retain correlated reports and responses. */
-export function relevantEvents(events: readonly OperatorEvent[]) {
-	return events.filter(
-		(event) =>
-			event.kind !== "REPORT" || event.commandId || event.severity !== "info",
-	);
+/** Matches the exact MessageLogged format in backend/src/intake/nile_stand.rs.
+ * Only the header determines severity; a marker inside message text is ignored.
+ * The source timestamp is monotonic, not a wall-clock date.
+ */
+export function parseBackendLog(raw: string): BackendLog | undefined {
+	const match = /^\s*(\d+)µs[ \t]+\[(ERR|CRT)\][ \t]+<([^>\r\n]+)>[ \t]+([\s\S]*?)\r?\n?$/.exec(raw);
+	if (!match) return undefined;
+	return {
+		severity: match[2] === "CRT" ? "CRITICAL" : "ERROR",
+		timestampMicros: match[1],
+		tag: match[3],
+		message: match[4],
+		raw,
+	};
 }
 
-export function statusSeverity(
-	stale: number,
-	latest?: OperatorEvent,
-	consoleError?: string,
-): EventSeverity {
-	if (consoleError || latest?.severity === "error") return "error";
-	if (stale || latest?.severity === "warning") return "warning";
-	return "info";
+export interface StandStatus {
+	readonly connected: boolean;
 }
 
-export function formatAge(ageMs?: number): string {
-	if (ageMs === undefined) return "—";
-	return ageMs < 1000 ? "<1s" : `${Math.floor(ageMs / 1000)}s`;
+/** Decode the connection report independently of any other payload fields. */
+export function parseStandStatus(raw: string): StandStatus | undefined {
+	try {
+		const report: unknown = JSON.parse(raw);
+		if (!report || typeof report !== "object") return undefined;
+		const { connected } = report as Record<string, unknown>;
+		return typeof connected === "boolean" ? { connected } : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+/** Maximum age of a connection report measured from browser receipt. */
+export const STATUS_LEASE_MS = 5000;
+
+export function currentStatus(
+	status: StandStatus | undefined,
+	receivedAt: number | undefined,
+	now: number,
+): StandStatus | undefined {
+	if (!status || receivedAt === undefined || !Number.isFinite(receivedAt)) {
+		return undefined;
+	}
+	const age = now - receivedAt;
+	return age >= 0 && age < STATUS_LEASE_MS ? status : undefined;
+}
+
+export function messageString(data: unknown): string | undefined {
+	if (typeof data !== "object" || data === null) return undefined;
+	const str = (data as { str?: unknown }).str;
+	return typeof str === "string" ? str : undefined;
+}
+
+export function pendingSummary(
+	simulated: readonly PendingCommand[],
+	live: PendingSnapshot,
+): string {
+	const count = simulated.length + live.commands.length;
+	if (count === 0) return live.available ? "None observed" : "None (simulation)";
+	const labels = [
+		...simulated.map((command) => `${command.label} (simulated)`),
+		...live.commands.map((command) => `${command.label}${simulated.length ? " (live)" : ""}`),
+	];
+	const summary = `${count} · ${labels.join(", ")}`;
+	return !live.available && live.commands.length > 0
+		? `${summary} · Live updates unavailable`
+		: summary;
 }
