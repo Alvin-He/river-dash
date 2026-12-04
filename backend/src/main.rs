@@ -36,7 +36,7 @@ pub const BROADCAST_CHANNEL_SIZE: usize = 1028;
 
 // Log setup as seen in nile_common::log
 pub const LOG_TAG: &'static str = "Backend";
-static FILE_TARGET: log::FileTarget<&str> = log::FileTarget::new(|| "tmp/log.log");
+static FILE_TARGET: log::FileTarget<&str> = log::FileTarget::new(|| "log/log.log");
 
 static TERM_TARGET: log::TargetFilter<log::TerminalTarget> =
     log::TargetFilter::new(log::Severity::Info, log::TerminalTarget);
@@ -46,17 +46,16 @@ static TARGET: log::CompoundTarget<'_> = log::compile(
     &TERM_TARGET as &dyn log::Target,
 );
 
-
 // Connects to database and opens port for frontend connection
 #[tokio::main]
 async fn main() {
 
 	// TODO: Find permanent space where logs will live
-	if let Err(e) = std::fs::create_dir_all("tmp") {
-        eprintln!("Failed to create tmp directory: {e}");
-        std::process::exit(1);
-    }
-
+	if let Err(e) = std::fs::create_dir_all("log") {
+		eprintln!("Failed to create log directory: {e}");
+		std::process::exit(1);
+	}
+	
     // Set up logging, other operations will be able to see
     log::set_global_target(&TARGET);
     nile_common::info!(LOG_TAG, "Backend starting");
@@ -73,47 +72,14 @@ async fn main() {
 	let replication_server = stream::replication::ReplicationServer::new();
 	let topic_register = topics::TopicRegistry::new(&replication_server);
 
-	// Local API startup must not depend on the availability of a stand.
-	// The stand has a separate, explicitly configured telemetry address.
-	if let Ok(addr) = std::env::var("RIVER_DASH_STAND_ADDR") {
-		match StreamClient::connect(addr.as_str()) {
-			Ok(client) => intake::nile_stand::NileClient::new(client, topic_register.clone()).run_green_thread(),
-			Err(e) => nile_common::warning!(LOG_TAG, "NILE stand unavailable: {e}"),
-		}
-	} else {
-		nile_common::info!(LOG_TAG, "Stand intake disabled (RIVER_DASH_STAND_ADDR not set)");
-	}
+	let nile_stand =
+		intake::nile_stand::NileClient::new(topic_register.clone());
+	nile_stand.run_full_thread();
 
-	// Local API startup w/o depending on NILE command server.
-	let nile_commands;
-
-	if let Ok(addr) = std::env::var("RIVER_DASH_COMMAND_ADDR") {
-		match nile_common::comms::commands::client::CommandClient::connect(
-			addr.as_str(),
-		) {
-			Ok(client) => {
-				nile_commands = intake::nile_commands::NileController::new(
-					client,
-					topic_register.clone(),
-				).await;
-
-				nile_commands.spawn_cmd_handler();
-
-				nile_common::info!(LOG_TAG, "NILE command client initialized");
-			}
-			Err(e) => {
-				nile_common::warning!(
-					LOG_TAG,
-					"NILE command server unavailable: {e}"
-				);
-			}
-		}
-	} else {
-		nile_common::info!(
-			LOG_TAG,
-			"Stand commands disabled (RIVER_DASH_COMMAND_ADDR not set)"
-		);
-	}
+	let nile_commands =
+		intake::nile_commands::NileController::new(topic_register.clone())
+			.await;
+	nile_commands.spawn_cmd_handler();
 
 	let database = sql::Database::new(pool);
 	database.spawn_session_cleanup();
@@ -125,7 +91,7 @@ async fn main() {
 		.allow_headers([header::CONTENT_TYPE, header::AUTHORIZATION])
 		.allow_credentials(true);
 
-	/// Inner routes after authentication
+	// Inner routes after authentication
 	let protected = Router::new()
 		.route(
 			"/configs",

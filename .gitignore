@@ -14,3 +14,4 @@ backend/target
 
 # logs
 *.log
+*.csv

@@ -4,11 +4,11 @@ pub const THREAD_DEDICATED_MIN_LOOP_DELTA: time::Duration =
 
 use std::{
 	collections::HashMap,
+	process::exit,
 	sync::{Arc, Mutex},
 	time::{self, Duration, SystemTime, UNIX_EPOCH},
 };
 
-use nile_common::log;
 use nile_common::{
 	comms::stream::{
 		client::StreamClient,
@@ -17,7 +17,10 @@ use nile_common::{
 	log::{Message, Severity},
 	time::MonoTime,
 };
-use tokio::{sync::broadcast, task::spawn_blocking};
+use nile_common::{critical, error, info, log, warning};
+use tokio::{
+	sync::broadcast::{self, error::TryRecvError}, task::spawn_blocking, time::sleep,
+};
 
 use crate::{
 	LOG_TAG,
@@ -26,29 +29,33 @@ use crate::{
 };
 
 pub const NILE_MESSAGES_TOPIC: &'static str = "nile_messages";
+pub const NILE_STREAM_CLIENT_ADDR_TOPIC: &'static str =
+	"nile_stand_stream_addr"; // Message
+pub const NILE_STREAM_NEW_ADDR_WAIT: Duration = Duration::from_millis(10);
+pub const NILE_STAND_STREAM_ALIVE_TOPIC: &'static str = "nile_stand_stream_alive"; // U32
 
 pub struct NileClient {
-	client: StreamClient,
+	client: Option<StreamClient>,
 	topic_register: TopicRegistry,
 	map_value_sender: HashMap<DecHandle, broadcast::Sender<TopicUpdate>>,
 	msg_sender: broadcast::Sender<TopicUpdate>,
+	addr_receiver: broadcast::Receiver<TopicUpdate>,
+	pulse_sender: broadcast::Sender<TopicUpdate>,
 }
 
 impl NileClient {
 	/// Creates a new [`NileClient`].
-	pub fn new(
-		client: StreamClient,
-		topic_register: TopicRegistry,
-	) -> NileClient {
+	pub fn new(topic_register: TopicRegistry) -> NileClient {
 		// Topic Register is held here
 		tokio::task::block_in_place(|| {
-			let sender: broadcast::Sender<TopicUpdate>;
-
+			let log_sender: broadcast::Sender<TopicUpdate>;
+			let addr_receiver: broadcast::Receiver<TopicUpdate>;
+			let pulse_sender: broadcast::Sender<TopicUpdate>;
 			// Topic register is held here
 			{
 				let mut register = topic_register.blocking_lock();
 
-				sender = if let Some(t) =
+				log_sender = if let Some(t) =
 					register.get_topic(NILE_MESSAGES_TOPIC)
 				{
 					t.publish()
@@ -63,19 +70,126 @@ impl NileClient {
 						.init_network_topic(t, TopicOpenMode::ReadWriteMany);
 					p
 				};
+
+				addr_receiver = if let Some(t) =
+					register.get_topic(NILE_STREAM_CLIENT_ADDR_TOPIC)
+				{
+					t.subscribe()
+				} else {
+					let t = Topic::new(
+						NILE_STREAM_CLIENT_ADDR_TOPIC.to_owned(),
+						TopicOpenMode::Read,
+						DefTypes::Message,
+					);
+					let r = t.subscribe();
+					register
+						.init_network_topic(t, TopicOpenMode::ReadWriteMany);
+					r
+				};
+
+				pulse_sender = if let Some(t) =
+					register.get_topic(NILE_STAND_STREAM_ALIVE_TOPIC)
+				{
+					t.publish()
+				} else {
+					let t = Topic::new(
+						NILE_STAND_STREAM_ALIVE_TOPIC.to_owned(),
+						TopicOpenMode::ReadWrite,
+						DefTypes::U32,
+					);
+					let p = t.publish();
+					register
+						.init_network_topic(t, TopicOpenMode::Read);
+					p
+				};
 			}
 
-			NileClient {
-				client,
+			let mut this = NileClient {
+				client: None,
 				topic_register,
 				map_value_sender: HashMap::new(),
-				msg_sender: sender,
-			}
+				msg_sender: log_sender,
+				addr_receiver,
+				pulse_sender
+			};
+	
+			// check if we already have an addr
+			this.check_addr();
+
+			this
 		})
 	}
 
+	/// check if addr_receiver has got a new addr
+	#[inline]
+	fn check_addr(&mut self) {
+		match self.addr_receiver.try_recv() {
+			Ok(addr) => {
+				if let ImplTypes::Message(addr) = addr.get_data() {
+					// disconnect(drop) if connected
+					if let Some(_) = self.client {
+						// old client gets dropped here
+						self.client = None;
+					}
+
+					self.client = match StreamClient::connect(addr) {
+						Ok(c) => {
+							info!(
+								LOG_TAG,
+								"Connected to StreamClient at {addr}"
+							);
+							Some(c)
+						}
+						Err(e) => {
+							error!(
+								LOG_TAG,
+								"Unable to connect to client at {addr}: {e}"
+							);
+							None
+						}
+					}
+				} else {
+					warning!(
+						LOG_TAG,
+						"NILE Stream addr receiver got incorrect type."
+					);
+				}
+			
+				if self.client.is_some() {
+					_ = self.pulse_sender.send(TopicUpdate::new(ImplTypes::U32(1), SystemTime::now()));	
+				} else {
+					_ = self.pulse_sender.send(TopicUpdate::new(ImplTypes::U32(0), SystemTime::now()));	
+				}
+			}
+			Err(TryRecvError::Closed) => {
+				warning!(LOG_TAG, "NILE Stream addr receiver closed.");
+				if self.client.is_none() {
+					// no chance to send pulse update
+					critical!(
+						LOG_TAG,
+						"NILE Stream no addr provider exists. Unable to communicate to stand."
+					);
+					exit(1);
+				}
+			}
+			Err(TryRecvError::Empty) => {}
+			Err(TryRecvError::Lagged(n)) => {
+				error!(LOG_TAG, "NILE Stream addr receiver lagged by {n}");
+			}
+		}
+	}
+
+	/// receive event from nile stand 
 	async fn receive(&mut self) {
-		match self.client.next_event() {
+		self.check_addr();
+		let client = if let Some(c) = &mut self.client {
+			c
+		} else {
+			sleep(NILE_STREAM_NEW_ADDR_WAIT).await;
+			return;
+		};
+
+		match client.next_event() {
 			Ok(Some(StreamEvent::MessageLogged(msg))) => {
 				// pass message to nile logger?
 
@@ -110,7 +224,7 @@ impl NileClient {
 				);
 			}
 			Ok(Some(StreamEvent::ValueDeclared(name, d))) => {
-				let dec = if let Some(v) = self.client.lookup(d) {
+				let dec = if let Some(v) = client.lookup(d) {
 					v
 				} else {
 					log!(
@@ -121,7 +235,11 @@ impl NileClient {
 					return;
 				};
 
-				log!(Severity::Info, LOG_TAG, "Got Declaration from NILE Stand for `{name}`");
+				log!(
+					Severity::Info,
+					LOG_TAG,
+					"Got Declaration from NILE Stand for `{name}`"
+				);
 
 				let topic = Topic::new(
 					name,
@@ -164,20 +282,14 @@ impl NileClient {
 				tokio::time::sleep(THREAD_DEDICATED_MIN_LOOP_DELTA).await;
 			}
 			Err(e) => {
-				log!(Severity::Error, LOG_TAG, "Error on NILE Stand connection: {}", e);
-				tokio::time::sleep(Duration::from_millis(100)).await;
+				log!(
+					Severity::Error,
+					LOG_TAG,
+					"Error on NILE Stand connection: {}",
+					e
+				);
 			}
 		}
-	}
-
-	/// Run a tokio green processing thread
-	pub fn run_green_thread(mut self) {
-		tokio::task::spawn(async move {
-			loop {
-				self.receive().await;
-				tokio::task::yield_now().await;
-			}
-		});
 	}
 
 	/// Run a full system native processing thread
