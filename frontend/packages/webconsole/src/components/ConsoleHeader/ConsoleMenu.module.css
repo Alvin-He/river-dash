@@ -1,42 +1,29 @@
-/* The menu is entirely out of flow: no header or reserved dashboard space. */
+/* Trigger is in the status bar; panel floats inward over the canvas. */
 .root {
+	position: relative;
+	z-index: 2;
+	flex: 0 0 auto;
+	color: var(--color-text-primary);
+}
+.hidden {
 	position: absolute;
-	top: 12px;
-	right: 16px;
-	z-index: 200;
-	display: flex;
-	flex-direction: column;
-	align-items: flex-end;
-	pointer-events: none;
+	top: 8px;
+	right: 8px;
 }
-
-.trigger,
-.panel,
-.error {
-	pointer-events: auto;
-}
-
 .trigger {
-	width: 40px;
-	height: 40px;
+	width: 32px;
+	height: 28px;
 	display: grid;
 	place-items: center;
-	border: 1px solid var(--color-border);
-	border-radius: 7px;
-	background: var(--color-sidebar);
-	color: var(--color-text-primary);
-	box-shadow: 0 3px 12px rgb(0 0 0 / 40%);
+	border: 0;
+	border-radius: 4px;
+	background: transparent;
+	color: inherit;
 	cursor: pointer;
 }
-
-.trigger:hover:not(:disabled) {
-	border-color: var(--color-accent);
+.trigger:hover {
+	background: var(--color-raised);
 	color: var(--color-accent);
-}
-
-.trigger:disabled {
-	opacity: 0.4;
-	cursor: not-allowed;
 }
 
 .trigger:focus-visible,
@@ -47,11 +34,12 @@
 }
 
 .panel {
+	position: absolute;
+	left: 0;
 	width: min(310px, calc(100vw - 32px));
-	max-height: calc(100dvh - 72px);
+	max-height: calc(100dvh - 48px);
 	overflow-y: auto;
 	overscroll-behavior: contain;
-	margin-top: 8px;
 	padding: 8px;
 	background: var(--color-sidebar);
 	border: 1px solid var(--color-border);
@@ -59,12 +47,20 @@
 	color: var(--color-text-primary);
 	box-shadow: 0 12px 40px rgb(0 0 0 / 60%);
 	text-align: left;
+	white-space: normal;
 }
 
-/* When the trigger is hidden, the panel itself sits in the top corner. */
-.panel:first-child {
-	margin-top: 0;
-	max-height: calc(100dvh - 24px);
+.top .panel {
+	top: calc(100% + 6px);
+}
+.bottom .panel {
+	bottom: calc(100% + 6px);
+}
+.hidden .panel {
+	top: 0;
+	left: auto;
+	right: 0;
+	max-height: calc(100dvh - 16px);
 }
 
 .panel:focus {
@@ -188,12 +184,8 @@
 }
 
 @media (max-width: 480px) {
-	.root {
-		top: 10px;
-		right: 10px;
-	}
 	.panel {
-		width: min(310px, calc(100vw - 20px));
+		width: min(310px, calc(100vw - 16px));
 	}
 }
 
@@ -288,9 +280,11 @@
 }
 
 .moduleAddRow {
- display: flex;
- flex-wrap: wrap;
- gap: 6px;
- padding: 5px;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	padding: 5px;
 }
-.moduleAddRow button { flex: 1 1 120px; }
+.moduleAddRow button {
+	flex: 1 1 120px;
+}

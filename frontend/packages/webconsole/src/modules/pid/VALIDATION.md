@@ -14,3 +14,13 @@
 
 SHA-256 of de-nile-pid-viewer-0.1.1.tgz:
 b43bd3577dfc23a0c54925b9c9095e771371b7d55f9754f64a616fa15e4e2ea7
+
+## RiverDash host update — December 1, 2026
+
+The November 9 handoff results above refer to the packaged DE-Nile viewer,
+including its five-second Stale behavior; those historical results have not
+been retested or altered. The RiverDash host now wraps the viewer telemetry
+source to suppress unsupported fixed-timeout warnings and label readings as
+freshness unconfirmed. A focused unit regression checks value preservation,
+invalid/unavailable reporting, and subscription cleanup. Live transport and
+browser integration are still unverified.

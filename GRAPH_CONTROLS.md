@@ -1,6 +1,6 @@
-# Time-series graph controls (front-end-ui-modules)
+# Time-series graph controls
 
-The graph uses **simulated numeric telemetry** until connected to the real data bridge. Its status is deliberately **Demo**, not verified live telemetry. Existing draggable/resizable dashboard behavior is unchanged.
+Graphs and telemetry tables share a data source. See [Dashboard data inputs](DATA_SOURCES.md) for source selection and retention limits.
 
 ## Configure graph axes
 
@@ -9,12 +9,12 @@ In the graph module, select **Settings**:
 - **Time window** — enter any integer from **5 to 3600 seconds**, default 60 seconds. Data outside the selected interval are not displayed.
 - **End offset** — how many seconds back from the newest sample the right edge lies; default 0. Increase it to inspect older history. The visible left edge is `newest sample - end offset - time window`.
 - **X tick interval** — seconds between X-axis labels; blank means automatic. To prevent collisions, intervals smaller than roughly one twelfth of the visible window are visually thinned.
-- **Pause X-axis / Resume live X-axis** — freeze or resume the time anchor. Pausing does not stop telemetry collection; the stream continues recording until its bounded buffer fills.
+- **Pause X-axis / Resume live X-axis** — freeze or resume the time anchor. Pause is available once a numeric sample exists. Pausing does not stop telemetry collection; the bounded buffer continues receiving samples and evicting old ones.
 - **Y minimum / maximum** — enter finite values where minimum is smaller than maximum, then select **Apply limits**. This intentionally allows excluding zero while manually inspecting a region.
 - **Auto-fit Y** — recalculates the Y-axis from the measurements inside the visible time window, always including a zero baseline.
 - **Reset view** — restore the default 60-second following window, zero X offset, automatic tick spacing and Y auto-fit. This does not overwrite selected measurements or trace styles.
 
-The graph uses the newest **source sample timestamp**, not the browser clock, for its time axis. X labels indicate seconds relative to that newest sample. The demo stream keeps approximately one hour of 1 Hz samples in memory; actual backend retention depends on the future streaming adapter. Panning beyond available history shows an empty graph rather than fabricating measurements.
+The X-axis shows seconds relative to the newest sample. Panning beyond the available history shows an empty graph.
 
 ## Pan, scroll, zoom
 
@@ -54,6 +54,7 @@ Selected channels currently share a **single Y-axis**. A `MIXED UNITS` warning a
 - `graphMath.ts` — viewport filtering, axis ticks, zoom, pan, line types.
 - `graphSettings.ts` — persistence, input validation and channel defaults.
 - `src/data/demoDataSource.ts` — up to one hour of synthetic 1 Hz history.
+- `src/data/gdtDataSource.ts` — opt-in remote GDT readings and bounded numeric history.
 - `toGraphSeries.ts` — numeric channel projection from a shared snapshot. See [data source integration](DATA_SOURCES.md).
 - `frontend/packages/webconsole/src/layout/layoutConfigurations.ts` — optional graph settings in portable named layouts.
 
@@ -63,9 +64,9 @@ From `frontend/` after a fresh `npm install`:
 
 ```sh
 npx tsc --noEmit -p packages/webconsole/tsconfig.app.json
-npm run lint -w webconsole
+npm run lint -w @river-dash/webconsole
 npx vitest run packages/webconsole/src/modules/time-series-graph/graphMath.test.ts packages/webconsole/src/modules/time-series-graph/graphSettings.test.ts packages/webconsole/src/layout/layoutConfigurations.test.ts
-npm run build -w webconsole
+npm run build -w @river-dash/webconsole
 ```
 
 Browser checks: change the window; inspect 100–120 seconds ago; pause X while the stream continues; scroll and drag Y, then auto-fit; test zoom in/out on both axes; toggle and style individual channels; export/import a named layout; reload; and verify a 300px-wide graph panel still exposes Settings.

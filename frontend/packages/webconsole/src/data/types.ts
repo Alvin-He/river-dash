@@ -1,16 +1,33 @@
 /** The origin of the data, not a statement about connectivity or freshness. */
 export type DataOrigin = "demo" | "live" | "replay";
 
+/** Publisher clock convention, not a synchronization or clock-domain identifier. */
+export type SourceClock = "unix" | "monotonic";
+
 export interface Sample<T> {
-	/** Source timestamp, expressed as milliseconds since the Unix epoch. */
+	/** Graph timeline timestamp in milliseconds; no wall-clock epoch is required. */
 	readonly timestamp: number;
 	readonly value: T;
+	/** Optional original publisher timestamp and local receipt time. */
+	readonly sourceTimestampNs?: string;
+	readonly receivedAtMs?: number;
+	/** Start a new graph segment after an explicitly unavailable reading. */
+	readonly breakBefore?: boolean;
+}
+
+export interface ChannelFreshness {
+	/** Last-known means a value was received, not that a sensor is healthy. */
+	readonly availability: "not-received" | "last-known" | "unavailable";
+	readonly lastReceivedAtMs?: number;
+	readonly sourceClock: SourceClock;
 }
 
 interface Channel {
 	/** Stable, unique channel identifier used by saved settings and drag/drop. */
 	readonly id: string;
 	readonly unit: string;
+	/** Optional for demo/replay providers. Policy and alarms belong to consumers. */
+	readonly freshness?: ChannelFreshness;
 }
 
 export interface NumericChannel extends Channel {
@@ -29,9 +46,18 @@ export type DiscreteChannel = Channel &
 
 export type DataChannel = NumericChannel | DiscreteChannel;
 
+/** One publisher declaration (or a single simulated feed), not individual fields. */
+export interface TelemetryFeed {
+	readonly id: string;
+	readonly lastReceivedAtMs?: number;
+	/** Explicit approved receipt-silence limit; absent for unverified/event-driven feeds. */
+	readonly maxSilenceMs?: number;
+}
+
 export interface DataSnapshot {
 	readonly origin: DataOrigin;
 	readonly channels: readonly DataChannel[];
+	readonly feeds?: readonly TelemetryFeed[];
 }
 
 /**

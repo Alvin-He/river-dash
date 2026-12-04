@@ -24,7 +24,7 @@ Newly saved named layouts include optional `telemetrySettings` alongside `layout
 - `layout/layoutConfigurations.ts`: optional telemetry settings in named layouts and portable files.
 - `telemetry/telemetrySettings.test.ts` and `layout/layoutConfigurations.test.ts`: unit cases.
 
-The default data provider is synthetic. Both telemetry and graph headers explicitly show **Demo**. Other providers declare their origin as **Stream** or **Replay**; neither indicates sensor health. The AGE column remains unknown until a source-specific freshness policy exists. See [Data source integration](DATA_SOURCES.md).
+The default data provider is synthetic. Both telemetry and graph headers explicitly show **Demo**. Other providers declare their origin as **Stream** or **Replay**; neither indicates sensor health. AGE shows elapsed browser receipt time for accepted demo/stream samples when a receipt timestamp is available; it is **not** a sensor-age or health indicator. Missing samples show `—` and there are no age-based alarm thresholds. See [Data source integration](DATA_SOURCES.md).
 
 ## Local checks
 

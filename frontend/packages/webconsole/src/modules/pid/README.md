@@ -50,16 +50,25 @@ presented as real readings. Valve artwork is explicitly mapped in each binding's
 `states[].visualState`. Keep this mapping in sync with agreed values. For compound
 GDT values, provide a host decoder as described in the package README.
 
-Missing topics display Unavailable; a cached value has freshness unconfirmed.
-Five seconds without updates produces Stale. New updates restore the reading.
-This detects update silence, not the age of a sensor sample or proof of disconnect.
+Missing or invalid topics still display Unavailable or Invalid data. The
+packaged DE-Nile adapter uses a five-second silence timeout by default, but the
+RiverDash host suppresses that provisional **Stale** warning and marks *all*
+available values as **freshness unconfirmed**. GDT declarations contain no
+per-topic update-rate policy, so five seconds of silence does not establish an
+abnormality. The viewer retains its last-known reading until another valid
+update or an explicit unavailable/invalid report. This does not establish
+physical connectivity, health, or valve position. The handoff's standalone
+package demo retains its original five-second timer; the host wrapper is
+specific to RiverDash.
 
 ## Checks before using real telemetry
 
 1. Confirm the layout and actual topic names, value types, units, and state meanings.
 2. Mount the viewer and check labels, nine pipes, resize, pan and zoom.
 3. Feed known values through the host GDT, including zero and both valve states.
-4. Stop updates for five seconds, then resume and check recovery.
+4. Pause updates for five seconds: RiverDash should continue to label the
+   last value **freshness unconfirmed**, without a Stale warning. Resume and
+   confirm updated readings appear.
 5. Remove/reopen the panel and verify subscriptions are cleaned up.
 
 Local preview: run DE-Nile's frontend and open

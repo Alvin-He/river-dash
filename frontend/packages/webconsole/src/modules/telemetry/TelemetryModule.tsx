@@ -11,6 +11,7 @@ import { ModuleFrame } from "../../components/ModuleFrame";
 import type { DataOrigin } from "../../data/types";
 import { originLabel } from "../../data/originLabel";
 import type { TelemetryReading } from "./types";
+import { formatReceiptAge } from "./toTelemetryReadings";
 import {
 	isTelemetryChannelVisible,
 	parseTelemetrySettings,
@@ -60,6 +61,11 @@ export const TelemetryModule = forwardRef<
 		readTelemetrySettings(storageKey),
 	);
 	const [channelsOpen, setChannelsOpen] = useState(false);
+	const [now, setNow] = useState(Date.now);
+	useEffect(() => {
+		const timer = setInterval(() => setNow(Date.now()), 1000);
+		return () => clearInterval(timer);
+	}, []);
 	const channelsId = useId();
 	const channelsButtonRef = useRef<HTMLButtonElement>(null);
 	const channelsPanelRef = useRef<HTMLElement>(null);
@@ -136,7 +142,7 @@ export const TelemetryModule = forwardRef<
 					<div className={`${styles.row} ${styles.tableHead}`} role="row">
 						<span role="columnheader">CHANNEL</span>
 						<span role="columnheader">VALUE</span>
-						<span role="columnheader">AGE</span>
+						<span role="columnheader" title="Time since the last reading was received by this browser, not sensor clock age">AGE</span>
 					</div>
 
 					{visibleReadings.map((reading) => (
@@ -171,7 +177,7 @@ export const TelemetryModule = forwardRef<
 							<span className={styles.value} role="cell">
 								{reading.value}
 							</span>
-							<span role="cell">{reading.age}</span>
+							<span role="cell">{reading.receivedAtMs === undefined ? reading.age : formatReceiptAge(reading.receivedAtMs, now)}</span>
 						</div>
 					))}
 					{visibleReadings.length === 0 && (

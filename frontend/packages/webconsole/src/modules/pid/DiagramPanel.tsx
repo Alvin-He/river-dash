@@ -7,16 +7,16 @@ import {
 import config from "@de-nile/pid-viewer/team-example";
 import "@de-nile/pid-viewer/style.css";
 import { GDT } from "@river-dash/global-data-source";
+import { withoutUnverifiedStaleTimeout } from "./withoutUnverifiedStaleTimeout";
 
 // Demo bindings only. Copy config to a local JSON file and replace the bindings
 // after the telemetry topic names, units and state values are agreed.
 const diagram = parseDiagram(config);
 
 export function DiagramPanel() {
-  // Use RiverDash's existing table, never create another connection here.
+  // Reuse the global table. A fixed silence threshold is not a sensor alarm.
   const source = useMemo(
-    () =>
-      createRiverDashSource(GDT, "R", { staleAfterMs: 5000 }),
+    () => withoutUnverifiedStaleTimeout(createRiverDashSource(GDT, "R")),
     []
   );
   return (

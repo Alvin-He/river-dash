@@ -12,7 +12,7 @@
     "test:lan-access": "tsc -p tsconfig.gateway-test.json && node --test .lan-test-build/lanAccess.test.js .lan-test-build/quickTunnel.test.js",
     "test": "npm run test:controller && npm run test:data && npm run test:ui",
     "test:controller": "vitest run --config vitest.config.ts src/controller",
-    "test:data": "vitest run --config vitest.config.ts src/data src/modules/telemetry src/modules/time-series-graph",
+    "test:data": "vitest run --config vitest.config.ts src/data src/modules/telemetry src/modules/time-series-graph src/components/StatusBar",
     "test:ui": "playwright test"
   },
   "dependencies": {
