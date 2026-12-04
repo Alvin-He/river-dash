@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseBackendLog, parseStandStatus, currentStatus, messageString, pendingSummary } from "./statusModel";
+import { parseBackendLog, parseConnectionReport, standConnection, messageString, pendingSummary } from "./statusModel";
 
 describe("backend status model", () => {
 	it("parses exact NILE error and critical strings", () => {
@@ -9,17 +9,23 @@ describe("backend status model", () => {
 	it("ignores routine messages and misleading embedded markers", () => {
 		for (const raw of ["3µs [WRN] <Stand> [CRT] text", "4µs [INF] <Stand> [ERR] text", "[ERR] invalid", "", "3µs [DBG] <Stand> test"]) expect(parseBackendLog(raw)).toBeUndefined();
 	});
-	it("distinguishes explicit false from no connection report", () => {
-		const status = parseStandStatus('{"connected":false}');
-		expect(status).toEqual({ connected: false });
-		expect(currentStatus(status, 10, 11)).toEqual(status);
-		expect(currentStatus(status, 10, 5010)).toBeUndefined();
-		expect(currentStatus(status, undefined, 11)).toBeUndefined();
-		expect(currentStatus(status, 10, 9)).toBeUndefined();
+	it("decodes only the backend U32 connection values", () => {
+		expect(parseConnectionReport({ int: 0 })).toBe(false);
+		expect(parseConnectionReport({ int: 1 })).toBe(true);
+		for (const data of [undefined, null, {}, { int: 2 }, { int: -1 }, { int: "1" }, { int: true }, { str: "1" }]) {
+			expect(parseConnectionReport(data)).toBeUndefined();
+		}
 	});
-	it("ignores unrelated fields and rejects invalid connection reports", () => {
-		expect(parseStandStatus('{"connected":true,"pendingCommands":[{"id":"a","label":"Example request"}]}')).toEqual({ connected: true });
-		for (const raw of ["{}", '{"connected":"Y"}', "null", "invalid"]) expect(parseStandStatus(raw)).toBeUndefined();
+	it("requires both clients to report success and never guesses missing reports", () => {
+		expect(standConnection(true, true)).toBe(true);
+		expect(standConnection(true, false)).toBe(false);
+		expect(standConnection(false, true)).toBe(false);
+		expect(standConnection(false, false)).toBe(false);
+		expect(standConnection(false, undefined)).toBe(false);
+		expect(standConnection(undefined, false)).toBe(false);
+		expect(standConnection(true, undefined)).toBeUndefined();
+		expect(standConnection(undefined, true)).toBeUndefined();
+		expect(standConnection(undefined, undefined)).toBeUndefined();
 	});
 	it("extracts only a valid wire Message string", () => {
 		expect(messageString({ str: "hello" })).toBe("hello");

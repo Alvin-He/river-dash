@@ -16,8 +16,8 @@ full log message.
 
 | Display | Meaning |
 | --- | --- |
-| Stand: Y / N | A current backend report confirms connection / disconnection. |
-| Stand: Unknown | A valid, current connection report is unavailable. |
+| Stand: Connected / Not Connected | Both clients last reported success, or at least one reported failure. |
+| Stand: Unknown | The backend has not provided enough valid connection reports on this browser stream. |
 | Pending: count and names | Requests observed without a terminal response; simulated requests are identified. |
 | None (simulation) | No simulated requests are pending; live declarations are unavailable. |
 | None observed | No pending requests have been observed in either source during this session. |
@@ -35,7 +35,8 @@ surface is not yet implemented.
 
 | Topic or interface | Schema / mode | Purpose |
 | --- | --- | --- |
-| `nile_stand_status` | Message / R (proposed) | Stand connection heartbeat |
+| `nile_stand_stream_alive` | U32 / R | Last reported telemetry-client connection result |
+| `nile_stand_command_alive` | U32 / R | Last reported command-client connection result |
 | `nile_stand_command` | Group / RW | Live command requests |
 | `nile_stand_command_response` | Group / R | Live command responses |
 | `nile_messages` | Message / RWM | Stand log strings |
@@ -50,15 +51,24 @@ sources subscribe for the lifetime of the page, independently of bar visibility.
 
 ### Stand connection contract
 
-The backend publisher for `nile_stand_status` is not implemented. The proposed
-read-only Message topic contains a `str` payload with JSON such as
-`{"connected":false}`. The backend should publish authoritative stand
-connectivity on changes and at least once per second. The frontend expires
-reports five seconds after browser receipt. Both intervals are proposed
-contract values, not verified stand timing requirements.
+The backend publishes `nile_stand_stream_alive` in `nile_stand.rs` and
+`nile_stand_command_alive` in `nile_commands.rs`. Each is a read-only U32 topic
+with a wire update of `{"int":1}` for success or `{"int":0}` for failure.
+The declaration itself is not a report. Other values are treated as unknown.
 
-Only a boolean `connected` field is consumed. Browser WebSocket status,
-telemetry freshness, and simulator activity do not establish stand connectivity.
+The combined indicator is connected only when both reports are 1. Either
+explicit 0 means not connected; otherwise it is unknown. The details show
+both reports separately. A lost browser stream invalidates both reports, and
+cached samples cannot restore them. Simulator activity does not establish
+real stand connectivity.
+
+These topics currently publish only when the respective backend client
+processes an address update, not periodically. No fixed freshness timeout is
+applied. The indicator represents the last reported connection result, not a
+continuous health check. The backend bootstrap sends declarations only, so a
+new or reconnected console may remain unknown until new reports arrive.
+The backend does not yet publish all runtime disconnects. A complete liveness
+contract requires initial/replayed state and updates on actual connection loss.
 
 ### Pending commands
 
@@ -89,6 +99,13 @@ for both pressure valves and omits discriminant 6 from the wire declaration.
 Variant 2 is labeled ambiguous; variant 6 cannot be decoded against that
 declaration. Correcting the backend schema is outside the status bar.
 
+The current `Topic::network_deserialize_update` in `backend/src/topics/mod.rs`
+decodes an incoming update into a temporary value but does not publish it to
+local subscribers. Its Group/ADT initialization also does not populate child
+values from the declaration. Consequently, observed network requests are not
+proof that the command controller received them. This also affects address
+updates. Backend command delivery is outside this read-only component.
+
 `data/mockPendingCommandSource.ts` projects the simulator controller's `SENT`
 requests (mode, valve, and fire timing). Accepted and rejected responses end
 response-pending status. A separate state report may still be outstanding;
@@ -112,7 +129,9 @@ and body. Only ERR and CRT headers qualify; markers in the body do not affect
 severity. `statusSource.ts` retains the last qualifying message in arrival
 order, since source clocks can restart. Routine logs never clear it.
 The source timestamp is not a wall-clock date. This topic relays stand logs,
-not all River Dash backend errors; broader log forwarding is not implemented.
+not all River Dash backend errors. The updated `command_log.rs` writes command
+and reply records to a separate file; it is not a GDT log publisher. Broader
+log forwarding is not implemented.
 
 ## Validation
 
@@ -126,7 +145,7 @@ npm run test:ui -w @river-dash/webconsole -- status-bar.spec.ts
 ```
 
 Rebuild the GDT package after changes to its exported API. Tests cover log
-parsing, connection-report expiry, pending request correlation, duplicate and
+parsing, connection-report aggregation and invalidation, pending request correlation, duplicate and
 out-of-order events, mock responses and state reports, and bar/menu behavior.
 Use an isolated simulator or telemetry fixture for integration tests; no
 hardware commands are required.

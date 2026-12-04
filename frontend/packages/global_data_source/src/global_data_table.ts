@@ -64,6 +64,8 @@ export interface RemoteTopicState {
 
 /** Event emitted after a remote catalog change or successful network update. */
 export const REMOTE_TOPIC_CHANGED = "RiverDash:RemoteTopicChanged";
+/** The remote transport reported a receive failure. Cached samples are not live reports. */
+export const REMOTE_STREAM_DISCONNECTED = "RiverDash:RemoteStreamDisconnected";
 
 /** internal topic tracking structure */
 class TopicRegistered
@@ -278,6 +280,9 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 			}
 		});
 
+		topic_stream.set_on_receive_error(() => {
+			this.dispatchEvent(new Event(REMOTE_STREAM_DISCONNECTED));
+		});
 		topic_stream.start();
 	}
 

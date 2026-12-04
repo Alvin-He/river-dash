@@ -74,6 +74,7 @@ export class TransportWebsocket implements Transport {
 	private socket: WebSocket | undefined;
 	private pending: Array<(value: Result<string[], string>) => void> = [];
 	private queued: string[] = [];
+	private disconnected = false;
 	private reconnectTimer: ReturnType<typeof setTimeout> | undefined;
 
 	constructor(private readonly endpoint: URL) {
@@ -107,6 +108,8 @@ export class TransportWebsocket implements Transport {
 		socket.onclose = () => {
 			if (this.socket !== socket) return;
 			this.socket = undefined;
+			// Report a close even when no receive call is waiting.
+			this.disconnected = this.pending.length === 0;
 			for (const resolve of this.pending.splice(0)) {
 				resolve(err("WebSocket disconnected"));
 			}
@@ -136,12 +139,17 @@ export class TransportWebsocket implements Transport {
 		if (this.queued.length > 0) {
 			return Promise.resolve(ok(this.queued.splice(0)));
 		}
+		if (this.disconnected) {
+			this.disconnected = false;
+			return Promise.resolve(err("WebSocket disconnected"));
+		}
 		return new Promise((resolve) => this.pending.push(resolve));
 	}
 }
 
 export class NetworkTopicStream<T extends Transport> {
 	declare private m_msg_cb: StreamMsgCallback | undefined;
+	private m_receive_error_cb: (() => void) | undefined;
 	declare private m_transport: T;
 	declare private m_receiving: AbortController;
 	declare private m_receive_task: Promise<void> | undefined;
@@ -182,6 +190,10 @@ export class NetworkTopicStream<T extends Transport> {
 
 	public set_on_msg(cb: StreamMsgCallback | undefined) {
 		this.m_msg_cb = cb;
+	}
+
+	public set_on_receive_error(cb: (() => void) | undefined) {
+		this.m_receive_error_cb = cb;
 	}
 
 	public start() {
@@ -225,7 +237,10 @@ export class NetworkTopicStream<T extends Transport> {
 			msgs = [];
 			(await this.m_transport.receive_data()).match(
 				(m) => { msgs = m; },
-				(e) => { console.error(`Failed to receive topic messages: ${e}`); },
+				(e) => {
+					console.error(`Failed to receive topic messages: ${e}`);
+					this.m_receive_error_cb?.();
+				},
 			);
 		}
 	}

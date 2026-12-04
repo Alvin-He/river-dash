@@ -1,5 +1,4 @@
 import {
-	useCallback,
 	useEffect,
 	useId,
 	useRef,
@@ -12,7 +11,7 @@ import {
 	pendingCommandSource,
 } from "../../data/pendingCommandSource";
 import type { PendingCommand } from "../../data/pendingCommandTracker";
-import { currentStatus, pendingSummary } from "./statusModel";
+import { standConnection, pendingSummary } from "./statusModel";
 import { statusSource } from "./statusSource";
 import styles from "./StatusBar.module.css";
 
@@ -42,15 +41,13 @@ function PendingList({ commands, emptyLabel }: {
 	);
 }
 
+function connectionLabel(connected: boolean | undefined): string {
+	if (connected === undefined) return "Unknown";
+	return connected ? "Connected" : "Not Connected";
+}
+
 export function StatusBar({ position, visible, menu }: Props) {
-	const [now, setNow] = useState(Date.now);
-	const subscribe = useCallback((listener: () => void) => {
-		return statusSource.subscribe(() => {
-			setNow(Date.now());
-			listener();
-		});
-	}, []);
-	const snapshot = useSyncExternalStore(subscribe, statusSource.getSnapshot);
+	const snapshot = useSyncExternalStore(statusSource.subscribe, statusSource.getSnapshot);
 	const livePending = useSyncExternalStore(
 		pendingCommandSource.subscribe,
 		pendingCommandSource.getSnapshot,
@@ -63,17 +60,6 @@ export function StatusBar({ position, visible, menu }: Props) {
 	const detailsRef = useRef<HTMLDivElement>(null);
 	const triggerRef = useRef<HTMLButtonElement>(null);
 	const detailsId = useId();
-
-	// Connection reports expire even when no new messages arrive.
-	useEffect(() => {
-		const tick = () => setNow(Date.now());
-		const timer = window.setInterval(tick, 500);
-		document.addEventListener("visibilitychange", tick);
-		return () => {
-			window.clearInterval(timer);
-			document.removeEventListener("visibilitychange", tick);
-		};
-	}, []);
 
 	useEffect(() => {
 		if (!visible || !detailsOpen) return;
@@ -103,20 +89,17 @@ export function StatusBar({ position, visible, menu }: Props) {
 		};
 	}, [visible, detailsOpen]);
 
-	const stand = currentStatus(snapshot.stand, snapshot.receivedAt, now);
-	const connection = stand === undefined ? "Unknown" : stand.connected ? "Connected" : "Not Connected";
-	const connectionLabel = stand === undefined
-		? "Unknown"
-		: stand.connected ? "Connected" : "Disconnected";
-	const connectionStyle = stand === undefined
+	const connected = standConnection(snapshot.streamConnected, snapshot.commandConnected);
+	const connection = connectionLabel(connected);
+	const connectionStyle = connected === undefined
 		? undefined
-		: stand.connected ? styles.connected : styles.warning;
+		: connected ? styles.connected : styles.warning;
 	const pendingText = pendingSummary(mockPending, livePending);
 	const log = snapshot.latestLog;
 	const logText = log
 		? `${log.severity} · ${log.tag}: ${log.message}`
 		: "No error/critical log received";
-	const severity = log ? "error" : stand?.connected === false ? "warning" : "info";
+	const severity = log ? "error" : connected === false ? "warning" : "info";
 
 	return (
 		<div
@@ -130,7 +113,7 @@ export function StatusBar({ position, visible, menu }: Props) {
 			{menu}
 			{visible && (
 				<>
-					<span className={styles.connection} title="Stand connection">
+					<span className={styles.connection} title="Last reported stand connection">
 						Stand: <strong className={connectionStyle}>{connection}</strong>
 					</span>
 					<button
@@ -159,7 +142,9 @@ export function StatusBar({ position, visible, menu }: Props) {
 							aria-label="Status details"
 						>
 							<h2>Stand connection</h2>
-							<p>{connectionLabel}</p>
+							<p>Last reported: {connection}</p>
+							<p>Telemetry: {connectionLabel(snapshot.streamConnected)}</p>
+							<p>Commands: {connectionLabel(snapshot.commandConnected)}</p>
 							<h2>Pending commands — Simulation</h2>
 							<PendingList commands={mockPending} emptyLabel="None" />
 							<h2>Pending commands — Live</h2>
