@@ -1,12 +1,11 @@
 use std::{
 	fs::{self, File, OpenOptions},
 	io::{self, Write},
-	path::Path,
 	sync::Mutex,
 	time::{SystemTime, UNIX_EPOCH},
 };
+use crate::run_dir::RUN_DIR;
 
-pub const COMMAND_LOG_PATH: &str = "log/command_logs.csv";
 const HEADER: &str = "timestamp,type,id,name/status_code,data\n";
 
 #[derive(Clone, Copy)]
@@ -31,14 +30,14 @@ pub struct CommandLog {
 impl CommandLog {
 	/// Opens (or creates) logs/command_logs.csv in append mode.
 	/// Writes the header only if the file is new/empty.
-	pub fn open() -> io::Result<Self> {
-		let path = Path::new(COMMAND_LOG_PATH);
+    pub fn open() -> io::Result<Self> {
+		let path = RUN_DIR.join("command_logs.csv");
 		if let Some(dir) = path.parent() {
 			fs::create_dir_all(dir)?;
 		}
 
 		let mut file =
-			OpenOptions::new().create(true).append(true).open(path)?;
+			OpenOptions::new().create(true).append(true).open(&path)?;
 
 		if file.metadata()?.len() == 0 {
 			file.write_all(HEADER.as_bytes())?;
@@ -78,7 +77,7 @@ impl CommandLog {
 }
 
 /// RFC 4180 escaping: quote fields containing commas, quotes, or newlines.
-fn csv_escape(s: &str) -> String {
+pub fn csv_escape(s: &str) -> String {
 	if s.contains([',', '"', '\n', '\r']) {
 		format!("\"{}\"", s.replace('"', "\"\""))
 	} else {
