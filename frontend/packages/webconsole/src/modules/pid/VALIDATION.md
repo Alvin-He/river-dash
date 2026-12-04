@@ -24,3 +24,12 @@ source to suppress unsupported fixed-timeout warnings and label readings as
 freshness unconfirmed. A focused unit regression checks value preservation,
 invalid/unavailable reporting, and subscription cleanup. Live transport and
 browser integration are still unverified.
+
+## Shared dashboard data adapter
+
+The host now resolves P&ID bindings through the dashboard data provider instead
+of opening viewer-owned GDT handles. The bundled sample has no telemetry
+bindings. Focused tests cover exact channel IDs, missing and historical readings,
+ambiguous valve labels, and cleanup; NILE provider tests cover connection loss
+and recovery. The earlier package preview results remain historical. Browser
+layout, deployed equipment mapping and live stand tests remain outstanding.

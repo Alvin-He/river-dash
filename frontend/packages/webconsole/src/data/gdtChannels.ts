@@ -13,7 +13,10 @@ import {
 export type ChannelValue =
 	| { readonly kind: "number"; readonly value: number | undefined }
 	| { readonly kind: "text"; readonly value: string | undefined };
-export type GdtField = ChannelValue & { readonly id: string };
+export type GdtField = ChannelValue & {
+	readonly id: string;
+	readonly ambiguousLabel?: boolean;
+};
 
 // JSON Pointer-style escaping keeps a topic containing '/' distinct from a
 // nested field. Reserved escapes distinguish duplicate siblings and ADT paths.
@@ -31,18 +34,30 @@ function finite(value: unknown): number | undefined {
 	return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
-function flatten(declaration: Any, data: unknown, id: string): GdtField[] {
+function flatten(
+	declaration: Any,
+	data: unknown,
+	id: string,
+	ambiguousRootFields?: readonly string[],
+): GdtField[] {
 	if (declaration instanceof Group) {
 		const counts = new Map<string, number>();
 		for (const field of declaration)
 			counts.set(field.name, (counts.get(field.name) ?? 0) + 1);
 		return Array.from(declaration).flatMap((field, index) => {
-			const suffix = counts.get(field.name) === 1 ? "" : `~2${index}`;
-			return flatten(
+			const duplicate = (counts.get(field.name) ?? 0) > 1;
+			const suffix = duplicate ? `~2${index}` : "";
+			const fields = flatten(
 				field.value,
 				Array.isArray(data) ? data[index] : undefined,
 				`${id}/${escapeSegment(field.name)}${suffix}`,
 			);
+			// A configured report may have duplicate or known mislabeled fields.
+			const ambiguous = ambiguousRootFields !== undefined &&
+				(duplicate || ambiguousRootFields.includes(field.name));
+			return ambiguous
+				? fields.map(value => ({ ...value, ambiguousLabel: true }))
+				: fields;
 		});
 	}
 	if (declaration instanceof ADT) {
@@ -107,10 +122,14 @@ function flatten(declaration: Any, data: unknown, id: string): GdtField[] {
 }
 
 /** Declarations describe layout only. Never read their filler values. */
-export function flattenGdtTopic(topic: RemoteTopicState): GdtField[] {
+export function flattenGdtTopic(
+	topic: RemoteTopicState,
+	ambiguousRootFields?: readonly string[],
+): GdtField[] {
 	return flatten(
 		topic.info.declaration,
 		topic.sample?.data,
 		`gdt/${escapeSegment(topic.info.name)}`,
+		ambiguousRootFields,
 	);
 }

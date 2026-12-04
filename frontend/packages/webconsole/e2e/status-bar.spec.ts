@@ -4,12 +4,13 @@ import { expect, test } from "@playwright/test";
 async function openDashboard(
 	page: import("@playwright/test").Page,
 	role: "operator" | "viewer" = "operator",
+	url = "/",
 ) {
 	await page.route("**/api/client-role", (route) =>
 		route.fulfill({ json: { role } }),
 	);
 	await page.route("**/api/configs", (route) => route.fulfill({ json: [] }));
-	await page.goto("/");
+	await page.goto(url);
 	await expect(page.getByRole("region", { name: "Status bar" })).toBeVisible();
 }
 
@@ -51,10 +52,10 @@ test("viewer can recover menu and inspect status but not unlock layout", async (
 	await bar.getByRole("button", { name: /Status details:/ }).click();
 	await expect(
 		page.getByRole("region", { name: "Status details" }),
-	).toContainText("Unknown");
+	).toContainText("Simulation");
 	const details = page.getByRole("region", { name: "Status details" });
-	await expect(details.getByRole("heading", { name: "Pending commands — Simulation" })).toBeVisible();
-	await expect(details.getByRole("heading", { name: "Pending commands — Live" })).toBeVisible();
+	await expect(details.getByRole("heading", { name: "Pending commands", exact: true })).toBeVisible();
+	await expect(details.getByRole("heading", { name: "Latest error / critical log" })).toHaveCount(0);
 	await expect(details).not.toContainText("GDT");
 	await expect(bar).not.toContainText("GDT");
 	await page.keyboard.press("Escape");
@@ -63,4 +64,17 @@ test("viewer can recover menu and inspect status but not unlock layout", async (
 	await expect(page.getByRole("button", { name: /Edit layout/ })).toHaveCount(
 		0,
 	);
+});
+
+test("live monitoring does not expose simulator controls or mock status", async ({ page }) => {
+	await openDashboard(page, "operator", "/?telemetrySource=gdt");
+	const bar = page.getByRole("region", { name: "Status bar" });
+	await expect(bar).toContainText("Stand: Unknown");
+	await expect(bar).toContainText("Pending: Unavailable");
+	await expect(page.getByText("Monitoring only", { exact: true })).toBeVisible();
+	await expect(page.getByText("Reported valve states", { exact: true })).toBeVisible();
+	await expect(page.getByText("Unavailable in live sessions")).toBeVisible();
+	await expect(page.getByRole("button", { name: "SAFE", exact: false })).toHaveCount(0);
+	await bar.getByRole("button", { name: /Status details:/ }).click();
+	await expect(page.getByRole("region", { name: "Status details" })).toContainText("Latest error / critical log");
 });

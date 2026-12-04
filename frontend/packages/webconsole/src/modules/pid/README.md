@@ -1,83 +1,70 @@
-# Initial RiverDash viewer handoff
+# P&ID integration
 
-This is a predefined sample P&ID for an initial host integration, not a complete
-editor or a hardware-approved layout. All telemetry bindings remain demo values.
+The DE-Nile viewer renders the host-owned `team-diagram.json` using its existing
+version 1 diagram schema. The bundled layout has ten components and nine pipes;
+it is a sample layout, not a hardware-approved stand diagram. It contains no
+live bindings. Simulation renders the same static layout without a telemetry
+source.
 
-## Files and installation
+## Data source
 
-Build from DE-Nile's root:
+In live sessions, `DiagramPanel` uses the selected stand provider's
+`DashboardDataSource`. `diagramDataSource.ts` resolves each binding's `topic`
+against an exact dashboard channel ID. The viewer does not open GDT topics,
+create another transport, or decode wire values. Telemetry, graphs and the
+viewer share declaration decoding, accepted samples and disconnect handling.
 
-```sh
-npm run build
-npm pack --workspace=@de-nile/pid-viewer --pack-destination /absolute/path/to/handoff
+Numeric channels supply their current numeric reading, never a historical graph
+point when current data is unavailable. Enum channels supply the declared
+variant label, not the numeric discriminant. Missing channels and missing
+samples are unavailable. Ambiguous report labels are invalid for equipment
+bindings. Available readings have unconfirmed freshness; no silence timer or
+inferred update rate is used.
+
+## Configure bindings
+
+Edit `team-diagram.json` (or replace it with an approved diagram using the same
+schema). Add `binding` to a component with its exact channel ID from the
+telemetry table, expected `valueType`, and verified display rules. For example,
+the following is a binding for a component whose pressure sensor has been
+independently identified as the NILE configuration's fuel tank pressure:
+
+```json
+{
+  "topic": "gdt/Fuel Tank Pressure (PSIG)",
+  "valueType": "number"
+}
 ```
 
-In RiverDash's frontend workspace, install the resulting tarball:
+This channel name appears in the default `nile-stand/src/stand_config.rs`;
+actual sensor names depend on the deployed configuration. This example does
+not establish which equipment in the sample diagram uses that sensor. Do not
+infer units, precision or equipment associations from the layout's labels.
+Use a confirmed `unit` and `precision` only when supported by the deployment.
 
-```sh
-npm install /absolute/path/to/handoff/de-nile-pid-viewer-0.1.1.tgz
-```
+A record or group field uses its full `gdt/<topic>/<field>` channel ID (see
+[DATA_SOURCES.md](../../../../../../DATA_SOURCES.md#channel-mapping)). String
+state bindings use the declared enum labels and explicit `states[].visualState`
+mappings supported by the viewer. The current NILE 2.3.0 `Valve States` record
+contains duplicate valve labels and a mislabeled fill valve. Those fields are
+shown in raw telemetry with an ambiguity indicator but rejected for diagram
+bindings. River Dash's command-side `Valve_*` placeholders are not measurements.
 
-The package is not published to npm. It expects React and React DOM 19.2 or
-compatible 19.x versions satisfying its peer dependencies. React Flow is included
-as a dependency. No CDN or additional authentication backend is needed to embed
-the read-only viewer. Build RiverDash's GDT package according to its own README.
+There is no verified mapping from the sample PT101/PT201 and PV101/PV201
+identifiers to the deployed stand configuration. Leave these components unbound
+until their actual identities are confirmed. Unbound symbols are neutral.
 
-Add `DiagramPanel.tsx` to a host module and mount it in RiverDash's existing panel
-system. Give the containing panel an actual height. The example uses RiverDash's
-existing `GDT` singleton and `"R"` read mode; DE-Nile creates no table or network
-connection. RiverDash owns transport initialization and server configuration.
+## Package and validation
 
-## Sample diagram and telemetry contract
+The viewer is installed from the existing local `@de-nile/pid-viewer` tarball.
+To update the package, build and pack it from DE-Nile's repository and update
+the workspace dependency. It requires React and React DOM 19.x as specified in
+its peer dependencies. The read-only host adapter needs no new package or network
+connection.
 
-`@de-nile/pid-viewer/team-example` contains Valerie's current 10-component,
-9-pipe layout with IDs, labels, positions, named endpoints, colors and widths.
-Use `presentation="symbols"` to render the original symbol geometry.
-The default card presentation remains supported for older examples.
-
-Copy the sample JSON to a host-owned configuration before changing bindings:
-
-| Equipment ID | Placeholder topic | Placeholder data |
-| --- | --- | --- |
-| pressure-transducer1 | demo.pressure.pt101 | number, kPa, 1 decimal |
-| pressure-transducer2 | demo.pressure.pt201 | number, kPa, 1 decimal |
-| pneumatic-valve1 | demo.valve.pv101 | string: open / closed |
-| pneumatic-valve2 | demo.valve.pv201 | string: open / closed |
-
-These are not real topic names or confirmed units/state meanings. Unbound tanks
-use neutral artwork; the standalone editor's static full/half examples are not
-presented as real readings. Valve artwork is explicitly mapped in each binding's
-`states[].visualState`. Keep this mapping in sync with agreed values. For compound
-GDT values, provide a host decoder as described in the package README.
-
-Missing or invalid topics still display Unavailable or Invalid data. The
-packaged DE-Nile adapter uses a five-second silence timeout by default, but the
-RiverDash host suppresses that provisional **Stale** warning and marks *all*
-available values as **freshness unconfirmed**. GDT declarations contain no
-per-topic update-rate policy, so five seconds of silence does not establish an
-abnormality. The viewer retains its last-known reading until another valid
-update or an explicit unavailable/invalid report. This does not establish
-physical connectivity, health, or valve position. The handoff's standalone
-package demo retains its original five-second timer; the host wrapper is
-specific to RiverDash.
-
-## Checks before using real telemetry
-
-1. Confirm the layout and actual topic names, value types, units, and state meanings.
-2. Mount the viewer and check labels, nine pipes, resize, pan and zoom.
-3. Feed known values through the host GDT, including zero and both valve states.
-4. Pause updates for five seconds: RiverDash should continue to label the
-   last value **freshness unconfirmed**, without a Stale warning. Resume and
-   confirm updated readings appear.
-5. Remove/reopen the panel and verify subscriptions are cleaned up.
-
-Local preview: run DE-Nile's frontend and open
-`/?viewerDemo=1&packageDemo=1`, then Continue as viewer. This uses the actual
-package component and a simulator with pause/off controls. It does not need the
-authentication backend. The original demo remains at `/?viewerDemo=1`.
-
-The adapter was checked against RiverDash `main` ab02a58 and `global_data_table`
-b1bac85 (both package version 1.0.0), using real classes and local fake publishers.
-Those checks do not verify a live WebSocket server or final telemetry semantics.
-Save/import UI, multiple-diagram management, and per-diagram access are separate
-work and are not required to mount this sample viewer.
+Run `npm run test:data -w @river-dash/webconsole` from `frontend` for shared
+telemetry and diagram adapter tests. Before using a configured live diagram,
+verify its equipment identities, channel IDs, units, state labels, geometry and
+subscription cleanup with recorded or isolated test data. Confirm the viewer
+shows unavailable readings on a reported disconnect and recovers only with new
+samples. Browser layout and live hardware semantics require separate validation.

@@ -74,6 +74,7 @@ export class TransportWebsocket implements Transport {
 	private socket: WebSocket | undefined;
 	private pending: Array<(value: Result<string[], string>) => void> = [];
 	private queued: string[] = [];
+	private disconnected = false;
 	private reconnectTimer: ReturnType<typeof setTimeout> | undefined;
 
 	constructor(private readonly endpoint: URL) {
@@ -107,6 +108,10 @@ export class TransportWebsocket implements Transport {
 		socket.onclose = () => {
 			if (this.socket !== socket) return;
 			this.socket = undefined;
+			// Never deliver queued frames from a closed connection.
+			this.queued = [];
+			// Report a close even when no receive call is waiting.
+			this.disconnected = this.pending.length === 0;
 			for (const resolve of this.pending.splice(0)) {
 				resolve(err("WebSocket disconnected"));
 			}
@@ -133,6 +138,10 @@ export class TransportWebsocket implements Transport {
 	}
 
 	public receive_data(): Promise<Result<string[], string>> {
+		if (this.disconnected) {
+			this.disconnected = false;
+			return Promise.resolve(err("WebSocket disconnected"));
+		}
 		if (this.queued.length > 0) {
 			return Promise.resolve(ok(this.queued.splice(0)));
 		}
@@ -142,6 +151,7 @@ export class TransportWebsocket implements Transport {
 
 export class NetworkTopicStream<T extends Transport> {
 	declare private m_msg_cb: StreamMsgCallback | undefined;
+	private m_receive_error_cb: (() => void) | undefined;
 	declare private m_transport: T;
 	declare private m_receiving: AbortController;
 	declare private m_receive_task: Promise<void> | undefined;
@@ -184,6 +194,10 @@ export class NetworkTopicStream<T extends Transport> {
 		this.m_msg_cb = cb;
 	}
 
+	public set_on_receive_error(cb: (() => void) | undefined) {
+		this.m_receive_error_cb = cb;
+	}
+
 	public start() {
 		this.stop();
 		this.m_receiving = new AbortController();
@@ -223,9 +237,14 @@ export class NetworkTopicStream<T extends Transport> {
 			// Each received batch is processed once. Never replay the last batch
 			// after a transport error or after a previous successful read.
 			msgs = [];
-			(await this.m_transport.receive_data()).match(
+			const result = await this.m_transport.receive_data();
+			if (abort_controller.signal.aborted) return;
+			result.match(
 				(m) => { msgs = m; },
-				(e) => { console.error(`Failed to receive topic messages: ${e}`); },
+				(e) => {
+					console.error(`Failed to receive topic messages: ${e}`);
+					this.m_receive_error_cb?.();
+				},
 			);
 		}
 	}

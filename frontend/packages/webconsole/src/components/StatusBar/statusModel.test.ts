@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { parseBackendLog, parseStandStatus, currentStatus, messageString, pendingSummary } from "./statusModel";
+import { standConnection, pendingSummary } from "./statusModel";
+import { messageString, parseBackendLog } from "../../data/nileMessages";
+import { parseConnectionReport } from "../../data/standConnectionTopics";
 
 describe("backend status model", () => {
 	it("parses exact NILE error and critical strings", () => {
@@ -9,17 +11,23 @@ describe("backend status model", () => {
 	it("ignores routine messages and misleading embedded markers", () => {
 		for (const raw of ["3µs [WRN] <Stand> [CRT] text", "4µs [INF] <Stand> [ERR] text", "[ERR] invalid", "", "3µs [DBG] <Stand> test"]) expect(parseBackendLog(raw)).toBeUndefined();
 	});
-	it("distinguishes explicit false from no connection report", () => {
-		const status = parseStandStatus('{"connected":false}');
-		expect(status).toEqual({ connected: false });
-		expect(currentStatus(status, 10, 11)).toEqual(status);
-		expect(currentStatus(status, 10, 5010)).toBeUndefined();
-		expect(currentStatus(status, undefined, 11)).toBeUndefined();
-		expect(currentStatus(status, 10, 9)).toBeUndefined();
+	it("decodes only the backend U32 connection values", () => {
+		expect(parseConnectionReport({ int: 0 })).toBe(false);
+		expect(parseConnectionReport({ int: 1 })).toBe(true);
+		for (const data of [undefined, null, {}, { int: 2 }, { int: -1 }, { int: "1" }, { int: true }, { str: "1" }]) {
+			expect(parseConnectionReport(data)).toBeUndefined();
+		}
 	});
-	it("ignores unrelated fields and rejects invalid connection reports", () => {
-		expect(parseStandStatus('{"connected":true,"pendingCommands":[{"id":"a","label":"Example request"}]}')).toEqual({ connected: true });
-		for (const raw of ["{}", '{"connected":"Y"}', "null", "invalid"]) expect(parseStandStatus(raw)).toBeUndefined();
+	it("requires both clients to report success and never guesses missing reports", () => {
+		expect(standConnection(true, true)).toBe(true);
+		expect(standConnection(true, false)).toBe(false);
+		expect(standConnection(false, true)).toBe(false);
+		expect(standConnection(false, false)).toBe(false);
+		expect(standConnection(false, undefined)).toBe(false);
+		expect(standConnection(undefined, false)).toBe(false);
+		expect(standConnection(true, undefined)).toBeUndefined();
+		expect(standConnection(undefined, true)).toBeUndefined();
+		expect(standConnection(undefined, undefined)).toBeUndefined();
 	});
 	it("extracts only a valid wire Message string", () => {
 		expect(messageString({ str: "hello" })).toBe("hello");
@@ -29,18 +37,17 @@ describe("backend status model", () => {
 });
 
 describe("operator-facing pending summary", () => {
-	const simulated = [{ id: "same", label: "Oxidizer fill: Open" }];
-	const live = [{ id: "same", label: "Fuel run: Close" }];
-	it("does not imply live availability in simulation-only operation", () => {
-		expect(pendingSummary([], { available: false, commands: [] })).toBe("None (simulation)");
-		expect(pendingSummary(simulated, { available: false, commands: [] })).toBe("1 · Oxidizer fill: Open (simulated)");
+	const commands = [{ id: "same", label: "Oxidizer fill: Open" }];
+	it("shows only simulated requests in a simulation session", () => {
+		expect(pendingSummary({ available: true, commands: [] }, "simulation")).toBe("None");
+		expect(pendingSummary({ available: true, commands }, "simulation")).toBe("1 · Oxidizer fill: Open");
 	});
-	it("preserves live observation scope and identifies mixed command sources", () => {
-		expect(pendingSummary([], { available: true, commands: [] })).toBe("None observed");
-		expect(pendingSummary([], { available: true, commands: live })).toBe("1 · Fuel run: Close");
-		expect(pendingSummary(simulated, { available: true, commands: live })).toBe("2 · Oxidizer fill: Open (simulated), Fuel run: Close (live)");
+	it("distinguishes unavailable live topics from an observed empty queue", () => {
+		expect(pendingSummary({ available: false, commands: [] }, "live")).toBe("Unavailable");
+		expect(pendingSummary({ available: true, commands: [] }, "live")).toBe("None observed");
+		expect(pendingSummary({ available: true, commands }, "live")).toBe("1 · Oxidizer fill: Open");
 	});
 	it("retains pending live commands when declarations become unavailable", () => {
-		expect(pendingSummary([], { available: false, commands: live })).toBe("1 · Fuel run: Close · Live updates unavailable");
+		expect(pendingSummary({ available: false, commands }, "live")).toBe("1 · Oxidizer fill: Open · Live updates unavailable");
 	});
 });

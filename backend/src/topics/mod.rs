@@ -1,10 +1,10 @@
 use itertools::Itertools;
 use nile_common::log::{Severity};
-use nile_common::{info, log};
+use nile_common::log;
 use std::{
 	collections::HashMap,
 	ops::{Deref, DerefMut},
-	sync::Arc,
+	sync::{Arc, Mutex as StdMutex},
 	time::SystemTime,
 };
 use tokio::sync::{
@@ -548,6 +548,7 @@ pub struct Topic {
 	def: DefTypes,
 	stream: broadcast::Sender<TopicUpdate>,
 	peer_mode: Option<TopicOpenMode>,
+	retained_state: StdMutex<Option<TopicUpdate>>,
 }
 
 impl Topic {
@@ -561,6 +562,7 @@ impl Topic {
 			mode,
 			def: definition,
 			peer_mode: None,
+			retained_state: StdMutex::new(None),
 			stream: broadcast::Sender::new(BROADCAST_CHANNEL_SIZE),
 		}
 	}
@@ -579,6 +581,22 @@ impl Topic {
 
 	pub fn publish(&self) -> broadcast::Sender<TopicUpdate> {
 		self.stream.clone()
+	}
+
+	/// Publish a state snapshot that can also be sent to a newly connected peer.
+	/// Event topics (including requests and responses) use `publish` instead.
+	pub fn publish_retained_state(&self, update: TopicUpdate) {
+		let mut retained = self.retained_state.lock()
+			.expect("Retained state lock poisoned");
+		*retained = Some(update.clone());
+		let _ = self.stream.send(update);
+	}
+
+	fn retained_state_message(&self) -> Option<Result<JSONMsg, serde_json::Error>> {
+		self.retained_state.lock()
+			.expect("Retained state lock poisoned")
+			.as_ref()
+			.map(|update| update.network_serialize_update_msg(&self.name))
 	}
 
 	fn replicate_network(&self, server: &ReplicationServer) {
@@ -728,100 +746,14 @@ impl TopicRegistry {
 			tx: rc_server.publish_outgoing(),
 			rc_server: rc_server.clone(),
 		})));
-		this.replicate_rx();
-		this.watch_bootstrap();
+		this.watch_bootstrap(rc_server);
 		this
 	}
 
-	fn replicate_rx(&self) {
+	fn watch_bootstrap(&self, server: &ReplicationServer) {
 		let this = self.clone();
+		let mut bootstrap = server.watch_bootstrap();
 		tokio::spawn(async move {
-			let mut rx = { this.lock().await.rc_server.subscribe_incoming() };
-
-			loop {
-				match rx.recv().await {
-					Ok(msg) => {
-						let deserialized = match serde_json::from_str::<
-							NetworkStreamMessageS,
-						>(&msg)
-						{
-							Ok(m) => m,
-							Err(e) => {
-								log!(Severity::Error, LOG_TAG, "Topic Registry: Unable to deserialize message! {e}");
-								continue;
-							}
-						};
-
-						match deserialized.message_type {
-							NetworkStreamMessageType::Update => {
-								let topic = {
-									let lock = this.lock().await;
-									if let Some(t) = lock
-										.network_topics
-										.get(deserialized.name)
-									{
-										t.clone()
-									} else {
-										continue;
-									}
-								};
-
-								if let Err(e) = topic
-									.network_deserialize_update(
-										deserialized.data,
-									) {
-									log!(
-										Severity::Error,
-										LOG_TAG,
-										"Topic: Unable to deserialize update: {e}"
-									);
-									continue;
-								};
-							}
-							NetworkStreamMessageType::Declare => {
-								let dec =
-									match Topic::network_deserialize_declare(
-										deserialized.data,
-									) {
-										Ok(t) => Arc::new(t),
-										Err(e) => {
-											log!(Severity::Error,
-												LOG_TAG,
-												"Topic: Unable to deserialize declare: {e}"
-											);
-											continue;
-										}
-									};
-
-								info!(LOG_TAG, "Got Network Declaration for `{}`", deserialized.name);
-
-								this.lock()
-									.await
-									.network_topics
-									.entry(deserialized.name.to_owned())
-									.or_insert(dec);
-							}
-						}
-					}
-					Err(RecvError::Closed) => {
-						log!(Severity::Error, LOG_TAG, "Topic Registry: RepServer RX closed.");
-						break;
-					}
-					Err(RecvError::Lagged(n)) => {
-						log!(Severity::Warning, LOG_TAG, "Topic Registry: RX Replicate lagged {n}");
-						continue;
-					}
-				}
-			}
-		});
-	}
-
-	fn watch_bootstrap(&self) {
-		let this = self.clone();
-		tokio::spawn(async move {
-			let mut bootstrap =
-				{ this.lock().await.rc_server.watch_bootstrap() };
-
 			loop {
 				let tx = match bootstrap.recv().await {
 					Ok(v) => v,
@@ -848,8 +780,70 @@ impl TopicRegistry {
 						}
 					});
 
+				// Send state only after declarations; never replay command events.
+				for topic in lock.network_topics.values() {
+					if let Some(result) = topic.retained_state_message() {
+						match result {
+							Ok(msg) => { let _ = tx.send(msg); }
+							Err(e) => log!(Severity::Error, LOG_TAG, "Topic: Unable to serialize retained state: {e}"),
+						}
+					}
+				}
+
 				log!(Severity::Debug, LOG_TAG, "Topic Registry: Sent Bootstrap");
 			}
 		});
+	}
+}
+
+#[cfg(test)]
+mod retained_state_tests {
+	use super::*;
+
+	#[test]
+	fn only_explicit_state_is_retained_for_bootstrap() {
+		let topic = Topic::new("connection".into(), TopicOpenMode::ReadWrite, DefTypes::U32);
+		let mut subscriber = topic.subscribe();
+		let update = TopicUpdate::new(ImplTypes::U32(1), SystemTime::now());
+		let _ = topic.publish().send(update.clone());
+		assert!(topic.retained_state_message().is_none());
+		assert_eq!(subscriber.try_recv().unwrap(), update);
+		topic.publish_retained_state(update);
+		let disconnected = TopicUpdate::new(ImplTypes::U32(0), SystemTime::now());
+		topic.publish_retained_state(disconnected.clone());
+		assert_eq!(topic.retained_state_message().unwrap().unwrap(),
+			disconnected.network_serialize_update_msg("connection").unwrap());
+	}
+
+	#[tokio::test]
+	async fn bootstrap_sends_declarations_before_retained_state_and_omits_events() {
+		let server = ReplicationServer::new();
+		let registry = TopicRegistry::new(&server);
+		{
+			let mut registry = registry.lock().await;
+			for name in ["connection", "event"] {
+				registry.init_network_topic(
+					Topic::new(name.into(), TopicOpenMode::ReadWrite, DefTypes::U32),
+					TopicOpenMode::Read,
+				);
+			}
+			let update = TopicUpdate::new(ImplTypes::U32(0), SystemTime::now());
+			registry.get_topic("connection").unwrap().publish_retained_state(update.clone());
+			let _ = registry.get_topic("event").unwrap().publish().send(update);
+		}
+		let mut bootstrap = server.request_bootstrap();
+		let messages = tokio::time::timeout(std::time::Duration::from_secs(2), async {
+			let mut messages = Vec::new();
+			while let Ok(message) = bootstrap.recv().await {
+				messages.push(serde_json::from_str::<serde_json::Value>(&message).unwrap());
+			}
+			messages
+		}).await.expect("Bootstrap should finish");
+		assert_eq!(messages.len(), 3);
+		assert_eq!(messages[0]["type"], "D");
+		assert_eq!(messages[1]["type"], "D");
+		assert_eq!(messages[2]["type"], "U");
+		assert_eq!(messages[2]["name"], "connection");
+		assert_eq!(messages[2]["data"]["data"]["int"], 0);
 	}
 }

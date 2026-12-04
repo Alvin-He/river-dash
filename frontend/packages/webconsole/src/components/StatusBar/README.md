@@ -1,7 +1,8 @@
 # Status bar
 
 The status bar displays stand connectivity, commands awaiting a response, and
-the latest error or critical log. The menu shares the 32 px horizontal bar.
+the latest error or critical log in live sessions. Simulation sessions identify
+the simulated stand and display only its pending requests. The menu shares the 32 px horizontal bar.
 Click the pending-command or log summary to expand command names, IDs, and the
 full log message.
 
@@ -16,16 +17,19 @@ full log message.
 
 | Display | Meaning |
 | --- | --- |
-| Stand: Y / N | A current backend report confirms connection / disconnection. |
-| Stand: Unknown | A valid, current connection report is unavailable. |
-| Pending: count and names | Requests observed without a terminal response; simulated requests are identified. |
-| None (simulation) | No simulated requests are pending; live declarations are unavailable. |
-| None observed | No pending requests have been observed in either source during this session. |
+| Stand: Connected / Not Connected | Both clients last reported success, or at least one reported failure. |
+| Stand: Simulation | The selected provider is the browser simulator, not a stand connection report. |
+| Stand: Unknown | The backend has not provided enough valid connection reports on this browser stream. |
+| Pending: count and names | Requests from the selected provider without a terminal response. |
+| None | No simulated requests are pending. |
+| None observed | No pending live requests have been observed in this session. |
+| Unavailable | Live command declarations are absent or invalid; no outstanding requests were observed. |
 | Live updates unavailable | Live declarations are absent or invalid; previously observed outstanding requests are retained. |
 | No error/critical log received | No qualifying log has been received during this browser session. |
 
-The expanded view separates simulation and live command IDs. Live declaration
-availability is not a transport liveness check or proof of stand connectivity.
+The expanded view contains only the selected provider’s command IDs. Live declaration
+availability resets on browser transport loss and requires new declarations.
+It is not proof of stand connectivity or a complete pending queue.
 The warning tint indicates a reported disconnection. The error tint indicates
 that an error or critical log has been received; it does not establish an
 active alarm. A hidden bar cannot display critical alerts. A persistent alarm
@@ -35,7 +39,8 @@ surface is not yet implemented.
 
 | Topic or interface | Schema / mode | Purpose |
 | --- | --- | --- |
-| `nile_stand_status` | Message / R (proposed) | Stand connection heartbeat |
+| `nile_stand_stream_alive` | U32 / R | Last reported telemetry-client connection result |
+| `nile_stand_command_alive` | U32 / R | Last reported command-client connection result |
 | `nile_stand_command` | Group / RW | Live command requests |
 | `nile_stand_command_response` | Group / R | Live command responses |
 | `nile_messages` | Message / RWM | Stand log strings |
@@ -45,20 +50,34 @@ The live sources use GDT's `get_remote_topic()` accessor, which provides named
 remote samples without opening a writer. The telemetry-only
 `get_remote_read_topics()` excludes writable and RWM topics. Live observation
 requires the existing experimental stream opt-in; it does not enable live
-command sending or change transport authorization. The status and pending
+command sending or change transport authorization. The selected status and pending
 sources subscribe for the lifetime of the page, independently of bar visibility.
+`data/statusSource.ts` owns operational status; the bar and menu consume its
+snapshot. Retained connection and address reports use the shared reader in
+`data/standConnectionTopics.ts`, also used by the telemetry and stand report
+adapters for connection validity.
 
 ### Stand connection contract
 
-The backend publisher for `nile_stand_status` is not implemented. The proposed
-read-only Message topic contains a `str` payload with JSON such as
-`{"connected":false}`. The backend should publish authoritative stand
-connectivity on changes and at least once per second. The frontend expires
-reports five seconds after browser receipt. Both intervals are proposed
-contract values, not verified stand timing requirements.
+The backend publishes `nile_stand_stream_alive` in `nile_stand.rs` and
+`nile_stand_command_alive` in `nile_commands.rs`. Each is a read-only U32 topic
+with a wire update of `{"int":1}` for success or `{"int":0}` for failure.
+The declaration itself is not a report. Other values are treated as unknown.
 
-Only a boolean `connected` field is consumed. Browser WebSocket status,
-telemetry freshness, and simulator activity do not establish stand connectivity.
+The combined indicator is connected only when both reports are 1. Either
+explicit 0 means not connected; otherwise it is unknown. The details show
+both reports separately. A lost browser stream invalidates both reports, and
+cached samples cannot restore them. Simulator activity does not establish
+real stand connectivity.
+
+The backend publishes an initial disconnected report and retains the most
+recent connection result for bootstrap. Reports change on address connection
+attempts and detected transport failures. Older queued reports do not override
+newer bootstrap values. No fixed freshness timeout is applied: these are
+last-reported connection states, not continuous health checks. The NILE
+transport library may not expose an idle peer closure as an error, and the
+command client has no independent idle health probe. The indicator cannot
+establish continuous stand health.
 
 ### Pending commands
 
@@ -79,23 +98,34 @@ request. Completed IDs are retained to suppress duplicate echoes and requests
 observed after their responses. IDs must be unique within a session. Neither
 elapsed time nor connection changes clear outstanding requests.
 
+On browser transport loss, the live list becomes unavailable and retains its
+outstanding IDs. New declarations and matching responses restore observation;
+missed replies are not assumed to be successful or failed.
+
 The live list is session-scoped. GDT exposes current samples, not a durable
 request history or authoritative pending queue. Events before page load or
 during disconnects may be missed. Complete cross-console tracking would require
 a backend queue snapshot or event replay.
 
-**Known backend schema defect:** `nile_commands.rs` registers discriminant 2
-for both pressure valves and omits discriminant 6 from the wire declaration.
-Variant 2 is labeled ambiguous; variant 6 cannot be decoded against that
-declaration. Correcting the backend schema is outside the status bar.
+Request labels use the declared ADT variant and its enum payload, not fixed
+numeric mappings. Known River Dash valve names have human-readable labels.
+Missing variant declarations produce a generic variant label. The legacy
+pressure-valve declaration used discriminant 2 for both pressure commands;
+that variant is marked ambiguous when one pressure declaration is missing.
+
+The experimental browser stream is read-only. Its origin check is not an
+operator authorization boundary; incoming browser data is not forwarded to
+local topics. Command and address ingress require a separate authorized
+transport path and strict declaration-based decoding. Live command observation
+is not evidence of command delivery or physical state.
 
 `data/mockPendingCommandSource.ts` projects the simulator controller's `SENT`
 requests (mode, valve, and fire timing). Accepted and rejected responses end
 response-pending status. A separate state report may still be outstanding;
 that report is not a command response. Unrelated state reports cannot clear a
-`SENT` request, and the controller removes failed sends. Simulation and live
-IDs remain independent. The dashboard controller uses `MockTopicStore`; live
-commands are observed, not sent by this component.
+`SENT` request, and the controller removes failed sends. Simulation uses `MockTopicStore` and has no live log or connection report. Live
+commands are observed, not sent by this component. See the
+[stand provider documentation](../../controller/README.md#stand-provider-selection).
 
 ### Error and critical logs
 
@@ -107,12 +137,13 @@ in the following format:
           123457µs [CRT] <Stand> Communication failure
 ```
 
-`statusModel.ts` parses the header severity, monotonic source timestamp, tag,
-and body. Only ERR and CRT headers qualify; markers in the body do not affect
-severity. `statusSource.ts` retains the last qualifying message in arrival
-order, since source clocks can restart. Routine logs never clear it.
+`data/nileMessages.ts` parses the header severity, monotonic source timestamp,
+tag, and body for the status bar and communication log. Only ERR and CRT
+headers qualify for the status bar; markers in the body do not affect severity. `data/statusSource.ts` retains the last qualifying message in arrival order, since source clocks can restart. Routine logs never clear it.
 The source timestamp is not a wall-clock date. This topic relays stand logs,
-not all River Dash backend errors; broader log forwarding is not implemented.
+not all River Dash backend errors. The backend's `command_log.rs` writes command
+and reply records to a separate file; it is not a GDT log publisher. Broader
+log forwarding is not implemented. The [communication log](../../modules/CONTROL_PANELS.md#communication-history) displays all received stand log severities and observed command traffic.
 
 ## Validation
 
@@ -126,7 +157,7 @@ npm run test:ui -w @river-dash/webconsole -- status-bar.spec.ts
 ```
 
 Rebuild the GDT package after changes to its exported API. Tests cover log
-parsing, connection-report expiry, pending request correlation, duplicate and
+parsing, connection-report aggregation and invalidation, pending request correlation, duplicate and
 out-of-order events, mock responses and state reports, and bar/menu behavior.
 Use an isolated simulator or telemetry fixture for integration tests; no
 hardware commands are required.
