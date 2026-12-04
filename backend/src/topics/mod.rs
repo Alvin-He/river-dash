@@ -23,6 +23,8 @@ use crate::stream::{
 	},
 };
 
+mod stream_log;
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum DefTypes {
 	F32,
@@ -697,6 +699,7 @@ impl TopicRegistryData {
 
 		// Replicate topic otn
 		topic.replicate_network(&self.rc_server);
+		stream_log::spawn(topic.name.clone(), &topic.def, topic.subscribe());
 		self.network_topics
 			.insert(topic.get_name().into(), topic.into());
 
