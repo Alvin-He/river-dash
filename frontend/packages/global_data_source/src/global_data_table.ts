@@ -721,5 +721,5 @@ function createDefaultTransport(): Transport {
 	return new TransportNothing();
 }
 
-export const GDT: GlobalDataTable<Transport> =
-	new GlobalDataTable(new NetworkTopicStream(createDefaultTransport()));
+export const GDT =
+	new GlobalDataTable<Transport>(new NetworkTopicStream(createDefaultTransport()));

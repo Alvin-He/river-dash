@@ -72,7 +72,7 @@ export class TransportNothing implements Transport {
 export class TransportWebsocket implements Transport {
 	public static readonly PROTOS = [SCHEMA_PROTO];
 	private socket: WebSocket | undefined;
-	private pending: Array<(value: Result<string[], string>) => void> = [];
+	private pending: ((value: Result<string[], string>) => void)[] = [];
 	private queued: string[] = [];
 	private disconnected = false;
 	private reconnectTimer: ReturnType<typeof setTimeout> | undefined;
@@ -120,13 +120,11 @@ export class TransportWebsocket implements Transport {
 	}
 
 	private scheduleReconnect(): void {
-		if (this.reconnectTimer === undefined) {
-			this.reconnectTimer = setTimeout(() => this.connect(), 1000);
-		}
+		this.reconnectTimer ??= setTimeout(() => this.connect(), 1000);
 	}
 
 	public send_data(data: string): Promise<Result<void, string>> {
-		if (!this.socket || this.socket.readyState !== WebSocket.OPEN) {
+		if (this.socket?.readyState !== WebSocket.OPEN) {
 			return Promise.resolve(err("WebSocket not connected"));
 		}
 		try {
