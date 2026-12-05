@@ -16,7 +16,7 @@ jobs:
         with:
           node-version: 24
 
-      - run: cd ./frontend && npm ci
+      - run: cd ./frontend && npm ci && npx playwright install 
       - name: Build Frontend
         run: cd ./frontend && npm run build
       - name: Lint Frontend
