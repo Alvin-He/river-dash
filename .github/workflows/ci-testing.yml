@@ -8,13 +8,13 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  build:
+  check-frontend:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
 
       - run: cd ./frontend && npm ci
       - name: Build Frontend
@@ -23,6 +23,11 @@ jobs:
         run: cd ./frontend && npm run lint
       - name: Test Frontend
         run: cd ./frontend && npm run test 
+  
+  check-backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
       - name: Build Backend
         run: cd ./backend && cargo build
       - name: Test Backend
