@@ -317,16 +317,32 @@ function App() {
 	const [signingOut, setSigningOut] = useState(false);
 	const [signOutError, setSignOutError] = useState("");
 	const refreshAccess = useCallback(async (expired = false) => {
-		setAuthStatus("checking");
 		try { const role = await getAccess(); setAuthStatus(role ?? "unauthenticated"); setAuthNotice(role ? "" : expired ? "Your viewer session expired. Sign in again." : ""); }
 		catch (error) { setAuthNotice(error instanceof Error ? error.message : "Could not verify console access."); setAuthStatus("unavailable"); }
 	}, []);
-	useEffect(() => { void refreshAccess(); }, [refreshAccess]);
-	useEffect(() => { const onExpired = () => void refreshAccess(true); authEvents.addEventListener(SESSION_EXPIRED_EVENT, onExpired); return () => authEvents.removeEventListener(SESSION_EXPIRED_EVENT, onExpired); }, [refreshAccess]);
+	useEffect(() => {
+		let active = true;
+		getAccess().then((role) => {
+			if (!active) return;
+			setAuthStatus(role ?? "unauthenticated");
+			setAuthNotice("");
+		}).catch((error: unknown) => {
+			if (!active) return;
+			setAuthNotice(error instanceof Error ? error.message : "Could not verify console access.");
+			setAuthStatus("unavailable");
+		});
+		return () => { active = false; };
+	}, []);
+	useEffect(() => {
+		const onExpired = () => { setAuthStatus("checking"); void refreshAccess(true); };
+		authEvents.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+		return () => authEvents.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+	}, [refreshAccess]);
 	async function handleSignIn(credentials: Credentials) { await signInViewer(credentials); setAuthNotice(""); setAuthStatus("viewer"); }
+	async function handleRetryAccess() { setAuthStatus("checking"); await refreshAccess(); }
 	async function handleSignOut() { if (signingOut || authStatus !== "viewer") return; setSigningOut(true); setSignOutError(""); try { await signOut(); setAuthStatus("unauthenticated"); } catch (error) { setSignOutError(error instanceof Error ? error.message : "Sign out failed. Please try again."); } finally { setSigningOut(false); } }
 	if (authStatus === "checking") return <main className="auth-checking" role="status">Checking dashboard access…</main>;
-	if (authStatus === "unavailable") return <main className="auth-unavailable"><section className="auth-unavailable-panel" role="alert"><h1>Cannot verify dashboard access</h1><p>{authNotice}</p><button type="button" onClick={() => void refreshAccess()}>Retry connection</button></section></main>;
+	if (authStatus === "unavailable") return <main className="auth-unavailable"><section className="auth-unavailable-panel" role="alert"><h1>Cannot verify dashboard access</h1><p>{authNotice}</p><button type="button" onClick={() => void handleRetryAccess()}>Retry connection</button></section></main>;
 	if (authStatus === "unauthenticated") return <LoginPage onSignIn={handleSignIn} notice={authNotice} />;
 	return <DashboardPage role={authStatus} onSignOut={handleSignOut} signingOut={signingOut} signOutError={signOutError} />;
 }

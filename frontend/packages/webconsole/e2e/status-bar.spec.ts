@@ -48,7 +48,7 @@ test("viewer can recover menu and inspect status but not unlock layout", async (
 }) => {
 	await openDashboard(page, "viewer");
 	const bar = page.getByRole("region", { name: "Status bar" });
-	await expect(bar.getByText("Stand:", { exact: false })).toBeVisible();
+	await expect(bar.getByText("Stand: Simulation", { exact: true })).toBeVisible();
 	await bar.getByRole("button", { name: /Status details:/ }).click();
 	await expect(
 		page.getByRole("region", { name: "Status details" }),
