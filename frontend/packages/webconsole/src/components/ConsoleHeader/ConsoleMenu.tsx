@@ -1,10 +1,8 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { isTextEditingTarget } from "./keyboardShortcuts";
+import { matchesShiftShortcut } from "./keyboardShortcuts";
 import styles from "./ConsoleMenu.module.css";
-import type { LayoutConfiguration } from "../../layout/layoutConfigurations";
-import type { RepeatableModuleKind } from "../../layout/dashboardLayout";
-import type { StatusBarPosition } from "../StatusBar/StatusBar";
-import type { ManagedModule } from "../DashboardCanvas/DashboardCanvas";
+import type { LayoutConfiguration, StatusBarPosition } from "../../layout/layoutConfigurations";
+import { MODULE_CATALOG, type ModuleKind, type ManagedModule } from "../../layout/dashboardLayout";
 
 /**
  * Navigation lives in the horizontal status bar; its panel overlays the canvas.
@@ -26,6 +24,9 @@ export interface ConsoleMenuProps {
 	onSignOut?: () => void;
 	accessRole?: "operator" | "viewer";
 	statusLabel?: string;
+	providerKind?: "simulation" | "live";
+	onSwitchProvider?: () => void;
+	onOpenConnection?: () => void;
 	connectionDetails?: ReactNode;
 	signingOut?: boolean;
 	shortcutEnabled?: boolean;
@@ -37,7 +38,7 @@ export interface ConsoleMenuProps {
 	onExportConfiguration?: (id: string) => void;
 	onImportConfiguration?: (file: File) => Promise<void>;
 	managedModules?: ManagedModule[];
-	onAddModule?: (kind: RepeatableModuleKind) => boolean;
+	onAddModule?: (kind: ModuleKind) => boolean;
 	onRemoveModule?: (id: string) => boolean;
 }
 
@@ -57,6 +58,9 @@ export function ConsoleMenu({
 	onSignOut,
 	accessRole,
 	statusLabel,
+	providerKind,
+	onSwitchProvider,
+	onOpenConnection,
 	connectionDetails,
 	signingOut = false,
 	shortcutEnabled = true,
@@ -80,10 +84,10 @@ export function ConsoleMenu({
 	const panelRef = useRef<HTMLDivElement>(null);
 	const menuId = useId();
 	const isViewer = accessRole === "viewer";
-	const canEditLayout = !isViewer && Boolean(onToggleLock);
+	const canEditLayout = Boolean(onToggleLock);
 	const canManageLayouts =
-		!isViewer && Boolean(onSaveConfiguration && onLoadConfiguration);
-	const canManageModules = !isViewer && Boolean(onAddModule && onRemoveModule);
+		Boolean(onSaveConfiguration && onLoadConfiguration);
+	const canManageModules = Boolean(onAddModule && onRemoveModule);
 
 	// Shift+M opens the menu even when the status bar is hidden.
 	useEffect(() => {
@@ -95,16 +99,7 @@ export function ConsoleMenu({
 				if (statusBarVisible) buttonRef.current?.focus();
 				return; // Do not cancel the browser's Escape/fullscreen behavior.
 			}
-			if (
-				event.key.toLowerCase() !== "m" ||
-				!event.shiftKey ||
-				event.altKey ||
-				event.ctrlKey ||
-				event.metaKey ||
-				event.repeat ||
-				isTextEditingTarget(event.target)
-			)
-				return;
+			if (!matchesShiftShortcut(event, "m")) return;
 			event.preventDefault();
 			setIsOpen((open) => !open);
 		}
@@ -185,16 +180,31 @@ export function ConsoleMenu({
 					{(accessRole || statusLabel) && (
 						<div className={styles.context}>
 							{accessRole && (
-								<span>{isViewer ? "VIEW ONLY" : "LOCAL OPERATOR"}</span>
+								<span>{isViewer ? "VIEWER · NO STAND CONTROL" : "LOCAL OPERATOR"}</span>
 							)}
 							{statusLabel && <span>{statusLabel}</span>}
 						</div>
 					)}
 
+                    {providerKind && onSwitchProvider && (
+                        <div className={styles.group}>
+                            <span className={styles.groupTitle}>Data source</span>
+                            <button type="button" className={styles.item} onClick={() => runAction(onSwitchProvider)}>
+                                <span>{providerKind === "live" ? "Switch to demo mode" : "Switch to live monitoring"}</span>
+                                <span className={styles.itemNote}>{providerKind === "live" ? "Live" : "Demo"}</span>
+                            </button>
+                        </div>
+                    )}
+
 					{!isViewer && connectionDetails && (
 						<div className={styles.group}>
 							<span className={styles.groupTitle}>Stand connection</span>
 							{connectionDetails}
+							{onOpenConnection && (
+								<button type="button" className={styles.item} onClick={() => runAction(onOpenConnection)}>
+									<span>Open connection screen</span>
+								</button>
+							)}
 						</div>
 					)}
 
@@ -247,32 +257,25 @@ export function ConsoleMenu({
 					{canManageModules && (
 						<div className={styles.group}>
 							<span className={styles.groupTitle}>Modules</span>
-							<div className={styles.moduleAddRow}>
-								<button
-									type="button"
-									className={styles.smallButton}
-									disabled={isLocked}
-									onClick={() => {
-										if (onAddModule?.("graphs")) setIsOpen(false);
-									}}
-								>
-									+ Time series graph
-								</button>
-								<button
-									type="button"
-									className={styles.smallButton}
-									disabled={isLocked}
-									onClick={() => {
-										if (onAddModule?.("telemetry")) setIsOpen(false);
-									}}
-								>
-									+ Telemetry overview
-								</button>
-							</div>
+                            <div className={styles.moduleAddRow}>
+                                {MODULE_CATALOG.map(({ kind, label, limit }) => (
+                                    <button
+                                        key={kind}
+                                        type="button"
+                                        className={styles.smallButton}
+                                        disabled={isLocked || managedModules.filter(module => module.kind === kind).length >= limit}
+                                        onClick={() => {
+                                            if (onAddModule?.(kind)) setIsOpen(false);
+                                        }}
+                                    >
+                                        + {label}
+                                    </button>
+                                ))}
+                            </div>
 							{managedModules.length ? (
 								<ul
 									className={styles.savedList}
-									aria-label="Graph and telemetry modules"
+									aria-label="Dashboard modules"
 								>
 									{managedModules.map((module) => (
 										<li key={module.id} className={styles.savedItem}>
@@ -291,7 +294,7 @@ export function ConsoleMenu({
 								</ul>
 							) : (
 								<p className={styles.hint}>
-									No graph or telemetry modules. Add one above.
+									No modules. Add one above.
 								</p>
 							)}
 							{isLocked && (
@@ -497,7 +500,7 @@ export function ConsoleMenu({
 						</button>
 						<p className={styles.hint}>
 							Shift+S restores the bar; Shift+M opens this menu even while
-							hidden. Preferences reset on reload.
+							hidden. Docking is saved; visibility resets on reload.
 						</p>
 					</div>
 				</div>

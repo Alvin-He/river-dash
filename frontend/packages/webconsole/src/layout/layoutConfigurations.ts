@@ -1,3 +1,4 @@
+import { layoutStorageKey, type LayoutScope } from "./layoutStorage";
 import {
 	parseTelemetrySettings,
 	type TelemetrySettings,
@@ -20,11 +21,37 @@ export const MAX_LAYOUT_IMPORT_BYTES = 128 * 1024;
 const MAX_LAYOUT_NAME_LENGTH = 48;
 const MAX_REFERENCE_WIDTH = 100000;
 const MAX_LAYOUT_COORDINATE = 250000;
+const STATUS_BAR_POSITION_KEY = "river-dash-status-bar-position-v1";
+
+export type StatusBarPosition = "top" | "bottom";
+
+function isStatusBarPosition(value: unknown): value is StatusBarPosition {
+	return value === "top" || value === "bottom";
+}
+
+export function readStatusBarPosition(scope: LayoutScope = "operator"): StatusBarPosition {
+	try {
+		const position = localStorage.getItem(layoutStorageKey(STATUS_BAR_POSITION_KEY, scope));
+		return isStatusBarPosition(position) ? position : "bottom";
+	} catch {
+		return "bottom";
+	}
+}
+
+export function writeStatusBarPosition(position: StatusBarPosition, scope: LayoutScope = "operator"): void {
+	try {
+		localStorage.setItem(layoutStorageKey(STATUS_BAR_POSITION_KEY, scope), position);
+	} catch {
+		// The current placement remains usable without browser storage.
+	}
+}
 
 export interface LayoutSnapshot {
 	version: 1;
 	layout: DashboardLayout;
 	referenceWidth: number;
+	/** Absent in older layouts; loading them preserves the current placement. */
+	statusBarPosition?: StatusBarPosition;
 	/** Optional for backwards compatibility with geometry-only saved layouts. */
 	graphSettings?: GraphSettings;
 	/** Optional for older layout JSON; absent preserves current telemetry choices. */
@@ -101,6 +128,8 @@ export function parseLayoutSnapshot(value: unknown): LayoutSnapshot | null {
 				return null;
 		}
 	}
+	const statusBarPosition = value.statusBarPosition;
+	if ("statusBarPosition" in value && !isStatusBarPosition(statusBarPosition)) return null;
 	if ("graphSettings" in value && !isRecord(value.graphSettings)) return null;
 	if ("telemetrySettings" in value && !isRecord(value.telemetrySettings))
 		return null;
@@ -118,6 +147,7 @@ export function parseLayoutSnapshot(value: unknown): LayoutSnapshot | null {
 		version: 1,
 		layout,
 		referenceWidth,
+		...(isStatusBarPosition(statusBarPosition) ? { statusBarPosition } : {}),
 		...(moduleSettings ? { moduleSettings } : {}),
 		...(isRecord(value.graphSettings)
 			? { graphSettings: parseGraphSettings(value.graphSettings) }
@@ -152,10 +182,10 @@ function parseConfiguration(value: unknown): LayoutConfiguration | null {
 	}
 }
 
-export function readLayoutConfigurations(): LayoutConfiguration[] {
+export function readLayoutConfigurations(scope: LayoutScope = "operator"): LayoutConfiguration[] {
 	try {
 		const parsed: unknown = JSON.parse(
-			localStorage.getItem(LAYOUT_CONFIGURATIONS_KEY) ?? "null",
+			localStorage.getItem(layoutStorageKey(LAYOUT_CONFIGURATIONS_KEY, scope)) ?? "null",
 		);
 		if (
 			!isRecord(parsed) ||
@@ -178,10 +208,10 @@ export function readLayoutConfigurations(): LayoutConfiguration[] {
 	}
 }
 
-export function writeLayoutConfigurations(items: LayoutConfiguration[]): void {
+export function writeLayoutConfigurations(items: LayoutConfiguration[], scope: LayoutScope = "operator"): void {
 	try {
 		localStorage.setItem(
-			LAYOUT_CONFIGURATIONS_KEY,
+			layoutStorageKey(LAYOUT_CONFIGURATIONS_KEY, scope),
 			JSON.stringify({ version: 1, items }),
 		);
 	} catch {
@@ -210,7 +240,7 @@ export function addLayoutConfiguration(
 	}
 	const snapshot = parseLayoutSnapshot(snapshotInput);
 	if (!snapshot)
-		throw new Error("This layout has invalid or unsupported module positions.");
+		throw new Error("This configuration has invalid or unsupported layout settings.");
 	return [
 		...existing,
 		{ id, name, savedAt: new Date().toISOString(), snapshot },
@@ -228,6 +258,9 @@ export function serializeLayoutConfiguration(
 			name: item.name,
 			referenceWidth: item.snapshot.referenceWidth,
 			layout: item.snapshot.layout,
+			...(item.snapshot.statusBarPosition
+				? { statusBarPosition: item.snapshot.statusBarPosition }
+				: {}),
 			...(item.snapshot.moduleSettings ? { moduleSettings: item.snapshot.moduleSettings } : {}),
 			...(item.snapshot.graphSettings
 				? { graphSettings: item.snapshot.graphSettings }
@@ -265,7 +298,7 @@ export function parseImportedLayoutConfiguration(text: string): {
 	const snapshot = parseLayoutSnapshot(parsed);
 	if (!snapshot)
 		throw new Error(
-			"Layout file contains invalid or incomplete module geometry.",
+			"Layout file contains invalid or incomplete layout settings.",
 		);
 	return { name, snapshot };
 }

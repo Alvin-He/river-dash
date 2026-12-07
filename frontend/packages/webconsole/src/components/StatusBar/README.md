@@ -8,9 +8,11 @@ full log message.
 
 ## Operator controls
 
-- The bar docks at the top or bottom and defaults to the bottom.
+- The bar docks at the top or bottom and defaults to the bottom. Placement
+  persists in browser storage and is included in named and exported layout
+  configurations. Older configurations without placement leave it unchanged.
 - Shift+S toggles visibility. Shift+M opens the console menu even when the bar
-  is hidden. Docking and visibility reset on page reload.
+  is hidden. Visibility resets on page reload and is not saved in layouts.
 - The expanded details close on Escape or an outside click.
 
 ## Status meanings
@@ -48,9 +50,9 @@ surface is not yet implemented.
 
 The live sources use GDT's `get_remote_topic()` accessor, which provides named
 remote samples without opening a writer. The telemetry-only
-`get_remote_read_topics()` excludes writable and RWM topics. Live observation
-requires the existing experimental stream opt-in; it does not enable live
-command sending or change transport authorization. The selected status and pending
+`get_remote_read_topics()` excludes writable and RWM topics. Live observation uses the local read-only stream by default; demo mode does
+not open it. This does not enable live command sending or change transport
+authorization. The selected status and pending
 sources subscribe for the lifetime of the page, independently of bar visibility.
 `data/statusSource.ts` owns operational status; the bar and menu consume its
 snapshot. Retained connection and address reports use the shared reader in

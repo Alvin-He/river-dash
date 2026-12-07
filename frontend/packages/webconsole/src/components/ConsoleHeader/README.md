@@ -15,8 +15,9 @@ still opens the menu from the top-right corner.
   are suspended during account management.
 - Layout reset remains disabled while layout editing is locked. Fullscreen
   remains disabled when unsupported by the browser.
-- Dock and visibility are session preferences, reset on reload, and do not
-  affect viewer/operator access or saved layout configuration.
+- Status bar placement persists across reloads and is included in named and
+  exported layout configurations. Visibility is session-only. Neither changes
+  viewer/operator access.
 
 ## Access and status
 
@@ -33,6 +34,16 @@ Operational status belongs to the [status bar](../StatusBar/README.md); a
 persistent critical-alarm surface remains a separate requirement. Telemetry
 rates must be based on verified declarations rather than hardcoded labels.
 
+## Data source and module management
+
+Live monitoring is the default. The **Data source** group switches to demo mode
+or returns to live monitoring. Switching reloads the console; session-local
+history and detached windows are not transferred. It does not change access roles.
+
+Operators can unlock the layout to add or remove any registered module in the
+**Modules** group. Pop-out and Dock actions are on each module header and remain
+available while the layout is locked. See the [layout documentation](../../layout/README.md).
+
 ## Stand connection
 
 Live operator sessions include a read-only **Stand connection** group. It
@@ -40,6 +51,8 @@ shows the configured telemetry and command destinations separately from their
 last-reported connection states. Missing reports are shown as Not reported or
 Unknown, and cached addresses are cleared on browser disconnect. Simulation and
 viewer sessions do not show this group.
+
+**Open connection screen** returns to the operator entry screen using the same provider and connection reports. The dashboard is unmounted while the screen is open; detached windows close and saved layouts remain available on return.
 
 The group consumes the selected provider's status snapshot. Destinations are
 configured in the backend's process environment, not by the menu. See
@@ -49,8 +62,7 @@ Browser address writes are not supported by the read-only transport.
 ## Saved layouts
 
 The **Saved layouts** group appears when optional `onSaveConfiguration` and
-`onLoadConfiguration` callbacks are supplied for a non-viewer session. An
-operator can enter a name, save the currently committed geometry, load a named
+`onLoadConfiguration` callbacks are supplied. Both operators and viewers can enter a name, save the currently committed geometry, load a named
 configuration (only when unlocked), download JSON, import JSON, or delete a
 preset. The menu itself does not access browser storage, import geometry, or
 assume an authentication scheme: `App.tsx` supplies those operations via
@@ -58,6 +70,6 @@ assume an authentication scheme: `App.tsx` supplies those operations via
 
 `layoutConfigurations` and `layoutMessage` display saved items and feedback;
 `onDeleteConfiguration`, `onExportConfiguration`, and `onImportConfiguration`
-are optional. Viewers do not see these controls. Client-side hiding is a UI
-measure only; a future auth-enabled implementation must separately enforce
-appropriate authorization and scope stored layouts to accounts if required.
+are optional. Layout editing starts unlocked for both roles. Layout preferences
+are stored locally and separately by role; these actions do not grant access to
+stand commands, connection configuration, or viewer account management.

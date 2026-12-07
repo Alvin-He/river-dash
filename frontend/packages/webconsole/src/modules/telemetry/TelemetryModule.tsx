@@ -30,7 +30,6 @@ interface TelemetryModuleProps {
 	isAffected?: boolean;
 	storageKey?: string;
 	title?: string;
-	onRemove?: () => void;
 	onChannelDragStart?: (channel: string) => void;
 	onChannelDragEnd?: () => void;
 }
@@ -51,7 +50,6 @@ export const TelemetryModule = forwardRef<
 		isAffected = false,
 		storageKey,
 		title = "Telemetry overview",
-		onRemove,
 		onChannelDragStart,
 		onChannelDragEnd,
 	},
@@ -118,17 +116,6 @@ export const TelemetryModule = forwardRef<
 					>
 						{channelsOpen ? "Close" : "Channels"}
 					</button>
-					{onRemove && (
-						<button
-							className={styles.channelsTrigger}
-							type="button"
-							onClick={onRemove}
-							aria-label={`Remove ${title}`}
-							title={`Remove ${title}`}
-						>
-							×
-						</button>
-					)}
 				</>
 			}
 			className={isAffected ? "affected-module" : ""}

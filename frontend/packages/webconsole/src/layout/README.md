@@ -18,8 +18,9 @@ rows; no CSS zoom or transform changes pointer coordinates.
    on the `ModuleFrame` header (`drag-handle`), not the child body.
 3. `useDashboardLayout.ts` owns committed geometry, drag previews, resize-start
    snapshots, live resizes, and active-layout autosave (`river-dash-layout-v1`).
-   It exposes `getLayoutSnapshot` and `applyLayoutSnapshot` through the canvas
-   ref so named layouts can be loaded without altering resize/collision rules.
+   All committed edits use one path to persist geometry and clear interaction
+   state. It exposes `getLayoutSnapshot` and `applyLayoutSnapshot` through the
+   canvas ref; loading validates and normalizes settings before applying them.
 4. `layoutConfigurations.ts` validates and stores named configurations under
    `river-dash-layout-configurations-v1`, separate from the active autosave.
    It also handles versioned single-layout JSON import/export.
@@ -35,27 +36,49 @@ live result. Highlighting stops after the interaction ends.
 
 ## Creating and removing panels
 
-Open the floating menu using **Shift+M**, unlock the layout, and use the
-**Modules** group to add Time series graph or Telemetry overview panels. The
-same group lists current instances and offers a Remove action; an unlocked
-panel also shows a remove button in its header. At most eight panels of each
-kind may exist. These two panel types are the only removable ones: Propellant
-pressures, P&ID, Mode & Valve Control and Communication log are fixed.
+Operators and viewers start with layout editing unlocked. Open the console menu
+using **Shift+M** and use the **Modules** group to add or remove any panel. Every module has an
+X in its header; it is enabled when the layout is unlocked. Graph and telemetry panels support up to eight
+independent instances each; the other four panel types have one instance each.
+The dashboard can be empty. The menu remains available to restore panels or
+reset the layout.
 
-Added panels have stable IDs (`graphs`, `graphs-1`, etc.; `telemetry`,
-`telemetry-1`, etc.). Their positions and sizes are independent, and their
-settings are keyed by instance ID, rather than shared between copies. Removing
-and re-adding an ID starts that panel with default settings; a named layout
-saved beforehand can restore the former arrangement and settings. Removing all
-instances of either type is allowed; add the type again from the menu.
+Graph and telemetry settings are keyed by instance ID (`graphs`, `graphs-1`,
+etc.). Removing and re-adding an ID starts it with default settings. A named
+layout saved beforehand can restore the former arrangement and settings.
 
-The layout hook autosaves the active **set of panels and their geometry** in
-`river-dash-layout-v1`. Narrow-window packing dynamically iterates the present
-IDs and never rewrites the desktop arrangement on resize alone. The module
-registry and input validation are in `dashboardLayout.ts`. Only the graph and
-telemetry families are dynamically extensible. To register an entirely new,
-fixed feature type, provide its default geometry and render it in the canvas;
-update the fixed-ID allowlist and saved-layout schema accordingly.
+The active layout stores the set of present module IDs and their geometry in
+`river-dash-layout-v1`. Missing IDs mean the modules were removed. Older full
+layouts remain valid, and Reset layout restores the original six panels.
+`MODULE_CATALOG` defines available types and instance limits; the canvas renders
+those registered kinds. Responsive packing iterates only the present IDs.
+
+## Separate module windows
+
+Operators and viewers can use the pop-out arrow in any module header, even with layout
+editing locked. The module occupies a separate browser window and its original
+rectangle is reserved as a dock placeholder. Select Dock in either window or
+close the detached window to return it. The browser controls the window's
+position and size. A blocked popup leaves the module docked and displays an error.
+
+Detached modules open with their header hidden. Focus the detached window and
+press **Shift+H** to restore or hide the header. The browser window title
+identifies the module and data source. Docking restores the normal module header.
+
+Dashboard fullscreen does not close or dock detached modules. Use Show window
+in the dock placeholder to request focus for a detached window, or place it on
+another monitor before entering fullscreen. Browsers may ignore focus requests
+or exit fullscreen when another window takes focus; web applications cannot
+force native windows to stay above fullscreen. Native title and address bars
+remain under browser control.
+
+`ModuleWindow` moves a stable React portal container between documents, copying
+styles into the same-origin window. The module retains its provider, React
+state, and subscriptions; no second console or stream is created. Detached
+windows close when their module is removed or the parent console is unloaded.
+A layout load/reset keeps windows for IDs still present and closes removed IDs.
+Pop-out state is session-only; layouts store docked geometry, not desktop window
+positions. Detaching a module does not change stand-control permissions.
 
 **CSS minimums are not geometry constraints.** The engine and `FloatingModule`
 share minimum sizes; adding a minimum CSS width alone does not restrict a
@@ -81,7 +104,7 @@ resize. The canvas may scroll vertically when added modules cannot fit.
 
 ## Named layout configurations
 
-Open the floating menu (`Shift+M`) and use **Saved layouts** to save a name,
+Open the console menu (`Shift+M`) and use **Saved layouts** to save a name,
 load an existing configuration, export it as a JSON file, import JSON, or delete
 an unwanted configuration. Deletions ask for confirmation; duplicate names
 (case-insensitive) are rejected. Loading requires layout editing to be unlocked,
@@ -89,15 +112,21 @@ while saving an existing arrangement or importing a preset is allowed when
 locked. The **Reset layout** command changes only the active geometry, not
 named configurations.
 
-Saved configurations contain the current set of fixed plus graph/telemetry
-module IDs, CSS-pixel geometry, reference width, and per-instance graph and
-telemetry settings. Existing geometry-only configurations remain compatible.
+Saved configurations contain the current set of
+module IDs, CSS-pixel geometry, reference width, per-instance graph and
+telemetry settings, and status bar placement (`statusBarPosition`: `"top"` or
+`"bottom"`). Older configurations without placement preserve the current
+position. Loading a configuration restores its placement and persists it as
+the active browser preference. Status bar visibility remains session-only.
 Configurations do not store real-time data, login state or menu-button settings.
-The configurations live in this browser's `localStorage`; use Export/Import JSON
-to move them between browsers. A maximum of 30 named layouts is supported.
+The active layout, named configurations, per-module settings, and status bar placement
+are stored in this browser's `localStorage`, separately for operator and viewer roles.
+Operator keys remain unchanged; viewer keys use a `:viewer` suffix. Viewer accounts
+sharing the same browser profile and origin share those preferences. They are not
+server-side or account-synchronized settings. Use Export/Import JSON to move layouts
+between browsers or roles. A maximum of 30 named layouts per role is supported.
 
-Loading validates required fixed modules, limits repeated modules to eight per
-type, rejects unknown IDs, checks all rectangles and denies overlapping or
+Loading validates registered module types and instance limits, rejects unknown IDs, checks all rectangles and denies overlapping or
 out-of-bounds geometry. It also validates settings IDs and applies settings
 after newly added components have mounted. Responsive packing stays separate
 from committed geometry, allowing configurations to be loaded on narrow screens
@@ -108,8 +137,8 @@ without overwriting desktop positions until edited.
 `dynamicModules.test.ts` tests adding, removing, narrow packing, validation,
 and named-layout round-tripping. `layoutConfigurations.test.ts` contains tests for parsing, persistence,
 name collisions, JSON round-trip, size limits, and responsive preservation.
-Run `npx vitest run packages/webconsole/src/layout/layoutConfigurations.test.ts`
-from `frontend/` after installing dependencies on your machine. Manual browser
+Run `npm run test:layout -w @river-dash/webconsole` from `frontend/`
+with platform-appropriate dependencies installed. Manual browser
 verification remains necessary for drag/resize and menu interactions.
 
 From the webconsole workspace, run `npm run build` and `npm run lint` after

@@ -36,7 +36,7 @@ export type StandProvider = StandProviderBase & (
 
 /** A provider is selected once per page load; command sources never mix. */
 export function createStandProvider(params: URLSearchParams): StandProvider {
-	if (params.get("telemetrySource") === "gdt") {
+	if (params.get("telemetrySource") !== "demo") {
 		const status = createLiveStatusSource();
 		return {
 			kind: "live",

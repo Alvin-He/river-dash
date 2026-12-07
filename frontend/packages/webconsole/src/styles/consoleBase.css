@@ -6,8 +6,8 @@
 	min-height: 100dvh;
 }
 
-/* Let the login page fill the viewport without changing dashboard geometry. */
-#root:has(.login-screen) {
+/* Let entry screens fill the viewport without changing dashboard geometry. */
+#root:has(.entry-screen) {
 	width: 100%;
 	max-width: none;
 	min-height: 100svh;

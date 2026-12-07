@@ -1,18 +1,11 @@
 import type { ComponentType, CSSProperties, ReactNode } from "react";
 import { Rnd, type Props as RndProps } from "react-rnd";
+import type { ModulePosition } from "../../layout/dashboardLayout";
 import "./FloatingModule.css";
 
 // react-rnd's class JSX type is incompatible with TS 6's React 19 JSX check.
 // The public Props type remains checked; this changes no runtime behavior.
 const ResizableDraggable = Rnd as unknown as ComponentType<RndProps>;
-
-/** Pixel geometry relative to the dashboard's module surface. */
-export interface ModulePosition {
-	x: number;
-	y: number;
-	width: number;
-	height: number;
-}
 
 interface FloatingModuleProps {
 	children: ReactNode;

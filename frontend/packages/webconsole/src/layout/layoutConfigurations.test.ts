@@ -13,10 +13,14 @@ import {
 	parseImportedLayoutConfiguration,
 	parseLayoutSnapshot,
 	readLayoutConfigurations,
+	readStatusBarPosition,
+	writeStatusBarPosition,
 	serializeLayoutConfiguration,
 	writeLayoutConfigurations,
 	type LayoutSnapshot,
 } from "./layoutConfigurations";
+
+import { layoutStorageKey } from "./layoutStorage";
 
 const snapshot = (): LayoutSnapshot => ({
 	version: 1,
@@ -65,6 +69,29 @@ describe("layout configurations", () => {
 		expect(readLayoutConfigurations()).toEqual(configurations);
 	});
 
+	it("isolates viewer and operator named layouts, status placement, and module keys", () => {
+		const items = new Map<string, string>();
+		vi.stubGlobal("localStorage", {
+			getItem: (key: string) => items.get(key) ?? null,
+			setItem: (key: string, value: string) => items.set(key, value),
+		});
+		const operator = addLayoutConfiguration([], "Operator", snapshot());
+		const viewer = addLayoutConfiguration([], "Viewer", snapshot());
+		writeLayoutConfigurations(operator, "operator");
+		writeStatusBarPosition("top", "operator");
+		expect(readLayoutConfigurations("viewer")).toEqual([]);
+		expect(readStatusBarPosition("viewer")).toBe("bottom");
+		writeLayoutConfigurations(viewer, "viewer");
+		writeStatusBarPosition("bottom", "viewer");
+		expect(readLayoutConfigurations("operator")).toEqual(operator);
+		expect(readLayoutConfigurations("viewer")).toEqual(viewer);
+		expect(readStatusBarPosition("operator")).toBe("top");
+		for (const key of ["river-dash-layout-v1", "graph-settings:graphs-1", "telemetry-settings:telemetry-1"]) {
+			expect(layoutStorageKey(key, "operator")).toBe(key);
+			expect(layoutStorageKey(key, "viewer")).toBe(`${key}:viewer`);
+		}
+	});
+
 	it("round-trips a portable configuration through JSON", () => {
 		const [item] = addLayoutConfiguration([], "Fuel check", snapshot());
 		const json = serializeLayoutConfiguration(item);
@@ -72,6 +99,43 @@ describe("layout configurations", () => {
 			name: "Fuel check",
 			snapshot: item.snapshot,
 		});
+	});
+
+	it("round-trips both status bar positions and preserves older layouts", () => {
+		for (const position of ["top", "bottom"] as const) {
+			const [saved] = addLayoutConfiguration([], position, {
+				...snapshot(), statusBarPosition: position,
+			});
+			expect(parseImportedLayoutConfiguration(serializeLayoutConfiguration(saved)).snapshot)
+				.toEqual(saved.snapshot);
+			expect(saved.snapshot.statusBarPosition).toBe(position);
+		}
+		expect(parseLayoutSnapshot(snapshot())).toEqual(snapshot());
+		for (const invalid of ["left", null, 0]) {
+			expect(parseLayoutSnapshot({ ...snapshot(), statusBarPosition: invalid })).toBeNull();
+		}
+	});
+
+	it("persists active status bar placement independently of named layouts", () => {
+		const items = new Map<string, string>();
+		vi.stubGlobal("localStorage", {
+			getItem: (key: string) => items.get(key) ?? null,
+			setItem: (key: string, value: string) => items.set(key, value),
+		});
+		expect(readStatusBarPosition()).toBe("bottom");
+		writeStatusBarPosition("top");
+		expect(readStatusBarPosition()).toBe("top");
+		writeStatusBarPosition("bottom");
+		expect(readStatusBarPosition()).toBe("bottom");
+		expect(items.has(LAYOUT_CONFIGURATIONS_KEY)).toBe(false);
+		vi.stubGlobal("localStorage", { getItem: () => "left" });
+		expect(readStatusBarPosition()).toBe("bottom");
+		vi.stubGlobal("localStorage", {
+			getItem: () => { throw new Error("Storage disabled"); },
+			setItem: () => { throw new Error("Storage disabled"); },
+		});
+		expect(readStatusBarPosition()).toBe("bottom");
+		expect(() => writeStatusBarPosition("top")).not.toThrow();
 	});
 
 	it("preserves optional graph settings in portable named layouts while accepting older geometry-only layouts", () => {
@@ -133,12 +197,18 @@ describe("layout configurations", () => {
 		).toEqual({ channels: {} });
 	});
 
+	it("round-trips an intentionally empty dashboard", () => {
+		const empty = { ...snapshot(), layout: {} };
+		const [saved] = addLayoutConfiguration([], "Empty", empty);
+		expect(parseImportedLayoutConfiguration(serializeLayoutConfiguration(saved)).snapshot).toEqual(empty);
+	});
+
 	it("rejects unsafe or incompatible imported geometry", () => {
 		expect(parseLayoutSnapshot({ ...snapshot(), version: 99 })).toBeNull();
 		expect(
 			parseLayoutSnapshot({ ...snapshot(), referenceWidth: 100 }),
 		).toBeNull();
-		expect(parseLayoutSnapshot({ ...snapshot(), layout: {} })).toBeNull();
+		expect(parseLayoutSnapshot({ ...snapshot(), layout: [] })).toBeNull();
 		const overlapping = snapshot();
 		overlapping.layout.telemetry = { ...overlapping.layout.pressure };
 		expect(parseLayoutSnapshot(overlapping)).toBeNull();

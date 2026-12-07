@@ -1,14 +1,10 @@
 import { useSyncExternalStore } from "react";
 import type { StandProvider } from "../../controller/standProvider";
+import { connectionLabel } from "../../data/standConnectionTopics";
 import styles from "./ConsoleMenu.module.css";
 
 interface Props {
 	source: StandProvider["status"];
-}
-
-function connectionLabel(connected: boolean | undefined): string {
-	if (connected === undefined) return "Unknown";
-	return connected ? "Connected" : "Not connected";
 }
 
 export function StandConnectionDetails({ source }: Props) {

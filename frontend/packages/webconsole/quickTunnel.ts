@@ -155,7 +155,7 @@ export class QuickTunnelManager {
 
 	private async start(generation: number): Promise<void> {
 		// Resolve first so a missing Cloudflare executable won't build or start
-		// any viewer server. PATH executables are checked by spawn below.
+		// any viewer server. Installed executables are resolved on the host.
 		this.message = "Preparing Cloudflare connection…";
 		const cloudflared = await ensureCloudflared(this.webconsoleRoot);
 		if (!this.active(generation)) return;
@@ -178,7 +178,7 @@ export class QuickTunnelManager {
 		await waitForViewerServer(viewer, () => this.active(generation));
 		if (!this.active(generation)) return;
 		this.message = "Connecting to Cloudflare…";
-		const tunnel = spawn(cloudflared, ["tunnel", "--url", "http://127.0.0.1:4174"], {
+		const tunnel = spawn(cloudflared, ["tunnel", "--no-autoupdate", "--url", "http://127.0.0.1:4174"], {
 			cwd: this.webconsoleRoot, windowsHide: true, stdio: ["ignore", "pipe", "pipe"],
 		});
 		this.tunnel = tunnel;

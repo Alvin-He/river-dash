@@ -11,6 +11,11 @@ export function isStandAddressTopic(name: string): boolean {
 	return name === STREAM_ADDRESS_TOPIC || name === COMMAND_ADDRESS_TOPIC;
 }
 
+export function connectionLabel(connected: boolean | undefined): string {
+	if (connected === undefined) return "Unknown";
+	return connected ? "Connected" : "Not connected";
+}
+
 /** A connection report is a retained U32 value, not a periodic heartbeat. */
 export function parseConnectionReport(data: unknown): boolean | undefined {
 	if (typeof data !== "object" || data === null || !("int" in data)) return undefined;

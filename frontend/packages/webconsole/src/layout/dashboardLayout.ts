@@ -1,4 +1,10 @@
-import type { ModulePosition } from "../components/FloatingModule";
+/** Pixel geometry relative to the dashboard module surface. */
+export interface ModulePosition {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 
 /** Geometry is in CSS pixels relative to the actual scrollable module surface. */
 export const MODULE_GAP = 16;
@@ -25,38 +31,55 @@ const defaults: DashboardLayout = {
   graphs: { x: 1088, y: 0, width: 560, height: 420 },
 };
 
-/** Four control/placeholder panels are fixed; graph and telemetry panels are repeatable. */
-export const moduleIds = Object.keys(defaults);
-export const FIXED_MODULE_IDS = ["pressure", "pid", "controls", "events"] as const;
-export type RepeatableModuleKind = "graphs" | "telemetry";
 export const MAX_MODULES_PER_KIND = 8;
+
+/** Each operational panel has one instance; graph and telemetry panels may repeat. */
+export const MODULE_CATALOG = [
+  { kind: "pressure", label: "Stand simulator", limit: 1 },
+  { kind: "telemetry", label: "Telemetry overview", limit: MAX_MODULES_PER_KIND },
+  { kind: "pid", label: "P&ID", limit: 1 },
+  { kind: "controls", label: "Stand controls / monitoring", limit: 1 },
+  { kind: "events", label: "Communication log", limit: 1 },
+  { kind: "graphs", label: "Time series graph", limit: MAX_MODULES_PER_KIND },
+] as const;
+export type ModuleKind = typeof MODULE_CATALOG[number]["kind"];
+export type RepeatableModuleKind = "graphs" | "telemetry";
+export const moduleIds = MODULE_CATALOG.map(({ kind }) => kind);
+export type ManagedModule = { id: string; kind: ModuleKind; label: string };
+
 export function repeatableModuleKind(id: string): RepeatableModuleKind | null {
   if (/^graphs(?:-[1-9][0-9]{0,2})?$/.test(id)) return "graphs";
   if (/^telemetry(?:-[1-9][0-9]{0,2})?$/.test(id)) return "telemetry";
   return null;
 }
-export function repeatableModuleLabel(id: string): string {
-  const kind = repeatableModuleKind(id);
-  if (!kind) return id;
-  const suffix = id.slice(kind.length);
-  const number = suffix ? Number(suffix.slice(1)) + 1 : 1;
-  return `${kind === "graphs" ? "Time series graph" : "Telemetry overview"} ${number}`;
+
+export function moduleKind(id: string): ModuleKind | null {
+  return repeatableModuleKind(id) ?? MODULE_CATALOG.find(item => item.kind === id)?.kind ?? null;
 }
-export function listRepeatableModules(layout: DashboardLayout): { id: string; kind: RepeatableModuleKind; label: string }[] {
-  return Object.keys(layout).flatMap((id) => {
-    const kind = repeatableModuleKind(id);
-    return kind ? [{ id, kind, label: repeatableModuleLabel(id) }] : [];
+
+export function listModules(layout: DashboardLayout): ManagedModule[] {
+  return Object.keys(layout).flatMap(id => {
+    const kind = moduleKind(id);
+    const entry = MODULE_CATALOG.find(item => item.kind === kind);
+    if (!entry) return [];
+    const suffix = id.slice(entry.kind.length);
+    const number = suffix ? Number(suffix.slice(1)) + 1 : 1;
+    const label = entry.limit > 1 ? `${entry.label} ${number}` : entry.label;
+    return [{ id, kind: entry.kind, label }];
   });
 }
 
 /** Place new modules in the first non-overlapping opening; extend the scroll area when full. */
-export function addRepeatableModule(layout: DashboardLayout, kind: RepeatableModuleKind, width: number): { layout: DashboardLayout; id: string } {
-  const count = Object.keys(layout).filter(id => repeatableModuleKind(id) === kind).length;
-  if (count >= MAX_MODULES_PER_KIND) throw new Error(`You can have at most ${MAX_MODULES_PER_KIND} ${kind === "graphs" ? "graphs" : "telemetry panels"}.`);
+export function addDashboardModule(layout: DashboardLayout, kind: ModuleKind, width: number): { layout: DashboardLayout; id: string } {
+  const entry = MODULE_CATALOG.find(item => item.kind === kind);
+  if (!entry) throw new Error("Unknown module type.");
+  const count = Object.keys(layout).filter(id => moduleKind(id) === kind).length;
+  if (count >= entry.limit) throw new Error(`${entry.label}: maximum ${entry.limit} instance(s).`);
   let id: string = kind;
   for (let number = 1; Object.hasOwn(layout, id); number++) id = `${kind}-${number}`;
   const availableWidth = Math.max(MIN_SURFACE_WIDTH, Math.floor(width));
-  const size = kind === "graphs" ? { width: 560, height: 420 } : { width: 350, height: 340 };
+  const { width: defaultWidth, height } = defaults[kind];
+  const size = { width: defaultWidth, height };
   size.width = Math.min(size.width, availableWidth);
   const entries = Object.values(layout);
   const xs = [...new Set([0, ...entries.flatMap(p => [p.x, p.x + p.width + MODULE_GAP])])].sort((a, b) => a - b);
@@ -76,8 +99,8 @@ export function addRepeatableModule(layout: DashboardLayout, kind: RepeatableMod
   return { id, layout: { ...layout, [id]: candidate } };
 }
 
-export function removeRepeatableModule(layout: DashboardLayout, id: string): DashboardLayout {
-  if (!repeatableModuleKind(id) || !Object.hasOwn(layout, id)) throw new Error("Only existing graph and telemetry panels may be removed.");
+export function removeDashboardModule(layout: DashboardLayout, id: string): DashboardLayout {
+  if (!moduleKind(id) || !Object.hasOwn(layout, id)) throw new Error("Module is not present in the layout.");
   const next = { ...layout };
   delete next[id];
   return next;
@@ -401,10 +424,8 @@ export function parseSavedLayout(raw: unknown): DashboardLayout | null {
   if (value.version !== 1 || !value.layout || typeof value.layout !== "object") return null;
   const next: DashboardLayout = {};
   const ids = Object.keys(value.layout);
-  if (ids.length > FIXED_MODULE_IDS.length + MAX_MODULES_PER_KIND * 2 ||
-    FIXED_MODULE_IDS.some(id => !Object.hasOwn(value.layout!, id)) ||
-    ids.some(id => !FIXED_MODULE_IDS.includes(id as (typeof FIXED_MODULE_IDS)[number]) && !repeatableModuleKind(id)) ||
-    (["graphs", "telemetry"] as const).some(kind => ids.filter(id => repeatableModuleKind(id) === kind).length > MAX_MODULES_PER_KIND)) return null;
+  if (Array.isArray(value.layout) || ids.some(id => !moduleKind(id)) ||
+    MODULE_CATALOG.some(({ kind, limit }) => ids.filter(id => moduleKind(id) === kind).length > limit)) return null;
   for (const id of ids) {
     const p = value.layout[id];
     if (!p || ![p.x, p.y, p.width, p.height].every(Number.isFinite) || p.width < minWidthFor(id) || p.height < minHeightFor(id) || p.x < 0 || p.y < 0) return null;

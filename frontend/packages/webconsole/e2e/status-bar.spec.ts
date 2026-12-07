@@ -4,13 +4,16 @@ import { expect, test } from "@playwright/test";
 async function openDashboard(
 	page: import("@playwright/test").Page,
 	role: "operator" | "viewer" = "operator",
-	url = "/",
+	url = "/?telemetrySource=demo",
 ) {
 	await page.route("**/api/client-role", (route) =>
 		route.fulfill({ json: { role } }),
 	);
 	await page.route("**/api/configs", (route) => route.fulfill({ json: [] }));
 	await page.goto(url);
+	if (role === "operator" && new URL(url, "http://localhost").searchParams.get("telemetrySource") !== "demo") {
+		await page.getByRole("button", { name: "Open live dashboard" }).click();
+	}
 	await expect(page.getByRole("region", { name: "Status bar" })).toBeVisible();
 }
 
@@ -43,7 +46,7 @@ test("status bar docks horizontally, disappears and restores with either shortcu
 	await expect(bar).toHaveAttribute("data-position", "top");
 });
 
-test("viewer can recover menu and inspect status but not unlock layout", async ({
+test("viewer can recover menu, inspect status, and lock or unlock layout", async ({
 	page,
 }) => {
 	await openDashboard(page, "viewer");
@@ -61,13 +64,14 @@ test("viewer can recover menu and inspect status but not unlock layout", async (
 	await page.keyboard.press("Escape");
 	await page.keyboard.press("Shift+M");
 	await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
-	await expect(page.getByRole("button", { name: /Edit layout/ })).toHaveCount(
-		0,
-	);
+	await expect(page.getByRole("button", { name: /Lock layout/ })).toBeVisible();
+	await page.getByRole("button", { name: /Lock layout/ }).click();
+	await page.keyboard.press("Shift+M");
+	await expect(page.getByRole("button", { name: /Edit layout/ })).toBeVisible();
 });
 
 test("live monitoring does not expose simulator controls or mock status", async ({ page }) => {
-	await openDashboard(page, "operator", "/?telemetrySource=gdt");
+	await openDashboard(page, "operator", "/?experimentalStream=0");
 	const bar = page.getByRole("region", { name: "Status bar" });
 	await expect(bar).toContainText("Stand: Unknown");
 	await expect(bar).toContainText("Pending: Unavailable");
@@ -77,4 +81,31 @@ test("live monitoring does not expose simulator controls or mock status", async 
 	await expect(page.getByRole("button", { name: "SAFE", exact: false })).toHaveCount(0);
 	await bar.getByRole("button", { name: /Status details:/ }).click();
 	await expect(page.getByRole("region", { name: "Status details" })).toContainText("Latest error / critical log");
+});
+
+test("named layouts restore status bar placement and persist it across reloads", async ({ page }) => {
+	await openDashboard(page);
+	const bar = page.getByRole("region", { name: "Status bar" });
+	const menu = page.getByRole("button", { name: "Toggle console menu (Shift+M)" });
+	await menu.click();
+	await page.getByRole("button", { name: /Dock at top/ }).click();
+	await expect(bar).toHaveAttribute("data-position", "top");
+	await menu.click();
+	await page.getByLabel("Configuration name").fill("Top bar");
+	await page.getByRole("button", { name: "Save", exact: true }).click();
+	await page.getByRole("button", { name: /Dock at bottom/ }).click();
+	await expect(bar).toHaveAttribute("data-position", "bottom");
+	await menu.click();
+	await page.getByLabel("Configuration name").fill("Bottom bar");
+	await page.getByRole("button", { name: "Save", exact: true }).click();
+	const saved = page.getByRole("list", { name: "Saved layout configurations" });
+	await saved.getByRole("listitem").filter({ hasText: "Top bar" }).getByRole("button", { name: "Load" }).click();
+	await expect(bar).toHaveAttribute("data-position", "top");
+	await menu.click();
+	await saved.getByRole("listitem").filter({ hasText: "Bottom bar" }).getByRole("button", { name: "Load" }).click();
+	await expect(bar).toHaveAttribute("data-position", "bottom");
+	await menu.click();
+	await page.getByRole("button", { name: /Dock at top/ }).click();
+	await page.reload();
+	await expect(bar).toHaveAttribute("data-position", "top");
 });

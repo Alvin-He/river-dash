@@ -9,11 +9,12 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "preview:tunnel": "vite preview --mode tunnel-viewer --host 127.0.0.1 --port 4174",
-    "test": "npm run test:controller && npm run test:data && npm run test:ui && npm run test:lan-access",
+    "test": "npm run test:controller && npm run test:data && npm run test:layout && npm run test:ui && npm run test:lan-access",
     "test:controller": "vitest run --config vitest.config.ts src/controller",
     "test:data": "vitest run --config vitest.config.ts src/data src/modules/telemetry src/modules/time-series-graph src/modules/pid src/components/StatusBar",
+    "test:layout": "vitest run --config vitest.config.ts src/layout src/components/ConsoleHeader",
     "test:ui": "playwright test",
-    "test:lan-access": "tsc -p tsconfig.gateway-test.json && node --test .lan-test-build/lanAccess.test.js .lan-test-build/quickTunnel.test.js"
+    "test:lan-access": "tsc -p tsconfig.gateway-test.json && node --test .lan-test-build/lanAccess.test.js .lan-test-build/quickTunnel.test.js .lan-test-build/cloudflaredBinary.test.js"
   },
   "dependencies": {
     "@river-dash/global-data-source": "^1.0.0",

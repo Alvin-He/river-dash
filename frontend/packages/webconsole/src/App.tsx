@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { authEvents, getAccess, SESSION_EXPIRED_EVENT, signInViewer, signOut, type AccessRole, type Credentials } from "./auth/authApi";
 import { createStandProvider } from "./controller/standProvider";
-import { StatusBar, type StatusBarPosition } from "./components/StatusBar/StatusBar";
+import { StatusBar } from "./components/StatusBar/StatusBar";
 import { ConsoleMenu } from "./components/ConsoleHeader/ConsoleMenu";
 import { StandConnectionDetails } from "./components/ConsoleHeader/StandConnectionDetails";
-import { isTextEditingTarget } from "./components/ConsoleHeader/keyboardShortcuts";
+import { matchesShiftShortcut } from "./components/ConsoleHeader/keyboardShortcuts";
 import {
 	DashboardCanvas,
 	type DashboardCanvasHandle,
@@ -15,26 +15,42 @@ import {
 	addLayoutConfiguration,
 	parseImportedLayoutConfiguration,
 	readLayoutConfigurations,
+	readStatusBarPosition,
 	serializeLayoutConfiguration,
 	writeLayoutConfigurations,
+	writeStatusBarPosition,
+	type StatusBarPosition,
 } from "./layout/layoutConfigurations";
+import { StandConnectionPage } from "./pages/StandConnectionPage/StandConnectionPage";
 import { LoginPage } from "./pages/LoginPage/LoginPage";
 import { ViewerAccounts } from "./components/ViewerAccounts/ViewerAccounts";
-import type { RepeatableModuleKind } from "./layout/dashboardLayout";
+import { MODULE_CATALOG, type ModuleKind } from "./layout/dashboardLayout";
 import "./App.css";
 
 const standProvider = createStandProvider(new URLSearchParams(window.location.search));
 
-function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: AccessRole; onSignOut: () => void; signingOut: boolean; signOutError: string }) {
-	const [layoutLocked, setLayoutLocked] = useState(true);
+function switchProvider() {
+	const url = new URL(window.location.href);
+	if (standProvider.kind === "live") url.searchParams.set("telemetrySource", "demo");
+	else url.searchParams.delete("telemetrySource");
+	window.location.assign(url);
+}
+
+function DashboardPage({ role, onSignOut, signingOut, signOutError, onOpenConnection }: {
+	role: AccessRole;
+	onSignOut: () => void;
+	signingOut: boolean;
+	signOutError: string;
+	onOpenConnection: () => void;
+}) {
+	const [isLocked, setLayoutLocked] = useState(false);
 	const isOperator = role === "operator";
-	const isLocked = !isOperator || layoutLocked;
 	const [resetSequence, setResetSequence] = useState(0);
 	const consoleRef = useRef<HTMLElement>(null);
 	const canvasRef = useRef<DashboardCanvasHandle>(null);
 	const [managedModules, setManagedModules] = useState<ManagedModule[]>([]);
 	const [layoutConfigurations, setLayoutConfigurations] = useState(
-		readLayoutConfigurations,
+		() => readLayoutConfigurations(role),
 	);
 	const [layoutMessage, setLayoutMessage] = useState<{
 		type: "success" | "error";
@@ -44,22 +60,15 @@ function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: Ac
 	const [fullscreenError, setFullscreenError] = useState("");
 	const [managingAccounts, setManagingAccounts] = useState(false);
 	const [statusBarVisible, setStatusBarVisible] = useState(true);
-	const [statusBarPosition, setStatusBarPosition] = useState<StatusBarPosition>("bottom");
+	const [statusBarPosition, setStatusBarPosition] = useState<StatusBarPosition>(() => readStatusBarPosition(role));
+	function changeStatusBarPosition(position: StatusBarPosition) {
+		setStatusBarPosition(position);
+		writeStatusBarPosition(position, role);
+	}
 	const toggleStatusBar = useCallback(() => setStatusBarVisible((visible) => !visible), []);
 	useEffect(() => {
 		function onKeyDown(event: KeyboardEvent) {
-			if (
-				managingAccounts ||
-				event.defaultPrevented ||
-				event.isComposing ||
-				event.repeat ||
-				!event.shiftKey ||
-				event.ctrlKey ||
-				event.altKey ||
-				event.metaKey ||
-				event.key.toLowerCase() !== "s" ||
-				isTextEditingTarget(event.target)
-			) return;
+			if (managingAccounts || !matchesShiftShortcut(event, "s")) return;
 			event.preventDefault();
 			toggleStatusBar();
 		}
@@ -111,16 +120,15 @@ function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: Ac
 
 	function handleSaveConfiguration(name: string): boolean {
 		try {
-			if (!isOperator) throw new Error("Viewer accounts cannot modify layouts.");
 			const snapshot = canvasRef.current?.getLayoutSnapshot();
 			if (!snapshot)
 				throw new Error("The dashboard isn't ready to save a layout yet.");
 			const updated = addLayoutConfiguration(
-				readLayoutConfigurations(),
+				readLayoutConfigurations(role),
 				name,
-				snapshot,
+				{ ...snapshot, statusBarPosition },
 			);
-			writeLayoutConfigurations(updated);
+			writeLayoutConfigurations(updated, role);
 			setLayoutConfigurations(updated);
 			setLayoutMessage({
 				type: "success",
@@ -135,12 +143,11 @@ function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: Ac
 
 	function handleLoadConfiguration(id: string): boolean {
 		try {
-			if (!isOperator) throw new Error("Viewer accounts cannot modify layouts.");
 			if (isLocked)
 				throw new Error(
 					"Unlock layout editing before loading a configuration.",
 				);
-			const configuration = readLayoutConfigurations().find(
+			const configuration = readLayoutConfigurations(role).find(
 				(item) => item.id === id,
 			);
 			if (!configuration)
@@ -148,6 +155,9 @@ function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: Ac
 			if (!canvasRef.current)
 				throw new Error("The dashboard isn't ready to load a layout yet.");
 			canvasRef.current.applyLayoutSnapshot(configuration.snapshot);
+			if (configuration.snapshot.statusBarPosition !== undefined) {
+				changeStatusBarPosition(configuration.snapshot.statusBarPosition);
+			}
 			setLayoutMessage({
 				type: "success",
 				text: `Loaded “${configuration.name}”.`,
@@ -160,8 +170,7 @@ function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: Ac
 	}
 
 	function handleDeleteConfiguration(id: string): void {
-		if (!isOperator) return;
-		const current = readLayoutConfigurations();
+		const current = readLayoutConfigurations(role);
 		const configuration = current.find((item) => item.id === id);
 		if (
 			!configuration ||
@@ -170,7 +179,7 @@ function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: Ac
 			return;
 		try {
 			const updated = current.filter((item) => item.id !== id);
-			writeLayoutConfigurations(updated);
+			writeLayoutConfigurations(updated, role);
 			setLayoutConfigurations(updated);
 			setLayoutMessage({
 				type: "success",
@@ -205,18 +214,17 @@ function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: Ac
 
 	async function handleImportConfiguration(file: File): Promise<void> {
 		try {
-			if (!isOperator) throw new Error("Viewer accounts cannot modify layouts.");
 			if (file.size > MAX_LAYOUT_IMPORT_BYTES)
 				throw new Error("Layout file exceeds 128 KB.");
 			const { name, snapshot } = parseImportedLayoutConfiguration(
 				await file.text(),
 			);
 			const updated = addLayoutConfiguration(
-				readLayoutConfigurations(),
+				readLayoutConfigurations(role),
 				name,
 				snapshot,
 			);
-			writeLayoutConfigurations(updated);
+			writeLayoutConfigurations(updated, role);
 			setLayoutConfigurations(updated);
 			setLayoutMessage({
 				type: "success",
@@ -227,13 +235,12 @@ function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: Ac
 		}
 	}
 
-	function handleAddModule(kind: RepeatableModuleKind): boolean {
+	function handleAddModule(kind: ModuleKind): boolean {
 		try {
-			if (!isOperator) throw new Error("Viewer accounts cannot modify layouts.");
 			if (isLocked) throw new Error("Unlock layout editing before adding modules.");
 			const id = canvasRef.current?.addModule(kind);
 			if (!id) throw new Error("The dashboard isn't ready to add modules yet.");
-			setLayoutMessage({ type: "success", text: `Added ${kind === "graphs" ? "time series graph" : "telemetry overview"} panel.` });
+			setLayoutMessage({ type: "success", text: `Added ${MODULE_CATALOG.find(item => item.kind === kind)?.label ?? kind}.` });
 			return true;
 		} catch (error) {
 			reportLayoutError(error);
@@ -243,7 +250,6 @@ function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: Ac
 
 	function handleRemoveModule(id: string): boolean {
 		try {
-			if (!isOperator) throw new Error("Viewer accounts cannot modify layouts.");
 			if (isLocked) throw new Error("Unlock layout editing before removing modules.");
 			if (!canvasRef.current) throw new Error("The dashboard isn't ready to remove modules yet.");
 			canvasRef.current.removeModule(id);
@@ -266,18 +272,21 @@ function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: Ac
 						statusBarVisible={statusBarVisible}
 						statusBarPosition={statusBarPosition}
 						onToggleStatusBar={toggleStatusBar}
-						onSetStatusBarPosition={setStatusBarPosition}
+						onSetStatusBarPosition={changeStatusBarPosition}
 						connectionDetails={isOperator && standProvider.kind === "live"
 							? <StandConnectionDetails source={standProvider.status} />
 							: undefined}
 						accessRole={role}
+						providerKind={standProvider.kind}
+						onSwitchProvider={switchProvider}
+						onOpenConnection={isOperator && standProvider.kind === "live" ? onOpenConnection : undefined}
 						isLocked={isLocked}
 						isFullscreen={isFullscreen}
 						fullscreenSupported={fullscreenSupported}
 						fullscreenError={fullscreenError}
 						onToggleFullscreen={handleToggleFullscreen}
-						onToggleLock={isOperator ? () => setLayoutLocked((locked) => !locked) : undefined}
-						onResetLayout={isOperator ? () => setResetSequence((value) => value + 1) : undefined}
+						onToggleLock={() => setLayoutLocked((locked) => !locked)}
+						onResetLayout={() => setResetSequence((value) => value + 1)}
 						onManageAccounts={isOperator ? () => setManagingAccounts(true) : undefined}
 						onSignOut={!isOperator ? onSignOut : undefined}
 						signingOut={signingOut}
@@ -301,7 +310,8 @@ function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: Ac
 				resetSequence={resetSequence}
 				onModulesChange={setManagedModules}
 				provider={standProvider}
-				readOnly={!isOperator}
+				layoutScope={role}
+				canOperateStand={isOperator}
 			/>
 			{fullscreenError && <p className="auth-sign-out-error" role="alert">{fullscreenError}</p>}
 			{signOutError && <p className="auth-sign-out-error" role="alert">{signOutError}</p>}
@@ -312,6 +322,7 @@ function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: Ac
 
 type AuthStatus = "checking" | "unavailable" | "unauthenticated" | AccessRole;
 function App() {
+	const [dashboardOpened, setDashboardOpened] = useState(false);
 	const [authStatus, setAuthStatus] = useState<AuthStatus>("checking");
 	const [authNotice, setAuthNotice] = useState("");
 	const [signingOut, setSigningOut] = useState(false);
@@ -344,7 +355,14 @@ function App() {
 	if (authStatus === "checking") return <main className="auth-checking" role="status">Checking dashboard access…</main>;
 	if (authStatus === "unavailable") return <main className="auth-unavailable"><section className="auth-unavailable-panel" role="alert"><h1>Cannot verify dashboard access</h1><p>{authNotice}</p><button type="button" onClick={() => void handleRetryAccess()}>Retry connection</button></section></main>;
 	if (authStatus === "unauthenticated") return <LoginPage onSignIn={handleSignIn} notice={authNotice} />;
-	return <DashboardPage role={authStatus} onSignOut={handleSignOut} signingOut={signingOut} signOutError={signOutError} />;
+	if (authStatus === "operator" && standProvider.kind === "live" && !dashboardOpened) {
+		return <StandConnectionPage
+			source={standProvider.status}
+			onOpenDashboard={() => setDashboardOpened(true)}
+			onOpenDemo={switchProvider}
+		/>;
+	}
+	return <DashboardPage key={authStatus} role={authStatus} onSignOut={handleSignOut} signingOut={signingOut} signOutError={signOutError} onOpenConnection={() => setDashboardOpened(false)} />;
 }
 
 export default App;

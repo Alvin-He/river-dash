@@ -18,6 +18,7 @@ operator enables remote viewing. To start it manually for testing, run
 
 - `GET /api/client-role` reports the role selected by the server, not by a
   browser-supplied header, URL, or environment variable.
+- Viewers can edit their browser-local dashboard layouts, save/load presets, and pop out modules. These preferences are separate from operator preferences and do not use backend write endpoints.
 - The local operator may create viewer accounts through `POST /api/setup` using
   the existing backend route. Viewer clients cannot invoke it.
 - Viewer API routing allows `POST /api/login`, `POST /api/logout`, and
@@ -48,8 +49,9 @@ Only the viewer-only *built preview* accepts arbitrary public Host headers
 Cloudflare Tunnel at the operator/dev frontend port, which exposes development
 source and local operator capabilities.
 
-The stand remains a browser-local mock. Cloudflare connectivity does not
-synchronize simulated telemetry, mode changes, valves, or logs between browsers.
+The live GDT transport is currently restricted to local operator pages.
+Cloudflare connectivity does not grant access to that stream, nor does it
+synchronize browser-local simulated telemetry, mode changes, valves, or logs.
 
 This is small-team demonstration access, not a hardened production gateway.
 Before exposing real stand controls, add server-side RBAC and enforce it in
@@ -59,11 +61,12 @@ Rust, rather than relying on a frontend proxy.
 
 From `frontend/`:
 
-```powershell
+```sh
 npm run test:lan-access --workspace=@river-dash/webconsole
 npm run build --workspace=@river-dash/webconsole
 ```
 
 The gateway test suite verifies Cloudflare loopback downgrades, viewer-only
 writes blocked, sign-in cookie handling after proxy URL rewrite, secure tunnel
-cookies, session revocation, and the original LAN path.
+cookies, session revocation, the original LAN path, and platform-specific
+connector installation.

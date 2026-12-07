@@ -2,11 +2,13 @@ import {
   forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState,
 } from "react";
 import type { LayoutSnapshot } from "../../layout/layoutConfigurations";
+import { layoutStorageKey, type LayoutScope } from "../../layout/layoutStorage";
 import {
-  DEFAULT_SURFACE, MIN_SURFACE_WIDTH, listRepeatableModules, minWidthFor,
-  type RepeatableModuleKind,
+  DEFAULT_SURFACE, MIN_SURFACE_WIDTH, listModules, minWidthFor, minHeightFor, repeatableModuleKind,
+  type ModuleKind, type ManagedModule, type RepeatableModuleKind,
 } from "../../layout/dashboardLayout";
 import { useDashboardLayout } from "../../layout/useDashboardLayout";
+import { ModuleWindow } from "../ModuleWindow/ModuleWindow";
 import { FloatingModule } from "../FloatingModule";
 import type { StandProvider } from "../../controller/standProvider";
 import { MockStandModule } from "../../modules/mock-stand/MockStandModule";
@@ -29,12 +31,12 @@ import { toTelemetryReadings } from "../../modules/telemetry/toTelemetryReadings
 import { toGraphSeries } from "../../modules/time-series-graph/toGraphSeries";
 import styles from "./DashboardCanvas.module.css";
 
-export type ManagedModule = { id: string; kind: RepeatableModuleKind; label: string };
+export type { ManagedModule } from "../../layout/dashboardLayout";
 
 export interface DashboardCanvasHandle {
   getLayoutSnapshot: () => LayoutSnapshot;
   applyLayoutSnapshot: (snapshot: LayoutSnapshot) => void;
-  addModule: (kind: RepeatableModuleKind) => string;
+  addModule: (kind: ModuleKind) => string;
   removeModule: (id: string) => void;
 }
 
@@ -43,17 +45,18 @@ interface DashboardCanvasProps {
   resetSequence: number;
   onModulesChange?: (modules: ManagedModule[]) => void;
   provider: StandProvider;
-  readOnly?: boolean;
+  layoutScope: LayoutScope;
+  canOperateStand: boolean;
 }
 
-function settingsKey(id: string, kind: RepeatableModuleKind): string {
+function settingsKey(id: string, kind: RepeatableModuleKind, scope: LayoutScope): string {
   const base = kind === "graphs" ? GRAPH_SETTINGS_KEY : TELEMETRY_SETTINGS_KEY;
-  return id === kind ? base : `${base}:${id}`;
+  return layoutStorageKey(id === kind ? base : `${base}:${id}`, scope);
 }
 
-/** Fixed operational panels are preserved; only graph/telemetry instances are removable. */
+/** Renders the current module membership with shared data and layout state. */
 export const DashboardCanvas = forwardRef<DashboardCanvasHandle, DashboardCanvasProps>(
-  function DashboardCanvas({ isLocked, resetSequence, onModulesChange, provider, readOnly = false }, ref) {
+  function DashboardCanvas({ isLocked, resetSequence, onModulesChange, provider, layoutScope, canOperateStand }, ref) {
     const snapshot = useDataSnapshot(provider.dataSource);
     const readings = useMemo(() => toTelemetryReadings(snapshot), [snapshot]);
     const series = useMemo(() => toGraphSeries(snapshot), [snapshot]);
@@ -88,12 +91,12 @@ export const DashboardCanvas = forwardRef<DashboardCanvasHandle, DashboardCanvas
       updatePosition, updateResize, previewMove, clearDragPreview,
       beginResize, endResize, getLayoutSnapshot, applyLayoutSnapshot,
       addModule, removeModule,
-    } = useDashboardLayout(viewport);
-    const instances = listRepeatableModules(positions);
+    } = useDashboardLayout(viewport, layoutScope);
+    const instances = listModules(positions);
     const instanceIds = instances.map(item => item.id).join("|");
 
     useEffect(() => {
-      onModulesChange?.(listRepeatableModules(positions));
+      onModulesChange?.(listModules(positions));
     // Layout geometry changes do not change the list of modules.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [instanceIds, onModulesChange]);
@@ -115,12 +118,12 @@ export const DashboardCanvas = forwardRef<DashboardCanvasHandle, DashboardCanvas
     }, [settingsApplySequence]);
 
     const removeInstance = useCallback((id: string) => {
-      // The layout hook rejects removal of protected operational panels.
       removeModule(id);
-      const kind = id === "graphs" || id.startsWith("graphs-") ? "graphs" : "telemetry";
-      try { localStorage.removeItem(settingsKey(id, kind)); }
+      const kind = repeatableModuleKind(id);
+      if (!kind) return;
+      try { localStorage.removeItem(settingsKey(id, kind, layoutScope)); }
       catch { /* Storage can be unavailable; removal still succeeds. */ }
-    }, [removeModule]);
+    }, [removeModule, layoutScope]);
 
     useImperativeHandle(ref, () => ({
       getLayoutSnapshot: () => {
@@ -131,8 +134,8 @@ export const DashboardCanvas = forwardRef<DashboardCanvasHandle, DashboardCanvas
         return { ...snapshot, moduleSettings };
       },
       applyLayoutSnapshot: (snapshot) => {
-        pendingSettings.current = snapshot;
-        applyLayoutSnapshot(snapshot);
+        if (isLocked) throw new Error("Unlock layout editing before loading a configuration.");
+        pendingSettings.current = applyLayoutSnapshot(snapshot);
         setSettingsApplySequence(sequence => sequence + 1);
       },
       addModule: (kind) => {
@@ -152,9 +155,7 @@ export const DashboardCanvas = forwardRef<DashboardCanvasHandle, DashboardCanvas
       resetLayout();
     }, [resetSequence, resetLayout]);
 
-    const fixedPanels = ["pressure", "pid", "controls", "events"] as const;
-
-    function renderFixedPanel(id: typeof fixedPanels[number]) {
+    function renderOperationalPanel(id: Exclude<ModuleKind, RepeatableModuleKind>) {
       const isAffected = affectedModuleIds.has(id);
       if (id === "pid") {
         return <PIDModule title="P&ID — Sample layout"
@@ -174,11 +175,11 @@ export const DashboardCanvas = forwardRef<DashboardCanvasHandle, DashboardCanvas
       }
       switch (id) {
         case "pressure":
-          return readOnly
+          return !canOperateStand
             ? <PlaceholderModule title="Stand simulator" message="View-only access — simulator controls are unavailable" isAffected={isAffected} />
             : <MockStandModule controller={provider.controller} simulator={provider.simulator} isAffected={isAffected} />;
         case "controls":
-          return readOnly
+          return !canOperateStand
             ? <PlaceholderModule title="Mode & Valve Control" message="View-only access — simulated stand commands are unavailable" isAffected={isAffected} />
             : <ModeControlsModule controller={provider.controller} isAffected={isAffected} />;
       }
@@ -201,49 +202,48 @@ export const DashboardCanvas = forwardRef<DashboardCanvasHandle, DashboardCanvas
     return (
       <section ref={canvasRef} className={styles.canvas} aria-label="Movable dashboard modules">
         <div className={styles.surface} style={{ height: bounds.height }}>
-          {fixedPanels.map((id) => (
-            <FloatingModule key={id} {...panelEvents(id)}>
-              {renderFixedPanel(id)}
-            </FloatingModule>
-          ))}
           {instances.map(({ id, kind, label }) => (
-            <FloatingModule
-              key={id} {...panelEvents(id)}
-              minHeight={kind === "graphs" ? 280 : 190}
-            >
-              {kind === "graphs" ? (
-                <TimeSeriesGraphModule
-                  series={series}
-                  origin={snapshot.origin}
-                  ref={handle => {
-                    if (handle) graphRefs.current.set(id, handle);
-                    else graphRefs.current.delete(id);
-                  }}
-                  storageKey={settingsKey(id, kind)}
-                  title={label}
-                  onRemove={!isLocked ? () => removeInstance(id) : undefined}
-                  isAffected={affectedModuleIds.has(id)}
-                  draggedChannel={draggedChannel}
-                  onChannelDragEnd={() => setDraggedChannel(null)}
-                />
-              ) : (
-                <TelemetryModule
-                  ref={handle => {
-                    if (handle) telemetryRefs.current.set(id, handle);
-                    else telemetryRefs.current.delete(id);
-                  }}
-                  readings={readings}
-                  origin={snapshot.origin}
-                  storageKey={settingsKey(id, kind)}
-                  title={label}
-                  onRemove={!isLocked ? () => removeInstance(id) : undefined}
-                  isAffected={affectedModuleIds.has(id)}
-                  onChannelDragStart={setDraggedChannel}
-                  onChannelDragEnd={() => setDraggedChannel(null)}
-                />
-              )}
+            <FloatingModule key={id} {...panelEvents(id)} minHeight={minHeightFor(id)}>
+              <ModuleWindow
+                label={label}
+                source={provider.kind}
+                canPopOut={true}
+                showRemove={true}
+                onRemove={!isLocked ? () => removeInstance(id) : undefined}
+              >
+                {kind === "graphs" ? (
+                  <TimeSeriesGraphModule
+                    series={series}
+                    origin={snapshot.origin}
+                    ref={handle => {
+                      if (handle) graphRefs.current.set(id, handle);
+                      else graphRefs.current.delete(id);
+                    }}
+                    storageKey={settingsKey(id, kind, layoutScope)}
+                    title={label}
+                    isAffected={affectedModuleIds.has(id)}
+                    draggedChannel={draggedChannel}
+                    onChannelDragEnd={() => setDraggedChannel(null)}
+                  />
+                ) : kind === "telemetry" ? (
+                  <TelemetryModule
+                    ref={handle => {
+                      if (handle) telemetryRefs.current.set(id, handle);
+                      else telemetryRefs.current.delete(id);
+                    }}
+                    readings={readings}
+                    origin={snapshot.origin}
+                    storageKey={settingsKey(id, kind, layoutScope)}
+                    title={label}
+                    isAffected={affectedModuleIds.has(id)}
+                    onChannelDragStart={setDraggedChannel}
+                    onChannelDragEnd={() => setDraggedChannel(null)}
+                  />
+                ) : renderOperationalPanel(kind)}
+              </ModuleWindow>
             </FloatingModule>
           ))}
+          {instances.length === 0 && <p className={styles.empty}>No modules. Open the console menu to add modules or restore a layout.</p>}
         </div>
       </section>
     );

@@ -20,33 +20,25 @@ implementing drag/resize behavior or duplicating the standard visual shell.
   real feature is not implemented yet. It is a minimal `ModuleFrame` example,
   not the recommended full-feature implementation guide.
 
-Graph and telemetry modules may now be added repeatedly from the floating
-menu. Each instance has a stable ID and its own saved channel/axis settings,
-and both types can be removed without touching fixed operational panels.
-Module counts and membership are preserved in the active and named layouts.
-Both modules receive projections of one shared data source; see
-[Data source integration](../../../../../DATA_SOURCES.md).
+All modules can be added or removed from the console menu. Graph and telemetry
+panels support repeated instances with independent saved settings; operational
+panels have one instance per layout. The active and named layouts preserve
+module membership. Each module uses the shared frame for pop-out and
+remove actions and the shared provider for data when applicable.
 
-## Adding a new fixed module type
+## Adding a module type
 
-1. Create a feature folder (`valve-control/`) with a React component, an optional
-   `*.module.css`, and an optional `index.ts` export.
-2. Render the content inside `ModuleFrame`, supplying a `title`. The module
-   itself does **not** create a `FloatingModule` or implement drag/resize logic.
-3. In `../layout/dashboardLayout.ts`, add a unique ID and initial `{ x, y,
-width, height }` entry in `defaults`. `moduleIds` is generated from that
-   object automatically. Add an entry in `MIN_WIDTH_BY_MODULE` and/or
-   `MIN_HEIGHT_BY_MODULE` only if the defaults (260 × 150 px) are insufficient.
-4. In `../components/DashboardCanvas/DashboardCanvas.tsx`, import and wrap the
-   feature in `FloatingModule`. Use that same ID for `positions[id]`, every
-   layout-hook callback (`updatePosition`, `updateResize`, `previewMove`,
-   `beginResize`) and `affectedModuleIds.has(id)`. Pass matching minimum sizes
-   to `FloatingModule` so its drag UI and the geometry engine agree.
-5. Forward `isAffected` from the canvas to the feature, then pass
-   `className={isAffected ? "affected-module" : ""}` to its `ModuleFrame` if
-   the feature should use the shared neighbor/snap-target glow.
-6. Verify that the content remains usable at its configured minimum and add
-   a short module description above.
+1. Create a feature folder with a React component, an optional CSS Module,
+   and an optional `index.ts` export.
+2. Render content inside `ModuleFrame`, supplying a title. Features do not
+   create their own `FloatingModule` or `ModuleWindow` wrappers.
+3. Add the kind, label and instance limit to `MODULE_CATALOG` and its default
+   geometry to `defaults` in `../layout/dashboardLayout.ts`. Set per-kind
+   minimum sizes only when needed.
+4. Add the renderer to `DashboardCanvas.tsx`. The shared loop supplies geometry,
+   module actions and pop-out behavior to registered instances.
+5. Forward affected-neighbor highlighting to the frame, and verify the module
+   at its minimum dimensions and in a detached window.
 
 ### Child layout requirements
 

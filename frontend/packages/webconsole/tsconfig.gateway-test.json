@@ -7,5 +7,5 @@
     "skipLibCheck": true,
     "outDir": ".lan-test-build"
   },
-  "include": ["lanAccess.ts", "lanAccess.test.ts", "quickTunnel.ts", "cloudflaredBinary.ts", "quickTunnel.test.ts", "src/auth/devCookie.ts"]
+  "include": ["lanAccess.ts", "lanAccess.test.ts", "quickTunnel.ts", "cloudflaredBinary.ts", "cloudflaredBinary.test.ts", "quickTunnel.test.ts", "src/auth/devCookie.ts"]
 }

@@ -44,7 +44,6 @@ interface TimeSeriesGraphModuleProps {
 	isAffected?: boolean;
 	storageKey?: string;
 	title?: string;
-	onRemove?: () => void;
 	draggedChannel?: string | null;
 	onChannelDragEnd?: () => void;
 }
@@ -115,7 +114,6 @@ export const TimeSeriesGraphModule = forwardRef<
 		isAffected = false,
 		storageKey,
 		title = "Time series graphs",
-		onRemove,
 		draggedChannel,
 		onChannelDragEnd,
 	},
@@ -294,17 +292,6 @@ export const TimeSeriesGraphModule = forwardRef<
 			>
 				{settingsOpen ? "Close" : "Settings"}
 			</button>
-			{onRemove && (
-				<button
-					type="button"
-					className={styles.settingsTrigger}
-					onClick={onRemove}
-					aria-label={`Remove ${title}`}
-					title={`Remove ${title}`}
-				>
-					×
-				</button>
-			)}
 		</>
 	);
 

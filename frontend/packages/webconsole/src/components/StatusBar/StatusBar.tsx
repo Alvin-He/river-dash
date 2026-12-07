@@ -9,9 +9,8 @@ import {
 import type { StandProvider } from "../../controller/standProvider";
 import type { PendingCommand } from "../../data/pendingCommandTracker";
 import { standConnection, pendingSummary } from "./statusModel";
+import type { StatusBarPosition } from "../../layout/layoutConfigurations";
 import styles from "./StatusBar.module.css";
-
-export type StatusBarPosition = "top" | "bottom";
 
 interface Props {
 	provider: StandProvider;

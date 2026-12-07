@@ -8,14 +8,16 @@ Relevant source root: `frontend/packages/webconsole/src/`.
 
 ```text
 App.tsx (dashboard route, edit lock/reset state)
-  ├─ ConsoleHeader (lock/reset/sign-out controls)
+  ├─ StatusBar (stand status, pending commands, error log)
+  │    └─ ConsoleMenu (layout, data source, fullscreen, account controls)
   └─ DashboardCanvas (visible module registration, measures viewport)
        ├─ useDashboardLayout (committed/live/preview geometry, persistence)
        │    └─ dashboardLayout.ts (pure collision/snap/resize/fit helpers)
        └─ FloatingModule (react-rnd: drag/resize events, x/y/width/height)
-            └─ Feature module (domain content; e.g., TelemetryModule)
-                 └─ ModuleFrame (visual shell, header/drag grip, status, actions, glow class)
-                      └─ Feature content (layout, scrolling, data rendering)
+            └─ ModuleWindow (dock/popup lifecycle and shared actions)
+                 └─ Feature module (domain content; e.g., TelemetryModule)
+                      └─ ModuleFrame (visual shell, header/drag grip, status, actions, glow class)
+                           └─ Feature content (layout, scrolling, data rendering)
 ```
 
 `ModuleFrame` is not the movable/resizable element. `FloatingModule` wraps each feature module and owns `react-rnd`. `ModuleFrame` provides a standard appearance and a header marked with the `drag-handle` class. `FloatingModule` tells `react-rnd` to drag by that class, and prevents drag initiation on buttons, inputs, selects, textareas, and `[data-no-drag]` elements.
@@ -34,32 +36,21 @@ Example name: `ValveControlModule`, with layout ID `valves` (the ID must be uniq
    valves: { x: 0, y: 672, width: 340, height: 260 },
    ```
 
-   These values are **illustrative only**. Choose initial coordinates that do not overlap existing modules and that fit the intended desktop surface. `moduleIds` is derived automatically from `Object.keys(defaults)`; do not add a separate ID list.
-4. If needed, specify `valves` in `MIN_WIDTH_BY_MODULE` and/or `MIN_HEIGHT_BY_MODULE` in the same file. Otherwise, default geometry minima are 260 px wide and 150 px tall. Do not set a minimum larger than the 420 px minimum narrow-screen canvas without revisiting responsive behavior.
-5. In `src/components/DashboardCanvas/DashboardCanvas.tsx`, import the new module and add a `FloatingModule` alongside existing registrations. **All** its interaction callbacks use the same layout ID and the same central hook instance. A typical registration (showing the existing wiring) looks like:
+   Choose initial coordinates that do not overlap existing modules. Add the
+   kind, display label and instance limit to `MODULE_CATALOG`; `moduleIds`
+   is derived from the catalog.
+4. Specify per-kind geometry minima in `MIN_WIDTH_BY_MODULE` and/or
+   `MIN_HEIGHT_BY_MODULE` only if the default 260 × 150 px is insufficient.
+5. Import the feature in `DashboardCanvas.tsx` and add its renderer to the
+   shared module loop (for a singleton, `renderOperationalPanel`). The loop
+   owns `FloatingModule`, `ModuleWindow`, layout callbacks and header actions.
+   The feature receives data and `isAffected` through its own props.
+6. Document the feature and its data source in `src/modules/README.md`.
+7. Verify minimum-size rendering, drag/resize, add/remove, and pop-out/dock.
 
-   ```tsx
-   <FloatingModule
-     position={positions.valves}
-     minWidth={minWidthFor("valves")}
-     minHeight={minHeightFor("valves")}
-     isLocked={isLocked}
-     onPositionChange={updatePosition("valves")}
-     onResize={updateResize("valves")}
-     onDragPreview={previewMove("valves")}
-     onDragEnd={clearDragPreview}
-     onResizeStart={beginResize("valves")}
-     onResizeEnd={endResize}
-   >
-     <ValveControlModule isAffected={affectedModuleIds.has("valves")} />
-   </FloatingModule>
-   ```
-
-   Import `minHeightFor` from `layout/dashboardLayout.ts` if you choose to pass it explicitly. Existing entries sometimes omit `minHeight`, in which case `FloatingModule` uses its default 150 px; keeping the wrapper minimum and geometry-engine minimum in sync is recommended.
-6. Add an entry to `src/modules/README.md` identifying the new feature and its data source.
-7. Manually check that the starting geometry is valid, that the content remains usable at its specified minimum, that controls in the header don't initiate dragging, and that the panel remains recoverable on narrow screens.
-
-**Persistence caveat:** `parseSavedLayout()` currently requires geometry for every ID in `moduleIds`. Introducing an ID invalidates older saved layouts that lack it, so those layouts fall back to defaults. If preserving customized layouts across additions becomes important, introduce an explicit storage migration rather than assuming old saves survive.
+Saved layouts preserve their module membership. Older layouts without a newly
+registered kind remain valid; operators and viewers can add it from the Modules menu or
+reset to the default arrangement.
 
 ## 3. `ModuleFrame` contract
 
@@ -118,7 +109,7 @@ Feature modules can use normal React props/hooks and their own data adapters. `T
 ### Where constraints actually live
 
 - `dashboardLayout.ts`: `MIN_WIDTH`, `MIN_HEIGHT`, the per-ID maps `MIN_WIDTH_BY_MODULE` / `MIN_HEIGHT_BY_MODULE`, and exported `minWidthFor(id)` / `minHeightFor(id)` enforce **geometry-engine minimums**.
-- `DashboardCanvas.tsx`: passes module minimum widths and some minimum heights into the relevant `FloatingModule` instances.
+- `DashboardCanvas.tsx`: passes module minimum widths and heights into the relevant `FloatingModule` instances.
 - `FloatingModule.tsx`: passes `minWidth` / `minHeight` to `react-rnd`; default props are 260 px and 150 px.
 - `ModuleFrame.module.css` and feature CSS: determine only **internal presentation and overflow**, not the geometry engine's allowed bounds.
 
@@ -133,6 +124,7 @@ Make constraints consistent in both places (layout engine + `FloatingModule`). K
 | `src/styles/tokens.css` and console/global styles | Shared color tokens, typography, resets and dashboard defaults | Module-specific widget layouts |
 | `DashboardCanvas.module.css` | Scrolling canvas and relative module surface | Feature content or per-module border designs |
 | `FloatingModule.tsx` / `.css` | Absolute positioning, draggable handles, panel size constraints and event bridging | Telemetry or domain controls |
+| `ModuleWindow` | Separate browser window, dock placeholder and shared lifecycle actions | Stand providers or feature data |
 | `ModuleFrame.module.css` / `.effects.css` | Consistent shell, title bar, drag handle, status and glow | Per-feature scrolling or data formatting |
 | Feature `*.module.css` | Internal flex/grid structure, scroll regions, responsive content and feature-specific visuals | Absolute canvas positioning or global drag handles |
 | `dashboardLayout.ts` | Pixel geometry, snapping, collisions, bounds and minimum-size rules | React state, CSS and data fetching |
@@ -142,11 +134,11 @@ For action controls inside a header, use standard interactive elements (already 
 
 **Drag/glow behavior:** During a move preview, `findMoveAffectedModules` calculates changed neighbors and an actual snap anchor when the snap is applied. Merely being nearby does not cause a glow. During resize, `findChangedNeighborIds` compares the starting geometry with live geometry. `DashboardCanvas` passes each module's membership in `affectedModuleIds` to the feature module.
 
-**Save behavior:** A successful drag or resize completion persists the committed layout under `river-dash-layout-v1` in `localStorage`. Preview-only positions are not persisted. The default full dashboard uses a 1920 × 1080 (16:9) reference; narrower viewports proportionally shrink module geometry before reflow is necessary. This viewport-derived scaling/packing does not overwrite the wider committed layout unless an interaction is committed there. Committed narrow-window edits save their reference width to prevent repeated scaling after reload.
+**Save behavior:** A successful drag or resize completion persists the committed layout under `river-dash-layout-v1` in `localStorage`. Preview-only positions are not persisted. Named layouts also store module membership, per-instance settings and status bar placement. Separate browser windows are session-local. The default full dashboard uses a 1920 × 1080 (16:9) reference; narrower viewports proportionally shrink module geometry before reflow is necessary. This viewport-derived scaling/packing does not overwrite the wider committed layout unless an interaction is committed there. Committed narrow-window edits save their reference width to prevent repeated scaling after reload.
 
 ## 6. What `PlaceholderModule` is for
 
-`src/modules/placeholder/PlaceholderModule.tsx` is **temporary UI content** for modules that have not been implemented (currently used for pressure, P&ID, controls, and events in `DashboardCanvas`). It happens to show the bare minimum `ModuleFrame` usage and affected-glow forwarding, but it is **not intended to be the complete integration example**. Use `TelemetryModule` for scrollable data content and `TimeSeriesGraphModule` for a resize-sensitive visual component.
+`src/modules/placeholder/PlaceholderModule.tsx` represents features unavailable for the selected provider or access role. It happens to show the bare minimum `ModuleFrame` usage and affected-glow forwarding, but it is **not intended to be the complete integration example**. Use `TelemetryModule` for scrollable data content and `TimeSeriesGraphModule` for a resize-sensitive visual component.
 
 ## 7. What is a "nice interval"?
 
@@ -154,10 +146,10 @@ For action controls inside a header, use standard interactive elements (already 
 
 ## 8. Current limitations and manual review
 
-- Module registration remains centralized; there is no runtime add/remove API yet.
+- Module registration remains centralized; module membership is managed through the layout hook.
 - Geometry limits are configured centrally, not per-module dynamically.
-- Saved layouts use a fixed version and currently fall back to defaults when new modules are added.
+- Saved layouts preserve registered module membership. Add new module types to the catalog and canvas renderer; existing saved layouts remain valid without the new panel.
 - The layout's narrow-screen minimum width is 420 px, so very narrow browser areas can scroll horizontally as well as vertically.
-- There are currently no automated layout tests or `test:layout` script. After installing dependencies, use `npm run build` and `npm run lint` in the webconsole workspace and manually check dragging, snapping/glow, resize handles, locking, split-screen, persistence, and reset.
+- Run `npm run test:layout`, `npm run test:ui -- dashboard-modules.spec.ts status-bar.spec.ts`, `npm run build`, and `npm run lint` in the webconsole workspace. Layout tests cover module membership, geometry, configuration validation, and shortcut matching; browser tests cover detached windows and configuration interactions. Manually verify dragging, resizing, split-screen and native window stacking on the target browser and OS.
 
 See also `src/modules/README.md`, `src/components/README.md`, `src/layout/README.md`, and `MOVING_RESIZING_SWEEP.md`.

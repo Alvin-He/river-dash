@@ -5,8 +5,8 @@
 The Telemetry Overview, Time Series Graphs and configured live P&ID bindings
 consume a shared, read-only data source. These modules do not generate data,
 open network connections or depend on the Global Data Table (GDT) implementation.
-Demo is the default source (eight synthetic numeric channels). A read-only
-GDT provider is available for isolated development and testing.
+Live monitoring is the default source. Demo mode provides eight synthetic
+numeric channels for development and testing.
 
 ```text
 App.tsx / controller/standProvider.ts (choose provider)
@@ -126,20 +126,22 @@ selects simulation or live monitoring; replay selection is not implemented.
 
 ## Read-only GDT integration
 
-### Enable the experimental provider
+### Provider selection and local connection
 
-Run the usual local backend and frontend in separate terminals, using an isolated
-simulation or recorded fixture only. The normal dashboard URL still selects Demo.
-For the local experimental stream, use either of these URLs:
+The default dashboard URL selects live monitoring. On supported localhost
+operator URLs the GDT WebSocket connects to the existing local backend on port
+9090. The backend connects to the stand using its configured addresses; there
+is no default stand destination hard-coded in the browser.
 
-- `http://localhost:5173/?experimentalStream=1&telemetrySource=gdt&timestampClock=monotonic`
-- `http://localhost:5173/?experimentalStream=1&telemetrySource=gdt&timestampClock=unix`
+- Live: `http://localhost:5173/`
+- Demo: `http://localhost:5173/?telemetrySource=demo`
+- Offline live monitoring (test fixture): `http://localhost:5173/?experimentalStream=0`
 
-`telemetrySource=gdt` selects the live monitoring provider for the entire dashboard; `experimentalStream=1` enables the
-localhost-only GDT transport (port 9090). `timestampClock` specifies the
-publisher clock convention (`monotonic` by default, or `unix`). It is metadata
-only and does not affect plotted timestamps. Reload without the query parameters
-to return to Demo. An empty or disconnected GDT source never falls back to Demo.
+The local operator connection screen precedes the live dashboard and uses the same retained status snapshot as the console menu. It does not initiate stand connections or modify destinations. Use its demo action or the console menu to switch between live and demo sessions. The legacy
+`telemetrySource=gdt&experimentalStream=1` URL still selects live monitoring.
+`timestampClock=monotonic` (default) or `timestampClock=unix` specifies the
+publisher clock convention; it is metadata only. An empty or disconnected live
+source never falls back to demo data.
 
 The experimental stream is restricted to local testing, not production or
 viewer/tunnel access. The local-only guard is not an authorization mechanism. The backend rejects
@@ -190,12 +192,12 @@ existing address subscribers after both clients initialize. The existing topics
 `nile_stand_stream_addr` and `nile_stand_command_addr` are now retained read-only
 Message reports for browser bootstrap. They identify configured destinations,
 not connection success, and are excluded from telemetry channels. The live
-operator menu shows the addresses and independent connection reports, clearing
+operator connection screen and menu show the addresses and independent connection reports, clearing
 both on browser disconnect. A missing address report is displayed as Not reported.
 
 The browser stream remains read-only, including address and command ingress.
 The existing local development origin restriction does not authorize users;
-endpoint visibility in the operator menu is a presentation choice, not a
+endpoint visibility in the operator interface is a presentation choice, not a
 confidentiality boundary for streamed topics.
 
 ### Input boundary
@@ -382,7 +384,7 @@ Additional browser checks in an isolated test environment:
    synthetic values or automatic stale alarms should appear.
 4. Verify redeclaration, unavailable branches, source-clock selection and
    saved graph settings. Confirm live controls are read-only.
-5. Return to the default URL; confirm the demo still works independently.
+5. Switch to demo mode in the console menu; confirm it works independently.
 
 
 ## Optional telemetry receipt metadata

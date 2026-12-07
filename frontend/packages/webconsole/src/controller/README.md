@@ -33,9 +33,10 @@ stand-like responses to these request topics.
 ## Stand provider selection
 
 The dashboard constructs one provider per page load. The default URL selects
-simulation; `?telemetrySource=gdt` selects live monitoring. Add
-`experimentalStream=1` on a supported localhost URL to connect the experimental
-stream. Reload without the parameters to return to simulation.
+live monitoring. Use the console menu to switch to demo mode (`?telemetrySource=demo`)
+or back to live monitoring. The switch reloads the page, preserving saved layout
+preferences but starting a new session. Local operator pages open the read-only
+stream by default; demo pages and `?experimentalStream=0` do not open a socket.
 
 The simulation provider owns the mock controller, simulator, event history and
 demo telemetry. The live provider exposes remote telemetry, connection/log

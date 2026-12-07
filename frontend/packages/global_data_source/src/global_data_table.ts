@@ -705,17 +705,22 @@ export class EventTopicInitialized extends Event {
 
 /**
  * Global {@link GlobalDataTable} Instance. Use this object unless you need a custom table.
- * Experimental stream is disabled by default and only available to local
- * operator pages with ?experimentalStream=1 (isolated simulation only).
+ * The read-only stream is enabled by default for local operator pages.
+ * Demo sessions and explicit offline monitoring do not open a socket.
  * Viewer/tunnel devices are intentionally disconnected until proper stream
  * authorization exists at the Rust boundary.
  */
+export function localStreamEnabled(location: Pick<Location, "hostname" | "port" | "protocol" | "search">): boolean {
+	const params = new URLSearchParams(location.search);
+	return ["localhost", "127.0.0.1"].includes(location.hostname) &&
+		["5173", "4173"].includes(location.port) &&
+		location.protocol === "http:" &&
+		params.get("telemetrySource") !== "demo" &&
+		params.get("experimentalStream") !== "0";
+}
+
 function createDefaultTransport(): Transport {
-	if (typeof window !== "undefined" &&
-		["localhost", "127.0.0.1"].includes(window.location.hostname) &&
-		["5173", "4173"].includes(window.location.port) &&
-		window.location.protocol === "http:" &&
-		new URLSearchParams(window.location.search).get("experimentalStream") === "1") {
+	if (typeof window !== "undefined" && localStreamEnabled(window.location)) {
 		return new TransportWebsocket(new URL("ws://127.0.0.1:9090/stream/ws"));
 	}
 	return new TransportNothing();
