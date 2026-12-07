@@ -83,7 +83,7 @@ impl NileClient {
 					);
 					let r = t.subscribe();
 					register
-						.init_network_topic(t, TopicOpenMode::Read);
+						.init_network_topic(t, TopicOpenMode::ReadWriteMany);
 					r
 				};
 

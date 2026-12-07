@@ -273,7 +273,7 @@ impl NileController {
 					DefTypes::Message,
 				);
 				let r = t.subscribe();
-				regi.init_network_topic(t, TopicOpenMode::Read);
+				regi.init_network_topic(t, TopicOpenMode::ReadWriteMany);
 				r
 			};
 
