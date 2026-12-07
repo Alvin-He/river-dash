@@ -158,8 +158,7 @@ export const DashboardCanvas = forwardRef<DashboardCanvasHandle, DashboardCanvas
     function renderOperationalPanel(id: Exclude<ModuleKind, RepeatableModuleKind>) {
       const isAffected = affectedModuleIds.has(id);
       if (id === "pid") {
-        return <PIDModule title="P&ID — Sample layout"
-          dataSource={provider.kind === "live" ? provider.dataSource : undefined}
+        return <PIDModule title="P&ID"
           isAffected={isAffected} />;
       }
       if (id === "events") {

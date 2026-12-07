@@ -21,7 +21,7 @@
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-rnd": "^10.5.2",
-    "@de-nile/pid-viewer": "file:../denile/riverdash-handoff-0.1.1/de-nile-pid-viewer-0.1.1.tgz"
+		"@de-nile/pid-viewer": "file:../denile/de-nile-pid-viewer-0.1.4.tgz"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

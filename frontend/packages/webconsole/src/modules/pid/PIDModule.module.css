@@ -1,0 +1,28 @@
+.pidActions {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+}
+
+.pidActions button {
+	min-width: 23px;
+	height: 23px;
+	padding: 3px 6px;
+	border: 1px solid var(--color-border);
+	border-radius: 3px;
+	background: var(--color-raised);
+	color: var(--color-text-primary);
+	font: 0.66rem sans-serif;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.pidActions button:hover {
+	border-color: var(--color-text-secondary);
+	background: var(--color-panel);
+}
+
+.pidActions button:focus-visible {
+	outline: 2px solid var(--color-accent);
+	outline-offset: -2px;
+}

@@ -35,8 +35,5 @@
 		"prettier": "^3.9.6",
 		"typescript": "~6.0.2",
 		"typescript-eslint": "^8.69.0"
-	},
-	"dependencies": {
-		"@de-nile/pid-viewer": "file:packages/denile/riverdash-handoff-0.1.1/de-nile-pid-viewer-0.1.1.tgz"
 	}
 }

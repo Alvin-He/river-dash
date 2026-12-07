@@ -1,21 +1,64 @@
+import { useRef } from "react";
+import type { Diagram, PIDViewerHandle } from "@de-nile/pid-viewer";
 import { ModuleFrame } from "../../components/ModuleFrame";
-import type { DashboardDataSource } from "../../data/types";
 import { DiagramPanel } from "./DiagramPanel";
-
-interface PIDModuleProps {
-	title: string;
-	dataSource?: DashboardDataSource;
-	isAffected?: boolean;
-}
+import styles from "./PIDModule.module.css";
 
 export function PIDModule({
-	title,
-	dataSource,
+	title = "P&ID",
 	isAffected = false,
-}: PIDModuleProps) {
+	theme = "dark",
+	diagram,
+}: {
+	title?: string;
+	isAffected?: boolean;
+	theme?: "light" | "dark";
+	diagram?: Diagram;
+}) {
+	const viewerRef = useRef<PIDViewerHandle>(null);
+	const actions = (
+		<span className={styles.pidActions} data-no-drag>
+			<button
+				type="button"
+				aria-label="Zoom in P&ID"
+				onClick={() => {
+					void viewerRef.current?.zoomIn();
+				}}
+			>
+				+
+			</button>
+			<button
+				type="button"
+				aria-label="Zoom out P&ID"
+				onClick={() => {
+					void viewerRef.current?.zoomOut();
+				}}
+			>
+				-
+			</button>
+			<button
+				type="button"
+				aria-label="Fit P&ID to view"
+				onClick={() => {
+					void viewerRef.current?.fitView();
+				}}
+			>
+				Fit
+			</button>
+		</span>
+	);
 	return (
-		<ModuleFrame title={title} className={isAffected ? "affected-module" : ""}>
-			<DiagramPanel dataSource={dataSource} />
+		<ModuleFrame
+			title={title}
+			className={isAffected ? "affected-module" : ""}
+			actions={actions}
+		>
+			<DiagramPanel
+				ref={viewerRef}
+				theme={theme}
+				diagram={diagram}
+				showControls={false}
+			/>
 		</ModuleFrame>
 	);
 }
