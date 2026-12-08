@@ -120,14 +120,28 @@ export function pointsInTimeRange(
 ): GraphPoint[] {
 	// Include the immediate neighbors so traces cross the time-window boundaries smoothly.
 	const selected: GraphPoint[] = [];
-	for (let i = 0; i < points.length; i += 1) {
+	// Histories are ordered by timestamp. Seek directly to the display window
+	// instead of rescanning the full retained history for every graph render.
+	let low = 0;
+	let high = points.length;
+	while (low < high) {
+		const middle = low + Math.floor((high - low) / 2);
+		if (points[middle].timestamp < start) low = middle + 1;
+		else high = middle;
+	}
+	let first = low - 1;
+	while (
+		first >= 0 &&
+		(!Number.isFinite(points[first].timestamp) ||
+			!Number.isFinite(points[first].value))
+	)
+		first -= 1;
+	if (first >= 0) selected.push(points[first]);
+	for (let i = low; i < points.length; i += 1) {
 		const point = points[i];
 		if (!Number.isFinite(point.timestamp) || !Number.isFinite(point.value))
 			continue;
-		if (point.timestamp < start) {
-			selected.length = 0;
-			selected.push(point);
-		} else if (point.timestamp <= end) {
+		if (point.timestamp <= end) {
 			selected.push(point);
 		} else {
 			selected.push(point);

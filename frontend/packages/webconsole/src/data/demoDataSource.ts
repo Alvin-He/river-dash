@@ -5,7 +5,7 @@ import type {
 	Sample,
 } from "./types";
 
-const HISTORY_LENGTH = 3601;
+const HISTORY_LENGTH = 10_000;
 const SAMPLE_INTERVAL_MS = 1000;
 const DEMO_MAX_SILENCE_MS = 5 * SAMPLE_INTERVAL_MS;
 
@@ -79,7 +79,6 @@ export function createDemoDataSource(): DashboardDataSource {
 		const previousTimestamp = current.channels[0]?.samples.at(-1)?.timestamp;
 		if (previousTimestamp !== undefined && timestamp <= previousTimestamp)
 			return;
-		const cutoff = timestamp - (HISTORY_LENGTH - 1) * SAMPLE_INTERVAL_MS;
 		const channels = current.channels.map((channel, index) => {
 			const definition = definitions[index];
 			const previous = channel.samples.at(-1);
@@ -90,9 +89,7 @@ export function createDemoDataSource(): DashboardDataSource {
 			return {
 				...channel,
 				samples: [
-					...channel.samples
-						.filter((sample) => sample.timestamp >= cutoff)
-						.slice(-(HISTORY_LENGTH - 1)),
+					...channel.samples.slice(-(HISTORY_LENGTH - 1)),
 					{ timestamp, value },
 				],
 			};

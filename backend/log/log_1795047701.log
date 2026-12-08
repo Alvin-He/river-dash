@@ -1,5 +1,0 @@
-       326722544µs [INF] <Backend> Backend starting
-       326733357µs [INF] <SQL> Connecting to database at database/data.db
-       326835962µs [INF] <SQL> Database connected
-       326837484µs [INF] <Backend> Database connected
-       326845643µs [ERR] <Stream Client> No addresses could be connected to!

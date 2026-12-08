@@ -23,8 +23,7 @@ interface TopicHistory {
 	awaitingReconnectSample?: boolean;
 }
 
-const MAX_POINTS = 3601;
-const HISTORY_MS = 3_600_000;
+const MAX_POINTS = 10_000;
 
 function appendSample(
 	previous: readonly Sample<number>[],
@@ -39,12 +38,8 @@ function appendSample(
 		last?.timestamp === sample.timestamp && last.breakBefore
 			? { ...sample, breakBefore: true }
 			: sample;
-	return [
-		...history
-			.filter((point) => point.timestamp >= sample.timestamp - HISTORY_MS)
-			.slice(-(MAX_POINTS - 1)),
-		next,
-	];
+	const firstRetained = Math.max(0, history.length - (MAX_POINTS - 1));
+	return [...history.slice(firstRetained), next];
 }
 
 function projectTopic(

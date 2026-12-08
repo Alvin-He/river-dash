@@ -135,7 +135,7 @@ describe("shared demo provider", () => {
 		expect(
 			toGraphSeries(current).every(
 				(series) =>
-					series.points.length === 3601 &&
+					series.points.length === 10_000 &&
 					series.points.at(-1)?.timestamp === timestamp + 1000,
 			),
 		).toBe(true);

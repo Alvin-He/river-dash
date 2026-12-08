@@ -263,11 +263,15 @@ test("rejects older frames, bounds history, and resets on redeclaration", () => 
 	const before = f.source.getSnapshot();
 	f.publish([frame(declaration, WALL - 100, WALL + 50, { decimal: 99 })]);
 	assert.equal(f.source.getSnapshot(), before);
-	for (let i = 1; i <= 3700; i++)
+	for (let i = 1; i <= 10_000; i++)
 		f.publish([frame(declaration, WALL + i, WALL + i, { decimal: i })]);
-	assert.equal(toGraphSeries(f.source.getSnapshot())[0].points.length, 3601);
+	const bounded = toGraphSeries(f.source.getSnapshot())[0].points;
+	assert.equal(bounded.length, 10_000);
+	assert.equal(bounded[0].timestamp, WALL + 1);
 	f.publish([frame(declaration, WALL + 3_700_000, WALL + 3_700_000, { decimal: 8 })]);
-	assert.equal(toGraphSeries(f.source.getSnapshot())[0].points.length, 1);
+	const afterLargeTimeGap = toGraphSeries(f.source.getSnapshot())[0].points;
+	assert.equal(afterLargeTimeGap.length, 10_000);
+	assert.equal(afterLargeTimeGap[0].timestamp, WALL + 2);
 	f.publish([{ info: info(), sample: undefined }]);
 	assert.equal(toGraphSeries(f.source.getSnapshot())[0].points.length, 0);
 	f.publish([]);
