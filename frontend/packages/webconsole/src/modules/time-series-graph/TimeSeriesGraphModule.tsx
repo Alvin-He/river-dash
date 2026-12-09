@@ -6,6 +6,7 @@ import {
 	useMemo,
 	useState,
 } from "react";
+import { createPortal } from "react-dom";
 import { ModuleFrame } from "../../components/ModuleFrame";
 import type { DataOrigin } from "../../data/types";
 import { originLabel } from "../../data/originLabel";
@@ -518,7 +519,7 @@ export const TimeSeriesGraphModule = forwardRef<
 							onHorizontalZoom={zoomX}
 						/>
 					</div>
-					{settingsOpen && (
+					{settingsOpen && createPortal(
 						<aside
 							id={settingsId}
 							className={styles.settingsPanel}
@@ -819,7 +820,8 @@ export const TimeSeriesGraphModule = forwardRef<
 									Reset view
 								</button>
 							</div>
-						</aside>
+						</aside>,
+						document.body,
 					)}
 				</div>
 			</ModuleFrame>

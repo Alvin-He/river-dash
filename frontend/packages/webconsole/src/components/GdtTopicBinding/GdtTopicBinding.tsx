@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
 	getGdtTopicCatalog,
 	subscribeToGdtTopicCatalog,
@@ -219,7 +220,7 @@ export function GdtTopicBinding({
 				<span className={styles.bindingLabel}>{label}</span>
 				<span className={styles.bindingValue}>{buttonText}</span>
 			</button>
-			{open && (
+			{open && createPortal(
 				<div className={styles.backdrop} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
 					<section className={styles.dialog} role="dialog" aria-modal="true" aria-label={`Select ${label}`}>
 						<header className={styles.heading}>
@@ -263,7 +264,8 @@ export function GdtTopicBinding({
 							<button type="button" onClick={save}>Save</button>
 						</footer>
 					</section>
-				</div>
+				</div>,
+				document.body,
 			)}
 		</>
 	);

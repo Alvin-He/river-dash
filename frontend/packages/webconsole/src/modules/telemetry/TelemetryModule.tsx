@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useId, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { GdtTopicBinding } from "../../components/GdtTopicBinding/GdtTopicBinding";
 import { ModuleFrame } from "../../components/ModuleFrame";
 import { getGdtTopicCatalog, subscribeToGdtTopicCatalog } from "@river-dash/global-data-source/topic_subscription";
@@ -146,7 +147,7 @@ export const TelemetryModule = forwardRef<TelemetryModuleHandle, TelemetryModule
 						{visibleRows.length === 0 && <div className={styles.empty} role="row"><span role="cell">No telemetry fields selected. Open Channels to add topics.</span></div>}
 					</div>
 
-					{channelsOpen && (
+					{channelsOpen && createPortal(
 						<aside
 							ref={channelsPanelRef}
 							tabIndex={-1}
@@ -205,7 +206,8 @@ export const TelemetryModule = forwardRef<TelemetryModuleHandle, TelemetryModule
 										</div>
 								))}
 							</div>
-						</aside>
+						</aside>,
+						document.body,
 					)}
 				</div>
 			</ModuleFrame>
