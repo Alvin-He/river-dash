@@ -15,3 +15,6 @@ backend/target
 # logs
 *.log
 *.csv
+
+# distribution
+dist

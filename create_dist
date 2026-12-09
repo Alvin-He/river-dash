@@ -1,0 +1,29 @@
+#! /bin/bash
+
+# This script compiles and creates an release artifact
+
+set -e
+
+SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
+SCRIPT_DIR="$(dirname -- "${SCRIPT_PATH}")"
+
+cd "${SCRIPT_DIR}"
+
+echo "Building frontend"
+
+cd "${SCRIPT_DIR}/frontend"
+npm run build
+
+echo "Building Backend"
+cd "${SCRIPT_DIR}/backend"
+cargo +nightly build
+
+echo "Removing old build artifacts"
+if [ -d "${SCRIPT_DIR}/dist" ]; then
+    rm -r "${SCRIPT_DIR}/dist"
+fi
+
+echo "Packaging"
+mkdir "${SCRIPT_DIR}/dist/"
+cp -r "${SCRIPT_DIR}/frontend/packages/webconsole/dist" "${SCRIPT_DIR}/dist/frontend"
+cp -r "${SCRIPT_DIR}/backend/target/debug/main" "${SCRIPT_DIR}/dist/server"
