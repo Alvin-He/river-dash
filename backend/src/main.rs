@@ -71,25 +71,16 @@ async fn main() {
     };
     nile_common::info!(LOG_TAG, "Database connected");
 
-	let stand_config = match intake::stand_connection::StandConnectionConfig::from_env() {
-		Ok(config) => config,
-		Err(e) => {
-			nile_common::critical!(LOG_TAG, "Invalid stand connection configuration: {e}");
-			std::process::exit(1);
-		}
-	};
-
 	let replication_server = stream::replication::ReplicationServer::new();
 	let topic_register = topics::TopicRegistry::new(&replication_server);
 
 	let nile_stand =
 		intake::nile_stand::NileClient::new(topic_register.clone());
+	nile_stand.run_full_thread();
 
 	let nile_commands =
 		intake::nile_commands::NileController::new(topic_register.clone())
 			.await;
-	stand_config.publish(&topic_register).await;
-	nile_stand.run_full_thread();
 	nile_commands.spawn_cmd_handler();
 
 	let database = sql::Database::new(pool);
@@ -123,8 +114,8 @@ async fn main() {
 		.route("/login", post(sql::Database::login))
 		.route("/logout", post(sql::Database::logout))
 		.route("/setup", post(sql::Database::setup))
-		// Experimental monitoring is read-only and restricted to local browser
-		// origins. Operator authorization is required for a writable transport.
+		// Direct stream is restricted to local browser origins. This is not
+		// a substitute for authentication on a publicly exposed stream.
 		.route("/stream/ws", get(move |headers: HeaderMap, ws: WebSocketUpgrade| {
 			let server = replication_server.clone();
 			async move {

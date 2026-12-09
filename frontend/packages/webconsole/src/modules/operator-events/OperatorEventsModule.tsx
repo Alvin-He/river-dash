@@ -2,26 +2,17 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import { ModuleFrame } from "../../components/ModuleFrame";
 import type {
 	OperatorEvent,
-	OperatorEventReader,
-	EventSeverity,
+	OperatorEventLog,
 } from "../../controller/OperatorEventLog";
 import styles from "./OperatorEventsModule.module.css";
 
 interface Props {
-	log: OperatorEventReader;
-	kind: "simulation" | "live";
+	log: OperatorEventLog;
 	isAffected?: boolean;
 }
 
-const FILTERS = ["ALL", "REQUEST", "RESPONSE", "REPORT", "SYSTEM", "LOG"] as const;
+const FILTERS = ["ALL", "REQUEST", "RESPONSE", "REPORT", "SYSTEM"] as const;
 type Filter = (typeof FILTERS)[number];
-const SEVERITIES: readonly ("all" | EventSeverity)[] = [
-	"all", "debug", "info", "warning", "error", "critical", "unknown",
-];
-const EVENT_LABELS: Record<Filter, string> = {
-	ALL: "All events", REQUEST: "Request", RESPONSE: "Response",
-	REPORT: "Report", SYSTEM: "Connection / system", LOG: "Stand log",
-};
 
 /** Stable fallback snapshot for server rendering. */
 const EMPTY_EVENTS: readonly OperatorEvent[] = [];
@@ -32,7 +23,7 @@ const EMPTY_EVENTS: readonly OperatorEvent[] = [];
  * Events are recorded by the shared controller/log; filtering affects only this
  * view. The backend is responsible for persistent logging and replay.
  */
-export function OperatorEventsModule({ log, kind, isAffected = false }: Props) {
+export function OperatorEventsModule({ log, isAffected = false }: Props) {
 	// Subscribe to the shared log so new command and stand events trigger renders.
 	const entries = useSyncExternalStore(
 		(onChange) => log.subscribe(onChange),
@@ -41,7 +32,6 @@ export function OperatorEventsModule({ log, kind, isAffected = false }: Props) {
 	);
 	const [filter, setFilter] = useState<Filter>("ALL");
 	const [query, setQuery] = useState("");
-	const [severity, setSeverity] = useState<"all" | EventSeverity>("all");
 
 	const visibleEvents = useMemo(() => {
 		const searchText = query.trim().toLowerCase();
@@ -49,16 +39,15 @@ export function OperatorEventsModule({ log, kind, isAffected = false }: Props) {
 			const matchesKind = filter === "ALL" || event.kind === filter;
 			const searchableText =
 				`${event.message} ${event.commandId ?? ""}`.toLowerCase();
-			const matchesSeverity = severity === "all" || event.severity === severity;
-			return matchesKind && matchesSeverity && searchableText.includes(searchText);
+			return matchesKind && searchableText.includes(searchText);
 		});
-	}, [entries, filter, severity, query]);
+	}, [entries, filter, query]);
 
 	return (
 		<ModuleFrame
-			title="Communication log"
+			title="Operator event log"
 			status="idle"
-			statusLabel={kind === "simulation" ? "Simulation" : "Live"}
+			statusLabel="Session history"
 			className={isAffected ? "affected-module" : ""}
 		>
 			<div className={styles.container}>
@@ -70,18 +59,7 @@ export function OperatorEventsModule({ log, kind, isAffected = false }: Props) {
 					>
 						{FILTERS.map((value) => (
 							<option key={value} value={value}>
-								{EVENT_LABELS[value]}
-							</option>
-						))}
-					</select>
-					<select
-						aria-label="Filter event severity"
-						value={severity}
-						onChange={(event) => setSeverity(event.target.value as "all" | EventSeverity)}
-					>
-						{SEVERITIES.map((value) => (
-							<option key={value} value={value}>
-								{value === "all" ? "All severities" : value === "unknown" ? "Unclassified" : value[0].toUpperCase() + value.slice(1)}
+								{value === "ALL" ? "All events" : value}
 							</option>
 						))}
 					</select>
@@ -99,11 +77,11 @@ export function OperatorEventsModule({ log, kind, isAffected = false }: Props) {
 					<span>Session only</span>
 				</div>
 
-				<ol className={styles.entries} aria-label="Communication history">
+				<ol className={styles.entries} aria-label="Operator event history">
 					{visibleEvents.length === 0 && (
 						<li className={styles.empty}>
 							{entries.length === 0
-								? "No events received yet"
+								? "No events recorded yet"
 								: "No matching events"}
 						</li>
 					)}
@@ -113,8 +91,7 @@ export function OperatorEventsModule({ log, kind, isAffected = false }: Props) {
 								<time dateTime={event.occurredAt}>
 									{new Date(event.occurredAt).toLocaleTimeString()}
 								</time>
-								<strong>{EVENT_LABELS[event.kind]}</strong>
-								<span>{event.severity === "unknown" ? "Unclassified" : event.severity.toUpperCase()}</span>
+								<strong>{event.kind}</strong>
 								{event.commandId && <span>{event.commandId}</span>}
 							</div>
 							<span className={styles.message}>{event.message}</span>

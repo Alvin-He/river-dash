@@ -20,16 +20,16 @@ describe("mock pending status with actual simulator and controller", () => {
 		try {
 			const open = controller.requestValve("OF", "OPEN");
 			const close = controller.requestValve("OF", "CLOSED");
-			expect(source.getSnapshot().commands).toEqual([{ id: open, label: "Oxidizer fill: Open" }, { id: close, label: "Oxidizer fill: Close" }]);
+			expect(source.getSnapshot()).toEqual([{ id: open, label: "Oxidizer fill: Open" }, { id: close, label: "Oxidizer fill: Close" }]);
 			stand.reportValve("OF", "OPEN");
-			expect(source.getSnapshot().commands.length).toBe(2);
+			expect(source.getSnapshot().length).toBe(2);
 			stand.respondToPending(true);
-			expect(source.getSnapshot().commands).toEqual([{ id: close, label: "Oxidizer fill: Close" }]);
+			expect(source.getSnapshot()).toEqual([{ id: close, label: "Oxidizer fill: Close" }]);
 			expect(stand.getAcceptedValveReports().length).toBe(1);
 			stand.publishAcceptedValveReport();
-			expect(source.getSnapshot().commands.length).toBe(1);
+			expect(source.getSnapshot().length).toBe(1);
 			stand.respondToPending(false);
-			expect(source.getSnapshot().commands).toEqual([]);
+			expect(source.getSnapshot()).toEqual([]);
 		} finally { dispose(); }
 	});
 	it("tracks mode changes with no view subscriber and retains stable snapshots", () => {
@@ -39,13 +39,13 @@ describe("mock pending status with actual simulator and controller", () => {
 			const unsubscribe = source.subscribe(() => { notifications++; });
 			const id = controller.requestMode("SAFE");
 			expect(notifications).toBe(1);
-			const current = source.getSnapshot().commands;
+			const current = source.getSnapshot();
 			expect(current).toEqual([{ id, label: "Mode: Safe" }]);
 			stand.reportMode("SAFE");
-			expect(source.getSnapshot().commands).toBe(current);
+			expect(source.getSnapshot()).toBe(current);
 			unsubscribe();
 			stand.respondToPending(true);
-			expect(source.getSnapshot().commands).toEqual([]);
+			expect(source.getSnapshot()).toEqual([]);
 			expect(stand.getAcceptedModeReports().length).toBe(1);
 			expect(notifications).toBe(1);
 		} finally { dispose(); }
@@ -56,11 +56,11 @@ describe("mock pending status with actual simulator and controller", () => {
 			const first = controller.requestValve("OV", "OPEN");
 			const second = controller.requestValve("OV", "OPEN");
 			const safe = controller.requestMode("SAFE");
-			expect(source.getSnapshot().commands.map((c) => c.id)).toEqual([first, second, safe]);
+			expect(source.getSnapshot().map((c) => c.id)).toEqual([first, second, safe]);
 			stand.respondToPending(false);
-			expect(source.getSnapshot().commands.map((c) => c.id)).toEqual([first, second]);
+			expect(source.getSnapshot().map((c) => c.id)).toEqual([first, second]);
 			stand.respondToPending(false);
-			expect(source.getSnapshot().commands.map((c) => c.id)).toEqual([second]);
+			expect(source.getSnapshot().map((c) => c.id)).toEqual([second]);
 		} finally { dispose(); }
 	});
 });

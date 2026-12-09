@@ -60,8 +60,6 @@ export interface RemoteTopicSample {
 export interface RemoteTopicState {
 	readonly info: TopicInfo;
 	readonly sample: RemoteTopicSample | undefined;
-	/** Historical read-only declaration from a closed transport session. */
-	readonly disconnected?: true;
 }
 
 /** Event emitted after a remote catalog change or successful network update. */
@@ -244,8 +242,6 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 	// Name - Topic
 	private m_topic_registry = new Map<string, TopicRegistered>();
 	private m_topic_infos = new Map<string, TopicInfo>();
-	// Retain read-only schemas for historical graphs, not for live topic access.
-	private m_disconnected_read_topics = new Map<string, TopicInfo>();
 
 	/**
 	 * Creates a new GlobalDataTable. Typically you don't need to call this.
@@ -285,7 +281,7 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 		});
 
 		topic_stream.set_on_receive_error(() => {
-			this.invalidate_remote_topics();
+			this.dispatchEvent(new Event(REMOTE_STREAM_DISCONNECTED));
 		});
 		topic_stream.start();
 	}
@@ -498,32 +494,16 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 		return this.m_topic_infos;
 	}
 
-	/** Read-only remote schemas and accepted samples. Disconnected entries
-	 * have no sample and are exposed only to retain historical graph channels.
-	 * Treat declarations and payloads as read-only.
+	/** Remote read-only declarations, excluding all locally created topics and
+	 * writable network topics. Treat returned declarations and payloads as read-only.
+	 * Sample identity changes only when a network update is accepted.
 	 */
 	public get_remote_read_topics(): readonly RemoteTopicState[] {
-		const active = Array.from(this.m_topic_registry.values())
-			.filter((topic) => topic.is_remote && topic.info.mode === TopicOpenMode.Read)
+		return Array.from(this.m_topic_registry.values())
+			.filter((topic) =>
+				topic.is_remote && topic.info.mode === TopicOpenMode.Read,
+			)
 			.map((topic) => ({ info: topic.info, sample: topic.remote_sample }));
-		const disconnected = Array.from(this.m_disconnected_read_topics.values(),
-			(info): RemoteTopicState => ({ info, sample: undefined, disconnected: true }),
-		);
-		return [...active, ...disconnected];
-	}
-
-	private invalidate_remote_topics(): void {
-		for (const [name, topic] of this.m_topic_registry) {
-			if (!topic.is_remote) continue;
-			if (topic.info.mode === TopicOpenMode.Read) {
-				this.m_disconnected_read_topics.set(name, topic.info);
-			}
-			this.m_topic_registry.delete(name);
-			this.m_topic_infos.delete(name);
-		}
-		// All readers see the invalidated catalog before either notification.
-		this.dispatchEvent(new Event(REMOTE_STREAM_DISCONNECTED));
-		this.dispatchEvent(new Event(REMOTE_TOPIC_CHANGED));
 	}
 
 	/** Read an explicitly named remote sample, including RWM log topics.
@@ -537,8 +517,6 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 	// create a callback that sets a topic's data
 	private get_topic_data_setter(topic: TopicRegistered) {
 		return (data: Any, ts: Temporal.Instant) => {
-			// A writer from a retired remote declaration cannot publish to a new session.
-			if (topic.is_remote && this.m_topic_registry.get(topic.info.name) !== topic) return;
 			const is_uninitialized = topic.last_data_ts == undefined;
 			topic.update(data, ts);
 			if (is_uninitialized)
@@ -559,12 +537,11 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 	// called when adding a new topic to the registry
 	private declare_new_topic(entry: TopicRegistered) {
 		const replacedRemote = this.m_topic_registry.get(entry.info.name)?.is_remote;
-		const replacedDisconnected = this.m_disconnected_read_topics.delete(entry.info.name);
 		this.m_topic_infos.set(entry.info.name, entry.info);
 		this.m_topic_registry.set(entry.info.name, entry);
 
 		this.dispatchEvent(new EventTopicDeclared(entry.info));
-		if (entry.is_remote || replacedRemote || replacedDisconnected)
+		if (entry.is_remote || replacedRemote)
 			this.dispatchEvent(new Event(REMOTE_TOPIC_CHANGED));
 	}
 }

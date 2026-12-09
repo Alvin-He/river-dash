@@ -36,49 +36,27 @@ live result. Highlighting stops after the interaction ends.
 
 ## Creating and removing panels
 
-Operators and viewers start with layout editing unlocked. Open the console menu
-using **Shift+M** and use the **Modules** group to add or remove any panel. Every module has an
-X in its header; it is enabled when the layout is unlocked. Graph and telemetry panels support up to eight
-independent instances each; the other four panel types have one instance each.
-The dashboard can be empty. The menu remains available to restore panels or
-reset the layout.
+Open the floating menu using **Shift+M**, unlock the layout, and use the
+**Modules** group to add Time series graph or Telemetry overview panels. The
+same group lists current instances and offers a Remove action; an unlocked
+panel also shows a remove button in its header. At most eight panels of each
+kind may exist. These two panel types are the only removable ones: Propellant
+pressures, P&ID, Mode & Valve Control and Operator event log are fixed.
 
-Graph and telemetry settings are keyed by instance ID (`graphs`, `graphs-1`,
-etc.). Removing and re-adding an ID starts it with default settings. A named
-layout saved beforehand can restore the former arrangement and settings.
+Added panels have stable IDs (`graphs`, `graphs-1`, etc.; `telemetry`,
+`telemetry-1`, etc.). Their positions and sizes are independent, and their
+settings are keyed by instance ID, rather than shared between copies. Removing
+and re-adding an ID starts that panel with default settings; a named layout
+saved beforehand can restore the former arrangement and settings. Removing all
+instances of either type is allowed; add the type again from the menu.
 
-The active layout stores the set of present module IDs and their geometry in
-`river-dash-layout-v1`. Missing IDs mean the modules were removed. Older full
-layouts remain valid, and Reset layout restores the original six panels.
-`MODULE_CATALOG` defines available types and instance limits; the canvas renders
-those registered kinds. Responsive packing iterates only the present IDs.
-
-## Separate module windows
-
-Operators and viewers can use the pop-out arrow in any module header, even with layout
-editing locked. The module occupies a separate browser window and its original
-rectangle is reserved as a dock placeholder. Select Dock in either window or
-close the detached window to return it. The browser controls the window's
-position and size. A blocked popup leaves the module docked and displays an error.
-
-Detached modules open with their header hidden. Focus the detached window and
-press **Shift+H** to restore or hide the header. The browser window title
-identifies the module and data source. Docking restores the normal module header.
-
-Dashboard fullscreen does not close or dock detached modules. Use Show window
-in the dock placeholder to request focus for a detached window, or place it on
-another monitor before entering fullscreen. Browsers may ignore focus requests
-or exit fullscreen when another window takes focus; web applications cannot
-force native windows to stay above fullscreen. Native title and address bars
-remain under browser control.
-
-`ModuleWindow` moves a stable React portal container between documents, copying
-styles into the same-origin window. The module retains its provider, React
-state, and subscriptions; no second console or stream is created. Detached
-windows close when their module is removed or the parent console is unloaded.
-A layout load/reset keeps windows for IDs still present and closes removed IDs.
-Pop-out state is session-only; layouts store docked geometry, not desktop window
-positions. Detaching a module does not change stand-control permissions.
+The layout hook autosaves the active **set of panels and their geometry** in
+`river-dash-layout-v1`. Narrow-window packing dynamically iterates the present
+IDs and never rewrites the desktop arrangement on resize alone. The module
+registry and input validation are in `dashboardLayout.ts`. Only the graph and
+telemetry families are dynamically extensible. To register an entirely new,
+fixed feature type, provide its default geometry and render it in the canvas;
+update the fixed-ID allowlist and saved-layout schema accordingly.
 
 **CSS minimums are not geometry constraints.** The engine and `FloatingModule`
 share minimum sizes; adding a minimum CSS width alone does not restrict a

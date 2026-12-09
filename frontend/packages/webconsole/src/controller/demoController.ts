@@ -3,12 +3,15 @@ import { MockTopicStore } from "./MockTopicStore";
 import { TopicUIController } from "./UIController";
 import { OperatorEventLog } from "./OperatorEventLog";
 
-/** Create a stand simulation isolated from remote topics. */
-export function createDemoController() {
-	const topics = new MockTopicStore();
-	const eventLog = new OperatorEventLog();
-	const controller = new TopicUIController(topics, topics, eventLog);
-	const simulator = new MockStand(topics, { autoProcess: true });
-	simulator.reportMode("SAFE");
-	return { controller, simulator, eventLog };
-}
+/** Composition root: replace the mock transport here when GDT is integrated. */
+const topics = new MockTopicStore();
+export const operatorEvents = new OperatorEventLog();
+export const uiController = new TopicUIController(
+	topics,
+	topics,
+	operatorEvents,
+);
+// The in-browser demo responds and emits separate *simulated* reports by default.
+// This setting never connects to a real stand or bypasses backend interlocks.
+export const standSimulator = new MockStand(topics, { autoProcess: true });
+standSimulator.reportMode("SAFE"); // Only a simulator startup state, never a real-stand assumption.

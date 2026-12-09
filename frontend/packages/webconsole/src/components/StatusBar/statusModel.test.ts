@@ -1,7 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { standConnection, pendingSummary } from "./statusModel";
-import { messageString, parseBackendLog } from "../../data/nileMessages";
-import { parseConnectionReport } from "../../data/standConnectionTopics";
+import { parseBackendLog, parseConnectionReport, standConnection, messageString, pendingSummary } from "./statusModel";
 
 describe("backend status model", () => {
 	it("parses exact NILE error and critical strings", () => {
@@ -37,17 +35,18 @@ describe("backend status model", () => {
 });
 
 describe("operator-facing pending summary", () => {
-	const commands = [{ id: "same", label: "Oxidizer fill: Open" }];
-	it("shows only simulated requests in a simulation session", () => {
-		expect(pendingSummary({ available: true, commands: [] }, "simulation")).toBe("None");
-		expect(pendingSummary({ available: true, commands }, "simulation")).toBe("1 · Oxidizer fill: Open");
+	const simulated = [{ id: "same", label: "Oxidizer fill: Open" }];
+	const live = [{ id: "same", label: "Fuel run: Close" }];
+	it("does not imply live availability in simulation-only operation", () => {
+		expect(pendingSummary([], { available: false, commands: [] })).toBe("None (simulation)");
+		expect(pendingSummary(simulated, { available: false, commands: [] })).toBe("1 · Oxidizer fill: Open (simulated)");
 	});
-	it("distinguishes unavailable live topics from an observed empty queue", () => {
-		expect(pendingSummary({ available: false, commands: [] }, "live")).toBe("Unavailable");
-		expect(pendingSummary({ available: true, commands: [] }, "live")).toBe("None observed");
-		expect(pendingSummary({ available: true, commands }, "live")).toBe("1 · Oxidizer fill: Open");
+	it("preserves live observation scope and identifies mixed command sources", () => {
+		expect(pendingSummary([], { available: true, commands: [] })).toBe("None observed");
+		expect(pendingSummary([], { available: true, commands: live })).toBe("1 · Fuel run: Close");
+		expect(pendingSummary(simulated, { available: true, commands: live })).toBe("2 · Oxidizer fill: Open (simulated), Fuel run: Close (live)");
 	});
 	it("retains pending live commands when declarations become unavailable", () => {
-		expect(pendingSummary({ available: false, commands }, "live")).toBe("1 · Oxidizer fill: Open · Live updates unavailable");
+		expect(pendingSummary([], { available: false, commands: live })).toBe("1 · Fuel run: Close · Live updates unavailable");
 	});
 });

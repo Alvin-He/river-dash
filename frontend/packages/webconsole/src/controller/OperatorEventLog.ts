@@ -1,26 +1,20 @@
 import type { Unsubscribe } from "./topics";
 
-export type EventKind = "REQUEST" | "RESPONSE" | "REPORT" | "SYSTEM" | "LOG";
-export type EventSeverity = "debug" | "info" | "warning" | "error" | "critical" | "unknown";
+export type EventKind = "REQUEST" | "RESPONSE" | "REPORT" | "SYSTEM";
+export type EventSeverity = "info" | "warning" | "error";
 export interface OperatorEvent {
-	readonly id: number;
-	readonly occurredAt: string;
-	readonly kind: EventKind;
-	readonly severity: EventSeverity;
-	readonly message: string;
-	readonly commandId?: string;
+	id: number;
+	occurredAt: string;
+	kind: EventKind;
+	severity: EventSeverity;
+	message: string;
+	commandId?: string;
 }
-
-export interface OperatorEventReader {
-	snapshot(): readonly OperatorEvent[];
-	subscribe(listener: () => void): Unsubscribe;
-}
-
 /**
  * Session-local operator log. Entries are immutable and capped to avoid
- * unbounded browser memory use. Persistent stand logging is separate.
+ * unbounded browser memory use. This is NOT the required persistent stand log.
  */
-export class OperatorEventLog implements OperatorEventReader {
+export class OperatorEventLog {
 	private entries: OperatorEvent[] = [];
 	private listeners = new Set<() => void>();
 	private nextId = 1;
@@ -41,11 +35,10 @@ export class OperatorEventLog implements OperatorEventReader {
 		message: string,
 		severity: EventSeverity = "info",
 		commandId?: string,
-		occurredAt = new Date().toISOString(),
 	): void {
 		const entry: OperatorEvent = {
 			id: this.nextId++,
-			occurredAt,
+			occurredAt: new Date().toISOString(),
 			kind,
 			severity,
 			message,

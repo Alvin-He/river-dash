@@ -1,5 +1,3 @@
-import { ADT, Enum, Group } from "@river-dash/global-data-source/types";
-
 /** A request whose terminal response has not been observed. */
 export interface PendingCommand {
 	readonly id: string;
@@ -9,17 +7,19 @@ export interface PendingCommand {
 export const COMMAND_TOPIC = "nile_stand_command";
 export const RESPONSE_TOPIC = "nile_stand_command_response";
 
-// Display names for the existing River Dash declaration. Other variants retain
-// their declared names; numeric discriminants do not identify equipment.
-const commandLabels = new Map([
-	["Valve_Fuel_Pressure", "Fuel pressure"],
-	["Valve_Fuel_Run", "Fuel run"],
-	["Valve_Fuel_Vent", "Fuel vent"],
-	["Valve_Ox_Fill", "Oxidizer fill"],
-	["Valve_Ox_Pressure", "Oxidizer pressure"],
-	["Valve_Ox_Run", "Oxidizer run"],
-	["Valve_Ox_Vent", "Oxidizer vent"],
-]);
+// nile_commands.rs registers variant 2 for both pressure valves and omits
+// variant 6 from the wire declaration. Variant 2 has no reliable valve label.
+const commandNames: Readonly<Record<number, string>> = {
+	0: "Safe",
+	1: "Fire",
+	2: "Valve request (ambiguous variant 2)",
+	3: "Fuel run",
+	4: "Fuel vent",
+	5: "Oxidizer fill",
+	6: "Oxidizer pressure",
+	7: "Oxidizer run",
+	8: "Oxidizer vent",
+};
 
 function field(value: unknown, key: string): unknown {
 	return value !== null && typeof value === "object" ? (value as Record<string, unknown>)[key] : undefined;
@@ -30,67 +30,35 @@ function commandId(value: unknown): string | undefined {
 	return typeof id === "string" && id.trim() !== "" ? id : undefined;
 }
 
-function commandDeclaration(declaration: unknown): ADT | undefined {
-	if (!(declaration instanceof Group)) return undefined;
-	const command = declaration.find((field) => field.name === "command")?.value;
-	return command instanceof ADT ? command : undefined;
-}
-
-/** Older backends declared the two pressure commands under discriminant 2. */
-function isLegacyPressureVariant(command: ADT, variant: number, name: string): boolean {
-	if (variant !== 2 || !["Valve_Fuel_Pressure", "Valve_Ox_Pressure"].includes(name)) return false;
-	const names = command.get_variants().map((entry) => entry.name);
-	return !names.includes("Valve_Fuel_Pressure") || !names.includes("Valve_Ox_Pressure");
-}
-
 /** Wire Group: [{str: id}, {variant: discriminant, value: payload}]. */
-export function parseCommandRequest(data: unknown, declaration?: unknown): PendingCommand | undefined {
+export function parseCommandRequest(data: unknown): PendingCommand | undefined {
 	if (!Array.isArray(data) || data.length !== 2) return undefined;
 	const id = commandId(data[0]);
 	const variant = field(data[1], "variant");
 	if (!id || typeof variant !== "number" || !Number.isInteger(variant)) return undefined;
-
-	const command = commandDeclaration(declaration);
-	const declared = command?.get_variant(variant);
-	if (!command || !declared) return { id, label: `Command variant ${variant}` };
-	if (isLegacyPressureVariant(command, variant, declared.name)) {
-		return { id, label: `Valve request (ambiguous variant ${variant})` };
-	}
-
-	const name = commandLabels.get(declared.name) ?? declared.name;
+	const name = commandNames[variant] ?? `Command variant ${variant}`;
 	const action = field(field(data[1], "value"), "variant");
-	const actionName = declared.value instanceof Enum && typeof action === "number"
-		? declared.value.get_variant(action)?.name : undefined;
-	const label = actionName === undefined ? name
-		: `${name}: ${actionName === "Closed" ? "Close" : actionName}`;
+	const label = variant >= 2 && variant <= 8 && (action === 0 || action === 1)
+		? `${name}: ${action === 0 ? "Open" : "Close"}` : name;
 	return { id, label };
 }
 
-export interface CommandResponse {
-	readonly id: string;
-	readonly statusCode: number;
-	readonly message: string;
-}
-
-/** Wire Group: [{str: id}, {int: status_code}, {str: message}]. */
-export function parseCommandResponse(data: unknown): CommandResponse | undefined {
+/** Wire Group: [{str: id}, {int: status_code}, {str: message}].
+ * Only HTTP-style terminal responses (200–599) resolve a request.
+ */
+export function terminalResponseId(data: unknown): string | undefined {
 	if (!Array.isArray(data) || data.length !== 3) return undefined;
 	const id = commandId(data[0]);
 	const code = field(data[1], "int");
-	const message = field(data[2], "str");
-	if (!id || typeof code !== "number" || !Number.isInteger(code) ||
-		code < 100 || code > 599 || typeof message !== "string") return undefined;
-	return { id, statusCode: code, message };
-}
-
-/** Informational responses do not resolve a pending request. */
-export function terminalResponseId(data: unknown): string | undefined {
-	const response = parseCommandResponse(data);
-	return response && response.statusCode >= 200 ? response.id : undefined;
+	if (!id || typeof code !== "number" || !Number.isInteger(code)) return undefined;
+	if (code < 200 || code > 599 || typeof field(data[2], "str") !== "string") {
+		return undefined;
+	}
+	return id;
 }
 
 interface TopicState {
-	readonly info: { readonly type: string; readonly mode: string; readonly declaration?: unknown };
+	readonly info: { readonly type: string; readonly mode: string };
 	readonly sample?: { readonly data: unknown };
 }
 
@@ -124,7 +92,7 @@ export function createPendingCommandSource(
 		let changed = available !== snapshot.available;
 		if (requestTopic?.sample !== requestSample) {
 			requestSample = requestTopic?.sample;
-			const command = parseCommandRequest(requestSample?.data, requestTopic?.info.declaration);
+			const command = parseCommandRequest(requestSample?.data);
 			if (command && !completed.has(command.id) && !pending.has(command.id)) {
 				pending.set(command.id, command);
 				changed = true;

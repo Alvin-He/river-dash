@@ -1,5 +1,5 @@
 use std::{
-	collections::HashMap,
+	collections::{HashMap, VecDeque},
 	ops::Deref,
 	process::exit,
 	sync::{Arc, LazyLock},
@@ -11,7 +11,7 @@ use nile_common::{
 		Command, CommandParseError, CommandResponseKind,
 		client::{CommandClient, CommandClientError},
 		controls::{
-			Control, VALVE_FUEL_PRESSURE, VALVE_FUEL_RUN,
+			self, Control, VALVE_FUEL_PRESSURE, VALVE_FUEL_RUN,
 			VALVE_FUEL_VENT, VALVE_OXODIZER_FILL, VALVE_OXODIZER_PRESSURE,
 			VALVE_OXODIZER_RUN, VALVE_OXODIZER_VENT, ValveHandle,
 		},
@@ -20,7 +20,7 @@ use nile_common::{
 };
 use tokio::sync::broadcast::{
 	Receiver, Sender,
-	error::TryRecvError,
+	error::{RecvError, TryRecvError},
 };
 
 use crate::{
@@ -180,6 +180,48 @@ pub mod topic_def {
 	}
 }
 
+macro_rules! update_valve {
+	($valve:ident, $publisher:ident, $self:ident, $id:ident, $value:ident) => {
+		if let ImplTypes::Enumeration(Some(var)) = &**$value {
+			match *var {
+				topic_def::valve::states::IDX_OPEN => {
+					$self.send_command($id, Control::OpenValve($valve));
+					_ = $self.$publisher.send(TopicUpdate::new(
+						ImplTypes::Enumeration(Some(
+							topic_def::valve::states::IDX_OPEN,
+						)),
+						SystemTime::now(),
+					))
+				}
+				topic_def::valve::states::IDX_CLOSE => {
+					$self.send_command($id, Control::CloseValve($valve));
+					_ = $self.$publisher.send(TopicUpdate::new(
+						ImplTypes::Enumeration(Some(
+							topic_def::valve::states::IDX_CLOSE,
+						)),
+						SystemTime::now(),
+					))
+				}
+				_ => {
+					// topic unknown
+					_ = $self.$publisher.send(TopicUpdate::new(
+						ImplTypes::Enumeration(Some(
+							topic_def::valve::states::IDX_UNKNOWN,
+						)),
+						SystemTime::now(),
+					))
+				}
+			}
+		} else {
+			$self.send_command_response(
+				$id,
+				400,
+				format!("Incorrect type of command valve control target"),
+			);
+		}
+	};
+}
+
 pub struct NileController {
 	client: Option<CommandClient<std::net::TcpStream>>,
 
@@ -188,7 +230,15 @@ pub struct NileController {
 	// topics
 	command_topic: Receiver<TopicUpdate>,
 	command_response_topic: Sender<TopicUpdate>,
-	pulse_topic: Arc<Topic>,
+    pulse_sender: Sender<TopicUpdate>,
+	// valves states
+	topic_v_f_pres: Sender<TopicUpdate>,
+	topic_v_f_run: Sender<TopicUpdate>,
+	topic_v_f_vent: Sender<TopicUpdate>,
+	topic_v_o_fill: Sender<TopicUpdate>,
+	topic_v_o_pres: Sender<TopicUpdate>,
+	topic_v_o_run: Sender<TopicUpdate>,
+	topic_v_o_vent: Sender<TopicUpdate>,
 	// logging
 	cmd_log: Option<CommandLog>,
 }
@@ -196,9 +246,16 @@ pub struct NileController {
 impl NileController {
 	pub async fn new(topic_register: TopicRegistry) -> Self {
 		let addr_receiver;
-		let pulse_topic;
-		let command_topic;
+		let pulse_sender;
+        let command_topic;
 		let command_response_topic;
+		let topic_v_f_pres;
+		let topic_v_f_run;
+		let topic_v_f_vent;
+		let topic_v_o_fill;
+		let topic_v_o_pres;
+		let topic_v_o_run;
+		let topic_v_o_vent;
 
 		{
 			// topic register is held here
@@ -233,31 +290,31 @@ impl NileController {
 				.publish();
 
 			// valve state topics
-			Self::init_valve_state_topic(
+			topic_v_f_pres = Self::init_valve_state_topic(
 				&mut regi,
 				topic_def::valve::FUEL_PRESSURE,
 			);
-			Self::init_valve_state_topic(
+			topic_v_f_run = Self::init_valve_state_topic(
 				&mut regi,
 				topic_def::valve::FUEL_RUN,
 			);
-			Self::init_valve_state_topic(
+			topic_v_f_vent = Self::init_valve_state_topic(
 				&mut regi,
 				topic_def::valve::FUEL_VENT,
 			);
-			Self::init_valve_state_topic(
+			topic_v_o_fill = Self::init_valve_state_topic(
 				&mut regi,
 				topic_def::valve::OX_FILL,
 			);
-			Self::init_valve_state_topic(
+			topic_v_o_pres = Self::init_valve_state_topic(
 				&mut regi,
 				topic_def::valve::OX_PRESSURE,
 			);
-			Self::init_valve_state_topic(
+			topic_v_o_run = Self::init_valve_state_topic(
 				&mut regi,
 				topic_def::valve::OX_RUN,
 			);
-			Self::init_valve_state_topic(
+			topic_v_o_vent = Self::init_valve_state_topic(
 				&mut regi,
 				topic_def::valve::OX_VENT,
 			);
@@ -273,22 +330,25 @@ impl NileController {
 					DefTypes::Message,
 				);
 				let r = t.subscribe();
-				regi.init_network_topic(t, TopicOpenMode::Read);
+				regi.init_network_topic(t, TopicOpenMode::ReadWriteMany);
 				r
 			};
 
-			pulse_topic = if let Some(t) = regi.get_topic(NILE_COMMAND_PULSE_TOPIC) {
-				t
-			} else {
-				let t = Topic::new(
-					NILE_COMMAND_PULSE_TOPIC.to_owned(),
-					TopicOpenMode::ReadWrite,
-					DefTypes::U32,
-				);
-				regi.init_network_topic(t, TopicOpenMode::Read);
-				regi.get_topic(NILE_COMMAND_PULSE_TOPIC)
-					.expect("Command status topic initialized")
-			};
+            pulse_sender = if let Some(t) =
+                regi.get_topic(NILE_COMMAND_PULSE_TOPIC)
+            {
+                t.publish()
+            } else {
+                let t = Topic::new(
+                    NILE_COMMAND_PULSE_TOPIC.to_owned(),
+                    TopicOpenMode::ReadWrite,
+                    DefTypes::U32,
+                );
+                let p = t.publish();
+                regi
+                    .init_network_topic(t, TopicOpenMode::Read);
+                p
+            };
 
 		}
 
@@ -303,34 +363,38 @@ impl NileController {
 		let mut this = Self {
 			client: None,
 			addr_receiver,
-			pulse_topic,
+            pulse_sender,
 			command_topic,
 			command_response_topic,
+			topic_v_f_pres,
+			topic_v_f_run,
+			topic_v_f_vent,
+			topic_v_o_fill,
+			topic_v_o_pres,
+			topic_v_o_run,
+			topic_v_o_vent,
 			cmd_log,
 		};
 
-		this.report_connection();
-		this.check_addr();
+        // check if we already have an addr
+        this.check_addr();
 
-		this
+        this
 	}
 
 	pub fn spawn_cmd_handler(mut self) {
 		tokio::task::spawn_blocking(move || {
 			loop {
-				self.check_addr();
+                self.check_addr();
 
-				match self.command_topic.try_recv() {
+				match self.command_topic.blocking_recv() {
 					Ok(update) => self.match_update(update),
-					Err(TryRecvError::Closed) => {
+					Err(RecvError::Closed) => {
 						error!(LOG_TAG, "NILE Command topic closed.");
 						break;
 					}
-					Err(TryRecvError::Lagged(n)) => {
+					Err(RecvError::Lagged(n)) => {
 						warning!(LOG_TAG, "NILE Command topic lagged {n}")
-					}
-					Err(TryRecvError::Empty) => {
-						std::thread::sleep(Duration::from_millis(10));
 					}
 				}
 			}
@@ -342,7 +406,7 @@ impl NileController {
 	fn init_valve_state_topic(
 		reg_held: &mut TopicRegistryData,
 		name: impl AsRef<str>,
-	) {
+	) -> Sender<TopicUpdate> {
 		reg_held.init_network_topic(
 			Topic::new(
 				name.as_ref().to_owned(),
@@ -356,11 +420,14 @@ impl NileController {
 			.get_topic(name)
 			.expect("Valve State topic just initialized");
 
-		// No physical position feedback is available through the command protocol.
-		topic.publish_retained_state(TopicUpdate::new(
+		let publisher = topic.publish();
+
+		_ = publisher.send(TopicUpdate::new(
 			ImplTypes::Enumeration(Some(topic_def::valve::states::IDX_UNKNOWN)),
 			SystemTime::now(),
 		));
+
+		publisher
 	}
 
 	#[inline]
@@ -391,9 +458,8 @@ impl NileController {
 				if let ImplTypes::Message(addr) = addr.get_data() {
 					// disconnect(drop) if connected
 					if let Some(_) = self.client {
-						// Old connection is no longer valid.
+						// old client gets dropped here
 						self.client = None;
-						self.report_connection();
 					}
 
 					self.client = match CommandClient::connect(addr) {
@@ -419,8 +485,12 @@ impl NileController {
 					);
 				}
 			
-				self.report_connection();
-			}
+                if self.client.is_some() {
+					_ = self.pulse_sender.send(TopicUpdate::new(ImplTypes::U32(1), SystemTime::now()));	
+				} else {
+					_ = self.pulse_sender.send(TopicUpdate::new(ImplTypes::U32(0), SystemTime::now()));	
+				}
+            }
 			Err(TryRecvError::Closed) => {
 				warning!(LOG_TAG, "NILE Command addr receiver closed.");
 				if self.client.is_none() {
@@ -435,23 +505,6 @@ impl NileController {
 			Err(TryRecvError::Lagged(n)) => {
 				error!(LOG_TAG, "NILE Command addr receiver lagged by {n}");
 			}
-		}
-	}
-
-	fn report_connection(&self) {
-		self.pulse_topic.publish_retained_state(TopicUpdate::new(
-			ImplTypes::U32(if self.client.is_some() { 1 } else { 0 }),
-			SystemTime::now(),
-		));
-	}
-
-	fn request_valve(&mut self, id: &String, valve: ValveHandle, value: &ImplTypes) {
-		match value {
-			ImplTypes::Enumeration(Some(topic_def::valve::states::IDX_OPEN)) =>
-				self.send_command(id, Control::OpenValve(valve)),
-			ImplTypes::Enumeration(Some(topic_def::valve::states::IDX_CLOSE)) =>
-				self.send_command(id, Control::CloseValve(valve)),
-			_ => self.send_command_response(id, 400, "Invalid valve request".into()),
 		}
 	}
 
@@ -515,8 +568,6 @@ impl NileController {
 			Err(e) => match e {
 				// 502
 				CommandClientError::Io(e) => {
-					self.client = None;
-					self.report_connection();
 					self.send_command_response(
 						id,
 						502,
@@ -525,8 +576,6 @@ impl NileController {
 				}
 				// 500
 				CommandClientError::Serial(e) => {
-					self.client = None;
-					self.report_connection();
 					self.send_command_response(
 						id,
 						500,
@@ -586,43 +635,73 @@ impl NileController {
 				Some(topic_def::command::IDX_CMD_VALVE_FUEL_PRESSURE),
 				value,
 			) => {
-				self.request_valve(id, VALVE_FUEL_PRESSURE, value);
+				update_valve!(
+					VALVE_FUEL_PRESSURE,
+					topic_v_f_pres,
+					self,
+					id,
+					value
+				);
 			}
 			ImplTypes::ADT(
 				Some(topic_def::command::IDX_CMD_VALVE_FUEL_RUN),
 				value,
 			) => {
-				self.request_valve(id, VALVE_FUEL_RUN, value);
+				update_valve!(VALVE_FUEL_RUN, topic_v_f_run, self, id, value);
 			}
 			ImplTypes::ADT(
 				Some(topic_def::command::IDX_CMD_VALVE_FUEL_VENT),
 				value,
 			) => {
-				self.request_valve(id, VALVE_FUEL_VENT, value);
+				update_valve!(VALVE_FUEL_VENT, topic_v_f_vent, self, id, value);
 			}
 			ImplTypes::ADT(
 				Some(topic_def::command::IDX_CMD_VALVE_OX_FILL),
 				value,
 			) => {
-				self.request_valve(id, VALVE_OXODIZER_FILL, value);
+				update_valve!(
+					VALVE_OXODIZER_FILL,
+					topic_v_o_fill,
+					self,
+					id,
+					value
+				);
 			}
 			ImplTypes::ADT(
 				Some(topic_def::command::IDX_CMD_VALVE_OX_PRESSURE),
 				value,
 			) => {
-				self.request_valve(id, VALVE_OXODIZER_PRESSURE, value);
+				update_valve!(
+					VALVE_OXODIZER_PRESSURE,
+					topic_v_o_pres,
+					self,
+					id,
+					value
+				);
 			}
 			ImplTypes::ADT(
 				Some(topic_def::command::IDX_CMD_VALVE_OX_RUN),
 				value,
 			) => {
-				self.request_valve(id, VALVE_OXODIZER_RUN, value);
+				update_valve!(
+					VALVE_OXODIZER_RUN,
+					topic_v_o_run,
+					self,
+					id,
+					value
+				);
 			}
 			ImplTypes::ADT(
 				Some(topic_def::command::IDX_CMD_VALVE_OX_VENT),
 				value,
 			) => {
-				self.request_valve(id, VALVE_OXODIZER_VENT, value);
+				update_valve!(
+					VALVE_OXODIZER_VENT,
+					topic_v_o_vent,
+					self,
+					id,
+					value
+				);
 			}
 
 			_ => {
@@ -708,25 +787,5 @@ fn describe_cmd(adt: &ImplTypes) -> (String, String) {
 		}
 
 		_ => ("Unknown".into(), String::new()),
-	}
-}
-
-#[cfg(test)]
-mod contract_tests {
-	use super::topic_def::{command, valve};
-	use super::DefTypes;
-
-	#[test]
-	fn pressure_valves_have_distinct_declared_variants() {
-		let declaration = command::TYPE.clone();
-		let DefTypes::Group(fields) = &declaration else {
-			panic!("Expected command group");
-		};
-		let DefTypes::ADT(variants) = &fields[1].1 else {
-			panic!("Expected command variants");
-		};
-		assert_eq!(variants.len(), 9);
-		assert_eq!(variants[&command::IDX_CMD_VALVE_FUEL_PRESSURE].0, valve::FUEL_PRESSURE);
-		assert_eq!(variants[&command::IDX_CMD_VALVE_OX_PRESSURE].0, valve::OX_PRESSURE);
 	}
 }

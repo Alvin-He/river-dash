@@ -17,7 +17,7 @@ const defaultStyles: readonly GraphLineStyle[] = [
 /** Only numeric channels can be plotted; historical points keep source timestamps. */
 export function toGraphSeries(snapshot: DataSnapshot): GraphSeries[] {
 	return snapshot.channels
-		.filter((channel): channel is NumericChannel => channel.kind === "number" && !channel.ambiguousLabel)
+		.filter((channel): channel is NumericChannel => channel.kind === "number")
 		.map((channel, index) => ({
 			channel: channel.id,
 			unit: channel.unit,

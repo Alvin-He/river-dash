@@ -34,31 +34,6 @@ Operational status belongs to the [status bar](../StatusBar/README.md); a
 persistent critical-alarm surface remains a separate requirement. Telemetry
 rates must be based on verified declarations rather than hardcoded labels.
 
-## Data source and module management
-
-Live monitoring is the default. The **Data source** group switches to demo mode
-or returns to live monitoring. Switching reloads the console; session-local
-history and detached windows are not transferred. It does not change access roles.
-
-Operators can unlock the layout to add or remove any registered module in the
-**Modules** group. Pop-out and Dock actions are on each module header and remain
-available while the layout is locked. See the [layout documentation](../../layout/README.md).
-
-## Stand connection
-
-Live operator sessions include a read-only **Stand connection** group. It
-shows the configured telemetry and command destinations separately from their
-last-reported connection states. Missing reports are shown as Not reported or
-Unknown, and cached addresses are cleared on browser disconnect. Simulation and
-viewer sessions do not show this group.
-
-**Open connection screen** returns to the operator entry screen using the same provider and connection reports. The dashboard is unmounted while the screen is open; detached windows close and saved layouts remain available on return.
-
-The group consumes the selected provider's status snapshot. Destinations are
-configured in the backend's process environment, not by the menu. See
-[stand connection configuration](../../../../../../DATA_SOURCES.md#stand-connection-configuration).
-Browser address writes are not supported by the read-only transport.
-
 ## Saved layouts
 
 The **Saved layouts** group appears when optional `onSaveConfiguration` and

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { authEvents, getAccess, SESSION_EXPIRED_EVENT, signInViewer, signOut, type AccessRole, type Credentials } from "./auth/authApi";
-import { createStandProvider } from "./controller/standProvider";
-import { StatusBar } from "./components/StatusBar/StatusBar";
+import { uiController, standSimulator, operatorEvents } from "./controller/demoController";
+import { dashboardDataSource } from "./data/dashboardDataSource";
+import { StatusBar, type StatusBarPosition } from "./components/StatusBar/StatusBar";
 import { ConsoleMenu } from "./components/ConsoleHeader/ConsoleMenu";
-import { StandConnectionDetails } from "./components/ConsoleHeader/StandConnectionDetails";
-import { matchesShiftShortcut } from "./components/ConsoleHeader/keyboardShortcuts";
+import { isTextEditingTarget } from "./components/ConsoleHeader/keyboardShortcuts";
 import {
 	DashboardCanvas,
 	type DashboardCanvasHandle,
@@ -27,23 +27,8 @@ import { ViewerAccounts } from "./components/ViewerAccounts/ViewerAccounts";
 import { MODULE_CATALOG, type ModuleKind } from "./layout/dashboardLayout";
 import "./App.css";
 
-const standProvider = createStandProvider(new URLSearchParams(window.location.search));
-
-function switchProvider() {
-	const url = new URL(window.location.href);
-	if (standProvider.kind === "live") url.searchParams.set("telemetrySource", "demo");
-	else url.searchParams.delete("telemetrySource");
-	window.location.assign(url);
-}
-
-function DashboardPage({ role, onSignOut, signingOut, signOutError, onOpenConnection }: {
-	role: AccessRole;
-	onSignOut: () => void;
-	signingOut: boolean;
-	signOutError: string;
-	onOpenConnection: () => void;
-}) {
-	const [isLocked, setLayoutLocked] = useState(false);
+function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: AccessRole; onSignOut: () => void; signingOut: boolean; signOutError: string }) {
+	const [layoutLocked, setLayoutLocked] = useState(true);
 	const isOperator = role === "operator";
 	const [resetSequence, setResetSequence] = useState(0);
 	const consoleRef = useRef<HTMLElement>(null);
@@ -264,7 +249,6 @@ function DashboardPage({ role, onSignOut, signingOut, signOutError, onOpenConnec
 	return (
 		<main ref={consoleRef} className="console">
 			<StatusBar
-				provider={standProvider}
 				position={statusBarPosition}
 				visible={statusBarVisible}
 				menu={
@@ -272,10 +256,7 @@ function DashboardPage({ role, onSignOut, signingOut, signOutError, onOpenConnec
 						statusBarVisible={statusBarVisible}
 						statusBarPosition={statusBarPosition}
 						onToggleStatusBar={toggleStatusBar}
-						onSetStatusBarPosition={changeStatusBarPosition}
-						connectionDetails={isOperator && standProvider.kind === "live"
-							? <StandConnectionDetails source={standProvider.status} />
-							: undefined}
+						onSetStatusBarPosition={setStatusBarPosition}
 						accessRole={role}
 						providerKind={standProvider.kind}
 						onSwitchProvider={switchProvider}
@@ -309,9 +290,11 @@ function DashboardPage({ role, onSignOut, signingOut, signOutError, onOpenConnec
 				isLocked={isLocked}
 				resetSequence={resetSequence}
 				onModulesChange={setManagedModules}
-				provider={standProvider}
-				layoutScope={role}
-				canOperateStand={isOperator}
+				controller={uiController}
+				simulator={standSimulator}
+				eventLog={operatorEvents}
+				dataSource={dashboardDataSource}
+				readOnly={!isOperator}
 			/>
 			{fullscreenError && <p className="auth-sign-out-error" role="alert">{fullscreenError}</p>}
 			{signOutError && <p className="auth-sign-out-error" role="alert">{signOutError}</p>}

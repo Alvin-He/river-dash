@@ -30,12 +30,10 @@ export function toTelemetryReadings(
 		const receivedAtMs = sample?.receivedAtMs ?? (snapshot.origin === "demo" ? sample?.timestamp : undefined);
 		return {
 			name: channel.id,
-			value: channel.ambiguousLabel
-				? `${text} (ambiguous label)`
-				: channel.unit ? `${text} ${channel.unit}` : text,
+			value: channel.unit ? `${text} ${channel.unit}` : text,
 			age: formatReceiptAge(receivedAtMs, now),
 			...(receivedAtMs !== undefined ? { receivedAtMs } : {}),
-			canGraph: channel.kind === "number" && !channel.ambiguousLabel,
+			canGraph: channel.kind === "number",
 		};
 	});
 }

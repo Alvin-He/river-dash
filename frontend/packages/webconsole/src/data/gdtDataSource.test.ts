@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { err, ok, type Result } from "neverthrow";
+import { ok, type Result } from "neverthrow";
 import {
 	GlobalDataTable,
 	REMOTE_TOPIC_CHANGED,
@@ -282,30 +282,26 @@ test("rejects older frames, bounds history, and resets on redeclaration", () => 
 /** In-memory transport delivers real GDT wire messages without a socket or stand. */
 class FixtureTransport implements Transport {
 	private receive: ((result: Result<string[], string>) => void) | undefined;
-	private queue: Result<string[], string>[] = [];
+	private queue: string[] = [];
 	writes = 0;
 	async send_data() {
 		this.writes++;
 		return ok();
 	}
 	receive_data(): Promise<Result<string[], string>> {
-		const next = this.queue.shift();
-		if (next) return Promise.resolve(next);
+		if (this.queue.length) return Promise.resolve(ok(this.queue.splice(0)));
 		return new Promise((resolve) => {
 			this.receive = resolve;
 		});
 	}
-	private deliver(result: Result<string[], string>) {
-		if (!this.receive) {
-			this.queue.push(result);
-			return;
+	push(message: object) {
+		this.queue.push(JSON.stringify(message));
+		if (this.receive) {
+			const resolve = this.receive;
+			this.receive = undefined;
+			resolve(ok(this.queue.splice(0)));
 		}
-		const resolve = this.receive;
-		this.receive = undefined;
-		resolve(result);
 	}
-	push(message: object) { this.deliver(ok([JSON.stringify(message)])); }
-	disconnect() { this.deliver(err("WebSocket disconnected")); }
 }
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
@@ -399,68 +395,4 @@ test("status metadata uses accepted declaration receipts, not individual fields 
 	f.publish([]);
 	assert.deepEqual(f.source.getSnapshot().feeds, []);
 	stop();
-});
-
-
-test("disconnect retires remote topics, keeps historical points, and resumes on a new declaration", async () => {
-	const transport = new FixtureTransport();
-	const stream = new NetworkTopicStream(transport);
-	const table = new GlobalDataTable(stream);
-	const provider = createGdtDataSource({
-		getTopics: () => table.get_remote_read_topics(),
-		subscribe(callback) {
-			table.addEventListener(REMOTE_TOPIC_CHANGED, callback);
-			return () => table.removeEventListener(REMOTE_TOPIC_CHANGED, callback);
-		},
-	}, "monotonic");
-	const stop = provider.subscribe(() => {});
-	const declare = () => transport.push({ name: "pressure", type: "D", data: {
-		name: "pressure", mode: "R", type: "F32", declaration: {},
-	} });
-	const update = (value: number, ts: string) => transport.push({ name: "pressure", type: "U", data: { data: { decimal: value }, ts } });
-	try {
-		table.initialize_topic("local", TopicOpenMode.Read, DataTypes.F32,
-			F32.from(1)._unsafeUnwrap(), Temporal.Now.instant());
-		declare();
-		update(10, "1000000000");
-		await settle();
-		assert.equal(toTelemetryReadings(provider.getSnapshot())[0].value, "10");
-		transport.disconnect();
-		await settle();
-		assert.equal(table.get_remote_topic("pressure"), undefined);
-		assert.equal(table.get_topic("pressure", TopicOpenMode.Read).isErr(), true);
-		assert.equal(table.get_all_topics().has("pressure"), false);
-		assert.equal(table.get_topic("local", TopicOpenMode.Read).isOk(), true);
-		assert.equal(table.get_remote_read_topics()[0].disconnected, true);
-		assert.equal(table.get_remote_read_topics()[0].sample, undefined);
-		const disconnected = provider.getSnapshot();
-		assert.equal(toTelemetryReadings(disconnected)[0].value, "—");
-		assert.equal(disconnected.channels[0].freshness?.availability, "unavailable");
-		assert.deepEqual(toGraphSeries(disconnected)[0].points.map(p => p.value), [10]);
-		update(99, "2000000000"); // A declaration is required in the new session.
-		await settle();
-		assert.equal(provider.getSnapshot(), disconnected);
-		declare();
-		await settle();
-		assert.equal(toTelemetryReadings(provider.getSnapshot())[0].value, "—");
-		assert.equal(toGraphSeries(provider.getSnapshot())[0].points.length, 1);
-		update(20, "3000000000");
-		await settle();
-		const points = toGraphSeries(provider.getSnapshot())[0].points;
-		assert.deepEqual(points.map(p => p.value), [10, 20]);
-		assert.equal(points[1].breakBefore, true);
-		assert.equal(toTelemetryReadings(provider.getSnapshot())[0].value, "20");
-		// A new publisher timeline cannot be merged with the old one.
-		transport.disconnect();
-		declare();
-		update(30, "1000000");
-		await settle();
-		assert.deepEqual(toGraphSeries(provider.getSnapshot())[0].points.map(p => p.value), [30]);
-		assert.equal(toTelemetryReadings(provider.getSnapshot())[0].value, "30");
-		assert.equal(transport.writes, 0);
-	} finally {
-		stop();
-		stream.stop();
-		transport.disconnect();
-	}
 });

@@ -26,8 +26,6 @@ interface Channel {
 	/** Stable, unique channel identifier used by saved settings and drag/drop. */
 	readonly id: string;
 	readonly unit: string;
-	/** A raw field whose declared label cannot reliably identify its equipment. */
-	readonly ambiguousLabel?: boolean;
 	/** Optional for demo/replay providers. Policy and alarms belong to consumers. */
 	readonly freshness?: ChannelFreshness;
 }

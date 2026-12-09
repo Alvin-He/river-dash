@@ -10,9 +10,10 @@ import {
 import { useDashboardLayout } from "../../layout/useDashboardLayout";
 import { ModuleWindow } from "../ModuleWindow/ModuleWindow";
 import { FloatingModule } from "../FloatingModule";
-import type { StandProvider } from "../../controller/standProvider";
+import type { UIController } from "../../controller/UIController";
+import type { StandSimulator } from "../../controller/MockStand";
+import type { OperatorEventLog } from "../../controller/OperatorEventLog";
 import { MockStandModule } from "../../modules/mock-stand/MockStandModule";
-import { LiveStandModule } from "../../modules/mode-controls/LiveStandModule";
 import { ModeControlsModule } from "../../modules/mode-controls/ModeControlsModule";
 import { OperatorEventsModule } from "../../modules/operator-events/OperatorEventsModule";
 import { PlaceholderModule } from "../../modules/placeholder";
@@ -26,6 +27,7 @@ import {
 } from "../../modules/time-series-graph";
 import { GRAPH_SETTINGS_KEY, type GraphSettings } from "../../modules/time-series-graph/graphSettings";
 import type { TelemetrySettings } from "../../modules/telemetry/telemetrySettings";
+import type { DashboardDataSource } from "../../data/types";
 import { useDataSnapshot } from "../../data/useDataSnapshot";
 import { toTelemetryReadings } from "../../modules/telemetry/toTelemetryReadings";
 import { toGraphSeries } from "../../modules/time-series-graph/toGraphSeries";
@@ -44,9 +46,11 @@ interface DashboardCanvasProps {
   isLocked: boolean;
   resetSequence: number;
   onModulesChange?: (modules: ManagedModule[]) => void;
-  provider: StandProvider;
-  layoutScope: LayoutScope;
-  canOperateStand: boolean;
+  controller: UIController;
+  simulator: StandSimulator;
+  eventLog: OperatorEventLog;
+  dataSource: DashboardDataSource;
+  readOnly?: boolean;
 }
 
 function settingsKey(id: string, kind: RepeatableModuleKind, scope: LayoutScope): string {
@@ -56,8 +60,8 @@ function settingsKey(id: string, kind: RepeatableModuleKind, scope: LayoutScope)
 
 /** Renders the current module membership with shared data and layout state. */
 export const DashboardCanvas = forwardRef<DashboardCanvasHandle, DashboardCanvasProps>(
-  function DashboardCanvas({ isLocked, resetSequence, onModulesChange, provider, layoutScope, canOperateStand }, ref) {
-    const snapshot = useDataSnapshot(provider.dataSource);
+  function DashboardCanvas({ isLocked, resetSequence, onModulesChange, controller, simulator, eventLog, dataSource, readOnly = false }, ref) {
+    const snapshot = useDataSnapshot(dataSource);
     const readings = useMemo(() => toTelemetryReadings(snapshot), [snapshot]);
     const series = useMemo(() => toGraphSeries(snapshot), [snapshot]);
     const canvasRef = useRef<HTMLElement>(null);
@@ -155,34 +159,7 @@ export const DashboardCanvas = forwardRef<DashboardCanvasHandle, DashboardCanvas
       resetLayout();
     }, [resetSequence, resetLayout]);
 
-    function renderOperationalPanel(id: Exclude<ModuleKind, RepeatableModuleKind>) {
-      const isAffected = affectedModuleIds.has(id);
-      if (id === "pid") {
-        return <PIDModule title="P&ID"
-          isAffected={isAffected} />;
-      }
-      if (id === "events") {
-        return <OperatorEventsModule log={provider.eventLog} kind={provider.kind} isAffected={isAffected} />;
-      }
-      if (provider.kind === "live") {
-        switch (id) {
-          case "pressure":
-            return <PlaceholderModule title="Stand simulator" message="Unavailable in live sessions" isAffected={isAffected} />;
-          case "controls":
-            return <LiveStandModule controller={provider.controller} isAffected={isAffected} />;
-        }
-      }
-      switch (id) {
-        case "pressure":
-          return !canOperateStand
-            ? <PlaceholderModule title="Stand simulator" message="View-only access — simulator controls are unavailable" isAffected={isAffected} />
-            : <MockStandModule controller={provider.controller} simulator={provider.simulator} isAffected={isAffected} />;
-        case "controls":
-          return !canOperateStand
-            ? <PlaceholderModule title="Mode & Valve Control" message="View-only access — simulated stand commands are unavailable" isAffected={isAffected} />
-            : <ModeControlsModule controller={provider.controller} isAffected={isAffected} />;
-      }
-    }
+    const fixedPanels = ["pressure", "pid", "controls", "events"] as const;
 
     function panelEvents(id: string) {
       return {
@@ -201,6 +178,14 @@ export const DashboardCanvas = forwardRef<DashboardCanvasHandle, DashboardCanvas
     return (
       <section ref={canvasRef} className={styles.canvas} aria-label="Movable dashboard modules">
         <div className={styles.surface} style={{ height: bounds.height }}>
+          {fixedPanels.map((id) => (
+            <FloatingModule key={id} {...panelEvents(id)}>
+              {id === "pressure" ? (readOnly ? <PlaceholderModule title="Stand simulator" message="View-only access — simulator controls are unavailable" isAffected={affectedModuleIds.has(id)} /> : <MockStandModule controller={controller} simulator={simulator} isAffected={affectedModuleIds.has(id)} />) :
+                id === "controls" ? (readOnly ? <PlaceholderModule title="Mode & Valve Control" message="View-only access — simulated stand commands are unavailable" isAffected={affectedModuleIds.has(id)} /> : <ModeControlsModule controller={controller} isAffected={affectedModuleIds.has(id)} />) :
+                  id === "events" ? <OperatorEventsModule log={eventLog} isAffected={affectedModuleIds.has(id)} /> :
+                    <PIDModule title="P&ID" isAffected={affectedModuleIds.has(id)} />}
+            </FloatingModule>
+          ))}
           {instances.map(({ id, kind, label }) => (
             <FloatingModule key={id} {...panelEvents(id)} minHeight={minHeightFor(id)}>
               <ModuleWindow

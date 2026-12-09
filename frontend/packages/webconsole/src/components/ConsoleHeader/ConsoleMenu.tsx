@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { matchesShiftShortcut } from "./keyboardShortcuts";
+import { useEffect, useId, useRef, useState } from "react";
+import { isTextEditingTarget } from "./keyboardShortcuts";
 import styles from "./ConsoleMenu.module.css";
 import type { LayoutConfiguration, StatusBarPosition } from "../../layout/layoutConfigurations";
 import { MODULE_CATALOG, type ModuleKind, type ManagedModule } from "../../layout/dashboardLayout";
@@ -24,10 +24,6 @@ export interface ConsoleMenuProps {
 	onSignOut?: () => void;
 	accessRole?: "operator" | "viewer";
 	statusLabel?: string;
-	providerKind?: "simulation" | "live";
-	onSwitchProvider?: () => void;
-	onOpenConnection?: () => void;
-	connectionDetails?: ReactNode;
 	signingOut?: boolean;
 	shortcutEnabled?: boolean;
 	layoutConfigurations?: LayoutConfiguration[];
@@ -58,10 +54,6 @@ export function ConsoleMenu({
 	onSignOut,
 	accessRole,
 	statusLabel,
-	providerKind,
-	onSwitchProvider,
-	onOpenConnection,
-	connectionDetails,
 	signingOut = false,
 	shortcutEnabled = true,
 	layoutConfigurations = [],
@@ -183,28 +175,6 @@ export function ConsoleMenu({
 								<span>{isViewer ? "VIEWER · NO STAND CONTROL" : "LOCAL OPERATOR"}</span>
 							)}
 							{statusLabel && <span>{statusLabel}</span>}
-						</div>
-					)}
-
-                    {providerKind && onSwitchProvider && (
-                        <div className={styles.group}>
-                            <span className={styles.groupTitle}>Data source</span>
-                            <button type="button" className={styles.item} onClick={() => runAction(onSwitchProvider)}>
-                                <span>{providerKind === "live" ? "Switch to demo mode" : "Switch to live monitoring"}</span>
-                                <span className={styles.itemNote}>{providerKind === "live" ? "Live" : "Demo"}</span>
-                            </button>
-                        </div>
-                    )}
-
-					{!isViewer && connectionDetails && (
-						<div className={styles.group}>
-							<span className={styles.groupTitle}>Stand connection</span>
-							{connectionDetails}
-							{onOpenConnection && (
-								<button type="button" className={styles.item} onClick={() => runAction(onOpenConnection)}>
-									<span>Open connection screen</span>
-								</button>
-							)}
 						</div>
 					)}
 

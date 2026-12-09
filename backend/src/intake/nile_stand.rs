@@ -5,7 +5,7 @@ pub const THREAD_DEDICATED_MIN_LOOP_DELTA: time::Duration =
 use std::{
 	collections::HashMap,
 	process::exit,
-	sync::Arc,
+	sync::{Arc, Mutex},
 	time::{self, Duration, SystemTime, UNIX_EPOCH},
 };
 
@@ -40,7 +40,7 @@ pub struct NileClient {
 	map_value_sender: HashMap<DecHandle, broadcast::Sender<TopicUpdate>>,
 	msg_sender: broadcast::Sender<TopicUpdate>,
 	addr_receiver: broadcast::Receiver<TopicUpdate>,
-	pulse_topic: Arc<Topic>,
+	pulse_sender: broadcast::Sender<TopicUpdate>,
 }
 
 impl NileClient {
@@ -50,7 +50,7 @@ impl NileClient {
 		tokio::task::block_in_place(|| {
 			let log_sender: broadcast::Sender<TopicUpdate>;
 			let addr_receiver: broadcast::Receiver<TopicUpdate>;
-			let pulse_topic: Arc<Topic>;
+			let pulse_sender: broadcast::Sender<TopicUpdate>;
 			// Topic register is held here
 			{
 				let mut register = topic_register.blocking_lock();
@@ -83,23 +83,24 @@ impl NileClient {
 					);
 					let r = t.subscribe();
 					register
-						.init_network_topic(t, TopicOpenMode::Read);
+						.init_network_topic(t, TopicOpenMode::ReadWriteMany);
 					r
 				};
 
-				pulse_topic = if let Some(t) =
+				pulse_sender = if let Some(t) =
 					register.get_topic(NILE_STAND_STREAM_ALIVE_TOPIC)
 				{
-					t
+					t.publish()
 				} else {
 					let t = Topic::new(
 						NILE_STAND_STREAM_ALIVE_TOPIC.to_owned(),
 						TopicOpenMode::ReadWrite,
 						DefTypes::U32,
 					);
-					register.init_network_topic(t, TopicOpenMode::Read);
-					register.get_topic(NILE_STAND_STREAM_ALIVE_TOPIC)
-						.expect("Stream status topic initialized")
+					let p = t.publish();
+					register
+						.init_network_topic(t, TopicOpenMode::Read);
+					p
 				};
 			}
 
@@ -109,10 +110,10 @@ impl NileClient {
 				map_value_sender: HashMap::new(),
 				msg_sender: log_sender,
 				addr_receiver,
-				pulse_topic,
+				pulse_sender
 			};
 	
-			this.report_connection();
+			// check if we already have an addr
 			this.check_addr();
 
 			this
@@ -127,12 +128,10 @@ impl NileClient {
 				if let ImplTypes::Message(addr) = addr.get_data() {
 					// disconnect(drop) if connected
 					if let Some(_) = self.client {
-						// Old declarations belong to the previous stand connection.
+						// old client gets dropped here
 						self.client = None;
-						self.report_connection();
 					}
 
-					self.map_value_sender.clear();
 					self.client = match StreamClient::connect(addr) {
 						Ok(c) => {
 							info!(
@@ -156,7 +155,11 @@ impl NileClient {
 					);
 				}
 			
-				self.report_connection();
+				if self.client.is_some() {
+					_ = self.pulse_sender.send(TopicUpdate::new(ImplTypes::U32(1), SystemTime::now()));	
+				} else {
+					_ = self.pulse_sender.send(TopicUpdate::new(ImplTypes::U32(0), SystemTime::now()));	
+				}
 			}
 			Err(TryRecvError::Closed) => {
 				warning!(LOG_TAG, "NILE Stream addr receiver closed.");
@@ -174,13 +177,6 @@ impl NileClient {
 				error!(LOG_TAG, "NILE Stream addr receiver lagged by {n}");
 			}
 		}
-	}
-
-	fn report_connection(&self) {
-		self.pulse_topic.publish_retained_state(TopicUpdate::new(
-			ImplTypes::U32(if self.client.is_some() { 1 } else { 0 }),
-			SystemTime::now(),
-		));
 	}
 
 	/// receive event from nile stand 
@@ -292,9 +288,6 @@ impl NileClient {
 					"Error on NILE Stand connection: {}",
 					e
 				);
-				self.client = None;
-				self.map_value_sender.clear();
-				self.report_connection();
 			}
 		}
 	}

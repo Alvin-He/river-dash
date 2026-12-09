@@ -2,14 +2,14 @@
 
 ## Purpose
 
-The Telemetry Overview, Time Series Graphs and configured live P&ID bindings
-consume a shared, read-only data source. These modules do not generate data,
-open network connections or depend on the Global Data Table (GDT) implementation.
-Live monitoring is the default source. Demo mode provides eight synthetic
-numeric channels for development and testing.
+The Telemetry Overview and Time Series Graphs display the same readings from a
+shared, read-only data source. Neither module generates synthetic data, opens
+network connections or depends on the Global Data Table (GDT) implementation.
+Demo is the default source (eight synthetic numeric channels). A read-only
+GDT provider is available for isolated development and testing.
 
 ```text
-App.tsx / controller/standProvider.ts (choose provider)
+App.tsx / data/dashboardDataSource.ts (choose provider)
                      |
               DashboardDataSource
                      |
@@ -28,10 +28,7 @@ All source files below are relative to
 | File | Responsibility |
 | --- | --- |
 | `data/types.ts` | Source, channel, timestamp and snapshot contracts. |
-| `controller/standProvider.ts` | Session provider selection and composition. |
-| `data/dashboardDataSource.ts` | Live telemetry source construction. |
-| `data/standConnectionTopics.ts` | Retained connection/address report decoding and ordering. |
-| `data/statusSource.ts` | Shared stand status, configured addresses and latest significant log. |
+| `data/dashboardDataSource.ts` | Application's provider selection. |
 | `data/demoDataSource.ts` | Synthetic readings, bounded history and subscription lifecycle. |
 | `data/gdtDataSource.ts` | Read-only GDT adapter, bounded history and subscription lifecycle. |
 | `data/gdtChannels.ts` | Flatten declared fields and decode accepted wire values. |
@@ -88,8 +85,8 @@ Historical points do not assert current availability.
 
 ## Example: inject a different provider
 
-A test or replay provider can implement the same interface without changing
-the live source. For example, a static fixture can supply:
+For local testing, replace the export in `data/dashboardDataSource.ts` with
+a static replay fixture:
 
 ```ts
 import type { DashboardDataSource, DataSnapshot } from "./types";
@@ -120,85 +117,30 @@ export const dashboardDataSource: DashboardDataSource = {
 ```
 
 An updating provider would replace its snapshot and call its subscribers after
-receiving validated samples. For tests, compose the fixture into the canvas
-provider through `StandProvider.dataSource`. The production provider factory
-selects simulation or live monitoring; replay selection is not implemented.
+receiving validated samples. The app passes the chosen provider as a prop to
+`DashboardCanvas`; adding a provider does not require changing graph or telemetry
+components. Source selection is configured at startup.
 
 ## Read-only GDT integration
 
-### Provider selection and local connection
+### Enable the experimental provider
 
-The default dashboard URL selects live monitoring. On supported localhost
-operator URLs the GDT WebSocket connects to the existing local backend on port
-9090. The backend connects to the stand using its configured addresses; there
-is no default stand destination hard-coded in the browser.
+Run the usual local backend and frontend in separate terminals, using an isolated
+simulation or recorded fixture only. The normal dashboard URL still selects Demo.
+For the local experimental stream, use either of these URLs:
 
-- Live: `http://localhost:5173/`
-- Demo: `http://localhost:5173/?telemetrySource=demo`
-- Offline live monitoring (test fixture): `http://localhost:5173/?experimentalStream=0`
+- `http://localhost:5173/?experimentalStream=1&telemetrySource=gdt&timestampClock=monotonic`
+- `http://localhost:5173/?experimentalStream=1&telemetrySource=gdt&timestampClock=unix`
 
-The local operator connection screen precedes the live dashboard and uses the same retained status snapshot as the console menu. It does not initiate stand connections or modify destinations. Use its demo action or the console menu to switch between live and demo sessions. The legacy
-`telemetrySource=gdt&experimentalStream=1` URL still selects live monitoring.
-`timestampClock=monotonic` (default) or `timestampClock=unix` specifies the
-publisher clock convention; it is metadata only. An empty or disconnected live
-source never falls back to demo data.
+`telemetrySource=gdt` selects the provider; `experimentalStream=1` enables the
+localhost-only GDT transport (port 9090). `timestampClock` specifies the
+publisher clock convention (`monotonic` by default, or `unix`). It is metadata
+only and does not affect plotted timestamps. Reload without the query parameters
+to return to Demo. An empty or disconnected GDT source never falls back to Demo.
 
 The experimental stream is restricted to local testing, not production or
-viewer/tunnel access. The local-only guard is not an authorization mechanism. The backend rejects
-client data on this read-only WebSocket; command and address ingress are not
-available through it.
-Live sessions do not instantiate the mock controller or simulator. The stand
-controller reads the stand's `Valve States` record and `System State Class` enum
-through configured bindings, using their declared fields and enum labels. It does
-not read the backend's command-derived `Valve_*` topics as valve telemetry. The
-communication log and status bar consume observed live commands and stand
-logs; the log also records reported
-connection changes. History is limited to the latest 500 observed events and
-is not a persistent backend log.
-Simulation sessions use the mock controller and demo telemetry only.
-See the [stand provider documentation](frontend/packages/webconsole/src/controller/README.md#stand-provider-selection).
-
-### Stand connection configuration
-
-The backend accepts explicit startup destinations through these optional
-process environment variables:
-
-| Variable | Existing NILE client |
-| --- | --- |
-| `RIVER_DASH_NILE_STREAM_ADDR` | Telemetry TCP stream |
-| `RIVER_DASH_NILE_COMMAND_ADDR` | Command TCP connection |
-
-Each value is an IP address with a nonzero port (IPv6 requires brackets).
-Unset variables leave the respective client disconnected. Invalid values fail
-startup; there is no default destination, browser-controlled override, or
-automatic retry. Use the configured ports from the actual stand. NILE Stand
-2.3.0's `stand_config.rs` defaults to stream port 8369 and command port 8370,
-but these are configurable in NILE itself.
-
-For an isolated local test fixture, set the addresses in the same PowerShell
-session used to start the backend, substituting the fixture's actual ports:
-
-```powershell
-$env:RIVER_DASH_NILE_STREAM_ADDR = "127.0.0.1:8369"
-# Only set a command destination when the test fixture exposes that service.
-# $env:RIVER_DASH_NILE_COMMAND_ADDR = "127.0.0.1:8370"
-cd backend
-cargo run --bin main
-```
-
-Restart the backend to change the destination; remove an environment variable
-to leave that client disconnected. Configured addresses are delivered to the
-existing address subscribers after both clients initialize. The existing topics
-`nile_stand_stream_addr` and `nile_stand_command_addr` are now retained read-only
-Message reports for browser bootstrap. They identify configured destinations,
-not connection success, and are excluded from telemetry channels. The live
-operator connection screen and menu show the addresses and independent connection reports, clearing
-both on browser disconnect. A missing address report is displayed as Not reported.
-
-The browser stream remains read-only, including address and command ingress.
-The existing local development origin restriction does not authorize users;
-endpoint visibility in the operator interface is a presentation choice, not a
-confidentiality boundary for streamed topics.
+viewer/tunnel access. The local-only guard is not an authorization mechanism.
+Control modules use a separate mock controller even when Stream is selected.
 
 ### Input boundary
 
@@ -209,13 +151,8 @@ Network decoding can mutate GDT's typed values, so the read-only API retains
 the last accepted wire payload separately. A declaration
 contains layout only; its placeholder values are never treated as measurements.
 The adapter uses a two-method `RemoteTopicReader` port and has no write API.
-Local mock topics and writable remote topics are excluded. The NILE-specific
-input policy also excludes the exact River Dash-generated connection/address,
-command/response, message and `Valve_*` placeholder topic names declared in
-`backend/src/intake`. It retains all other read-only declarations, including
-stand classifications, faults, versions and dynamically configured sensor names.
-No name-prefix or fixed sensor-list heuristic is used. This filter is an input
-selection policy, not an authorization boundary.
+Local mock topics and writable remote topics are excluded. This filter is an
+input selection policy, not an authorization boundary.
 
 GDT rejects timestamp-less or empty update envelopes as samples and accepts
 enum/ADT discriminant zero. `get_variants()` exposes variant declarations
@@ -241,12 +178,6 @@ settings limits (120/240 character IDs respectively) still apply; very long path
 can display but may not persist in saved settings. Reattach desired GDT channels
 to graphs using drag and drop; demo channel selections are not auto-mapped.
 
-The NILE `Valve States` record is a special case: duplicate root field labels
-and the known mislabeled `Fuel Fill Valve` field are flagged as ambiguous. The
-raw table preserves their declared labels and values, with an ambiguity notice;
-they cannot drive diagram bindings or graphs. This policy is configured for the
-actual NILE report rather than applied to arbitrary sensor records.
-
 No separate unit metadata is supplied by the current GDT protocol. Preserve
 names, including unit text embedded in them, but leave the unit field blank.
 Do not convert readings, assume calibration values or infer engineering units.
@@ -259,10 +190,9 @@ Do not convert readings, assume calibration values or infer engineering units.
 - `timestamp`: publisher nanoseconds converted to graph milliseconds (including
   fractional milliseconds, subject to JavaScript number precision). Graphs
   compare timestamps directly, so plotted topics must share a clock domain.
-  GDT does not identify clock domains. Out-of-order timestamps are ignored
-  within a declaration. On reconnect, a restarted timestamp or incompatible
-  declaration resets affected graph history. A clock reset without an observed
-  disconnect or redeclaration may require reloading before comparing traces.
+  GDT does not identify clock domains or detect clock resets. Out-of-order
+  timestamps are ignored within a declaration. After a publisher clock reset,
+  redeclare all affected topics or reload the dashboard before comparing traces.
 - `receivedAtMs`: local wall-clock time when the browser GDT accepted the frame.
   AGE is the elapsed time since the receipt of the last displayed value, not
   network latency or sensor age. A replayed/cached value can have a recent
@@ -272,14 +202,10 @@ Do not convert readings, assume calibration values or infer engineering units.
   one that explicitly marks a field unavailable. The sample's receipt time
   identifies the last displayed value.
 
-The P&ID resolves the same stable channel IDs through the selected provider,
-not through a separate GDT subscription. The sample diagram is unbound until an
-approved equipment-to-channel mapping is available. For binding configuration
-and freshness handling, see the [viewer integration](frontend/packages/webconsole/src/modules/pid/README.md).
+For P&ID freshness handling, see the [viewer integration](frontend/packages/webconsole/src/modules/pid/README.md).
 
-The browser transport reports connection loss, but the backend does not propagate
-all stand disconnects or failed samples. Transport connectivity is not stand
-connectivity. Silence alone
+The backend does not propagate stand undeclaration or a trustworthy connection
+health signal through this API, and it may skip failed samples. Silence alone
 cannot distinguish a slow topic, a disconnected sensor, or a stopped stream.
 GDT does not declare expected update rates or distinguish real from simulated
 streams. Age-based alarms require an explicit freshness policy.
@@ -293,28 +219,7 @@ than an hour. Older source frames do not replace the last accepted value or
 reset its age. Explicit missing readings break the next graph segment; silence
 alone does not imply a gap.
 The in-memory buffer does not provide logging, replay or historical backfill.
-On a browser transport receive failure, GDT removes remote topics from the live
-catalog and invalidates their samples before notifying subscribers. Local topics
-are unaffected. The remote read-only history accessor retains disconnected
-schemas (with `disconnected: true` and no sample) so graphs can retain their
-points while current telemetry displays unavailable. Named remote reads and new
-topic handles require a declaration from the new connection. Existing read
-handles are historical; consumers must reopen them on disconnection. A retired
-remote write handle cannot send into the replacement session.
-
-An ordinary redeclaration clears that topic's history. After a disconnect, a
-matching schema retains history and starts a new graph segment on the next
-sample. A changed schema or a non-increasing first source timestamp resets that
-topic's history to avoid mixing publisher timelines. Without a catalog-complete
-message, disconnected historical channels remain until replaced or page reload.
-A false or missing stand stream connection report also makes current telemetry
-unavailable, while retaining numeric history. When the stream is reported
-connected again, a cached sample invalidated during the outage is not reused;
-a new sample is needed. The adapter does not assume that the backend can detect
-all idle stand disconnects, or distinguish delayed frames from a new stand
-session without a publisher session identifier. Connection loss does not recover
-missed samples or establish stand health.
-After the last dashboard subscription
+Redeclaration clears that topic's history. After the last dashboard subscription
 is removed, the provider stops listening; a later read/subscribe can recover
 GDT's current snapshot but not intervening samples. The underlying GDT transport remains
 active independently of the provider subscription. Snapshots remain immutable
@@ -361,7 +266,7 @@ plus the existing graph and telemetry unit tests. For browser verification:
 4. Remove every graph and telemetry panel, wait a few seconds and add them
    again. The shared demo feed should have continued while the dashboard was
    mounted. Test sign-out/unmount and return as well.
-5. Inject the static replay fixture into a test provider: headers should show **Replay**, only
+5. Try the static replay fixture above: headers should show **Replay**, only
    the numeric row should be draggable, and no demo channel should appear.
    An empty fixture should show no channels, not a synthetic fallback.
 
@@ -378,13 +283,11 @@ Additional browser checks in an isolated test environment:
    no demo readings; the backend can be running while the catalog is empty.
 2. With an approved isolated telemetry fixture, check declaration-only rows,
    received values, numeric drag/drop, and matching graph/table values.
-3. Stop the fixture. If the backend reports a disconnected stand stream,
-   current readings become unavailable and numeric history remains. If it
-   does not detect the loss, values remain last-known and AGE increases. No
-   synthetic values or automatic stale alarms should appear.
-4. Verify redeclaration, unavailable branches, source-clock selection and
-   saved graph settings. Confirm live controls are read-only.
-5. Switch to demo mode in the console menu; confirm it works independently.
+3. Stop the fixture. Values should remain last-known and AGE should increase;
+   no synthetic values or automatic stale alarms should appear.
+4. Verify re-declaration, unavailable branches, source-clock selection and
+   saved graph settings. Confirm controls still identify their mock source.
+5. Return to the default URL; confirm the demo still works independently.
 
 
 ## Optional telemetry receipt metadata
