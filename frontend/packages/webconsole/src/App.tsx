@@ -257,7 +257,7 @@ function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: Ac
 						onToggleStatusBar={toggleStatusBar}
 						onSetStatusBarPosition={changeStatusBarPosition}
 						accessRole={role}
-						statusLabel="Demo"
+						statusLabel="Live"
 						isLocked={isLocked}
 						isFullscreen={isFullscreen}
 						fullscreenSupported={fullscreenSupported}

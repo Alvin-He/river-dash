@@ -1,5 +1,6 @@
 import type { GraphLineStyle, GraphSeries } from "./types";
 import type { AxisRange } from "./graphMath";
+import { parseGdtTopicBinding, type GdtTopicBinding } from "../../data/gdtBinding";
 
 export const GRAPH_SETTINGS_KEY = "river-dash-time-series-graph-v1";
 export const MIN_WINDOW_SECONDS = 5;
@@ -32,6 +33,13 @@ export interface GraphSettings {
 	tickSeconds: number | null;
 	yRange: AxisRange | null;
 	channels: Record<string, ChannelDisplaySettings>;
+	/** User-configured GDT traces; each trace subscribes to its selected topic. */
+	gdtLines: GdtGraphLine[];
+}
+
+export interface GdtGraphLine {
+	id: string;
+	binding?: GdtTopicBinding;
 }
 
 export const DEFAULT_GRAPH_SETTINGS: GraphSettings = {
@@ -41,6 +49,7 @@ export const DEFAULT_GRAPH_SETTINGS: GraphSettings = {
 	tickSeconds: null,
 	yRange: null,
 	channels: {},
+	gdtLines: [],
 };
 
 export function clampNumber(
@@ -169,7 +178,21 @@ export function parseGraphSettings(value: unknown): GraphSettings {
 		tickSeconds,
 		yRange,
 		channels,
+		gdtLines: parseGdtGraphLines(value.gdtLines),
 	};
+}
+
+function parseGdtGraphLines(value: unknown): GdtGraphLine[] {
+	if (!Array.isArray(value)) return [];
+	const seen = new Set<string>();
+	return value.flatMap((item): GdtGraphLine[] => {
+		if (!isObject(item) || typeof item.id !== "string") return [];
+		const id = item.id.trim();
+		if (!id || id.length > 80 || seen.has(id)) return [];
+		seen.add(id);
+		const binding = parseGdtTopicBinding(item.binding);
+		return [{ id, ...(binding ? { binding } : {}) }];
+	}).slice(0, 128);
 }
 
 export function readGraphSettings(

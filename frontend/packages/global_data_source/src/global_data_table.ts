@@ -704,7 +704,6 @@ export function localStreamEnabled(location: Pick<Location, "hostname" | "port" 
 	return ["localhost", "127.0.0.1"].includes(location.hostname) &&
 		["5173", "4173"].includes(location.port) &&
 		location.protocol === "http:" &&
-		params.get("telemetrySource") !== "demo" &&
 		params.get("experimentalStream") !== "0";
 }
 

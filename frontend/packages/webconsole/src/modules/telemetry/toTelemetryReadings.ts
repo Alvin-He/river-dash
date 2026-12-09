@@ -1,4 +1,4 @@
-import type { DataSnapshot } from "../../data/types";
+import { channelDisplayName, type DataSnapshot } from "../../data/types";
 import type { TelemetryReading } from "./types";
 
 /** Age of the last accepted receipt, without freshness thresholds or colors. */
@@ -29,7 +29,7 @@ export function toTelemetryReadings(
 					: String(value);
 		const receivedAtMs = sample?.receivedAtMs ?? (snapshot.origin === "demo" ? sample?.timestamp : undefined);
 		return {
-			name: channel.id,
+			name: channelDisplayName(channel.id),
 			value: channel.unit ? `${text} ${channel.unit}` : text,
 			age: formatReceiptAge(receivedAtMs, now),
 			...(receivedAtMs !== undefined ? { receivedAtMs } : {}),

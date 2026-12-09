@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, test, vi } from "vitest";
 import { createDemoDataSource } from "./demoDataSource";
 import { originLabel } from "./originLabel";
 import type { DashboardDataSource, DataSnapshot } from "./types";
+import { channelDisplayName } from "./types";
 import { toTelemetryReadings } from "../modules/telemetry/toTelemetryReadings";
 import { toGraphSeries } from "../modules/time-series-graph/toGraphSeries";
 
@@ -52,6 +53,21 @@ const externalSource: DashboardDataSource = {
 afterEach(() => vi.useRealTimers());
 
 describe("data projections", () => {
+	it("shows provider channel names without the GDT namespace", () => {
+		const namespaced: DataSnapshot = {
+			origin: "live",
+			channels: [{
+				id: "gdt/pressure/reading",
+				kind: "number",
+				unit: "psi",
+				available: true,
+				samples: [{ timestamp, value: 12 }],
+			}],
+		};
+		expect(toTelemetryReadings(namespaced)[0].name).toBe("pressure/reading");
+		expect(channelDisplayName("gdt/pressure/reading")).toBe("pressure/reading");
+	});
+
 	it("uses the same numeric value and original timestamps in both views", () => {
 		const current = externalSource.getSnapshot();
 		const readings = toTelemetryReadings(current);

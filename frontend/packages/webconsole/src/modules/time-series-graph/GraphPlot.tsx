@@ -10,6 +10,7 @@ import {
 } from "./graphMath";
 import type { GraphScale } from "./graphMath";
 import type { GraphSeries } from "./types";
+import { channelDisplayName } from "../../data/types";
 import styles from "./TimeSeriesGraphModule.module.css";
 
 interface GraphPlotProps {
@@ -115,7 +116,7 @@ export function GraphPlot({
 					series.map((currentSeries) => (
 						<span
 							key={currentSeries.channel}
-							title={`${currentSeries.channel} (${currentSeries.unit})`}
+							title={`${currentSeries.displayName ?? channelDisplayName(currentSeries.channel)} (${currentSeries.unit})`}
 						>
 							<svg
 								className={styles.legendSwatch}
@@ -132,7 +133,7 @@ export function GraphPlot({
 									strokeDasharray={getStrokeDasharray(currentSeries.lineStyle)}
 								/>
 							</svg>
-							{currentSeries.channel} <em>({currentSeries.unit})</em>
+							{currentSeries.displayName ?? channelDisplayName(currentSeries.channel)} <em>({currentSeries.unit})</em>
 						</span>
 					))
 				) : (

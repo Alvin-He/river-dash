@@ -73,10 +73,35 @@ describe("time-series graph preference storage", () => {
 					lineStyle: "dot" as const,
 				},
 			},
+			gdtLines: [{
+				id: "line-1",
+				binding: {
+					topicName: "nile.telemetry",
+					fieldPath: [{ kind: "field", index: 0 }],
+					manualSchema: {
+						kind: "record",
+						fields: [{ name: "pressure", schema: { kind: "number-sized" } }],
+					},
+					unit: "psi",
+				},
+			}],
 		};
 		writeGraphSettings(original, storage);
 		expect(items.has(GRAPH_SETTINGS_KEY)).toBe(true);
 		expect(readGraphSettings(storage)).toEqual(original);
+	});
+
+	it("drops invalid topic bindings from stored JSON", () => {
+		const settings = parseGraphSettings({
+			gdtLines: [
+				{ id: "valid", binding: { topicName: "pressure", fieldPath: [], manualSchema: { kind: "number-sized" } } },
+				{ id: "invalid", binding: { topicName: "", fieldPath: [], manualSchema: { kind: "number-sized" } } },
+			],
+		});
+		expect(settings.gdtLines.map((line) => line.binding?.topicName)).toEqual([
+			"pressure",
+			undefined,
+		]);
 	});
 
 	it("handles malformed JSON or blocked browser storage without crashing", () => {

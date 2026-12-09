@@ -7,7 +7,7 @@ import {
 	useState,
 } from "react";
 import { ModuleFrame } from "../../components/ModuleFrame";
-import type { DataOrigin } from "../../data/types";
+import { channelDisplayName, type DataOrigin } from "../../data/types";
 import { originLabel } from "../../data/originLabel";
 import { GraphPlot } from "./GraphPlot";
 import {
@@ -37,6 +37,9 @@ import type { GraphSettings, ChannelDisplaySettings } from "./graphSettings";
 import styles from "./TimeSeriesGraphModule.module.css";
 import type { GraphLineStyle, GraphSeries } from "./types";
 import { TELEMETRY_CHANNEL_MIME } from "../telemetry/channelDrag";
+import { GdtTopicBinding } from "../../components/GdtTopicBinding/GdtTopicBinding";
+import type { GdtTopicBinding as GdtTopicBindingConfig } from "../../data/gdtBinding";
+import { useGdtGraphLines } from "./useGdtGraphLines";
 
 interface TimeSeriesGraphModuleProps {
 	series: GraphSeries[];
@@ -148,7 +151,8 @@ export const TimeSeriesGraphModule = forwardRef<
 		[settings, storageKey],
 	);
 
-	const availableSeries = series;
+	const { series: gdtSeries, statuses: gdtStatuses } = useGdtGraphLines(settings.gdtLines);
+	const availableSeries = useMemo(() => [...series, ...gdtSeries], [series, gdtSeries]);
 	const latestSampleTime = getLatestSampleTime(availableSeries);
 	const latestTimestamp = latestSampleTime ?? 0;
 	const viewEnd =
@@ -209,6 +213,28 @@ export const TimeSeriesGraphModule = forwardRef<
 				},
 			},
 		}));
+	}
+
+	function setGdtLineBinding(lineId: string, binding: GdtTopicBindingConfig | undefined) {
+		const channel = `gdt-line:${lineId}`;
+		changeSettings((current) => ({
+			...current,
+			gdtLines: current.gdtLines.map((line) => line.id === lineId
+				? { id: line.id, ...(binding ? { binding } : {}) }
+				: line),
+			attachedChannels: current.attachedChannels === null
+				? null
+				: binding
+					? [...new Set([...current.attachedChannels, channel])]
+					: current.attachedChannels.filter((item) => item !== channel),
+		}));
+	}
+
+	function addGdtLine() {
+		const id = typeof crypto !== "undefined" && "randomUUID" in crypto
+			? crypto.randomUUID()
+			: `line-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+		changeSettings((current) => ({ ...current, gdtLines: [...current.gdtLines, { id }].slice(0, 128) }));
 	}
 
 	function updateYRange(transform: (range: AxisRange) => AxisRange) {
@@ -595,6 +621,25 @@ export const TimeSeriesGraphModule = forwardRef<
 							<fieldset className={styles.settingsGroup}>
 								<legend>Measurements & traces</legend>
 								<div className={styles.buttonRow}>
+					<button type="button" onClick={addGdtLine} disabled={settings.gdtLines.length >= 128}>Add line</button>
+								</div>
+								{settings.gdtLines.map((line) => (
+									<div className={styles.measurementRow} key={line.id}>
+										<GdtTopicBinding
+																		label="Topic"
+										binding={line.binding}
+										numericOnly
+										onChange={(binding) => setGdtLineBinding(line.id, binding)}
+										/>
+										<small>{line.binding ? (gdtStatuses[line.id] ?? "waiting") : "Configure this line"}</small>
+										<button type="button" onClick={() => changeSettings((current) => ({
+											...current,
+											gdtLines: current.gdtLines.filter((entry) => entry.id !== line.id),
+											attachedChannels: current.attachedChannels?.filter((channel) => channel !== `gdt-line:${line.id}`) ?? null,
+										}))}>Remove line</button>
+									</div>
+								))}
+								<div className={styles.buttonRow}>
 									<button
 										type="button"
 										onClick={() =>
@@ -667,7 +712,7 @@ export const TimeSeriesGraphModule = forwardRef<
 											>
 												<label
 													className={styles.channelToggle}
-													title={`${current.channel} (${current.unit})`}
+																	title={`${current.displayName ?? channelDisplayName(current.channel)} (${current.unit})`}
 												>
 													<input
 														type="checkbox"
@@ -688,7 +733,7 @@ export const TimeSeriesGraphModule = forwardRef<
 														}
 													/>
 													<span>
-														{current.channel} <small>({current.unit})</small>
+																	{current.displayName ?? channelDisplayName(current.channel)} <small>({current.unit})</small>
 													</span>
 												</label>
 												<label className={styles.inlineField}>
@@ -696,7 +741,7 @@ export const TimeSeriesGraphModule = forwardRef<
 													<input
 														type="color"
 														value={style.color}
-														title={`Color for ${current.channel}`}
+																	title={`Color for ${current.displayName ?? channelDisplayName(current.channel)}`}
 														onChange={(event) =>
 															setChannel(current, index, {
 																color: event.target.value,

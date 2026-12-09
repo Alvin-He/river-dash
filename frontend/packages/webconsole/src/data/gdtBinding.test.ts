@@ -1,0 +1,57 @@
+import { describe, expect, test } from "vitest";
+import { TopicOpenMode } from "@river-dash/global-data-source/literals";
+import { F32, I64, Record } from "@river-dash/global-data-source/types";
+import {
+	flattenGdtTopicValue,
+	listSchemaFields,
+	parseGdtSchema,
+	parseGdtTopicBinding,
+	schemaFromDeclaration,
+} from "./gdtBinding";
+
+describe("GDT binding schema", () => {
+	test("describes and reads nested record numeric fields", () => {
+		const declaration = new Record()
+			.add_value(F32.from(0)._unsafeUnwrap(), "Pressure", F32.TYPE)
+			.add_value(
+				new Record().add_value(F32.from(0)._unsafeUnwrap(), "Inner", F32.TYPE),
+				"Nested",
+				Record.TYPE,
+			);
+		const value = new Record()
+			.add_value(F32.from(101.25)._unsafeUnwrap(), "Pressure", F32.TYPE)
+			.add_value(
+				new Record().add_value(F32.from(2.5)._unsafeUnwrap(), "Inner", F32.TYPE),
+				"Nested",
+				Record.TYPE,
+			);
+		const info = { name: "sensors", mode: TopicOpenMode.Read, type: Record.TYPE, declaration };
+		const schema = schemaFromDeclaration(declaration);
+		const fields = listSchemaFields(schema);
+		const values = flattenGdtTopicValue(info, value);
+
+		expect(fields.map((field) => field.label)).toEqual(["Pressure", "Nested / Inner"]);
+		expect(values.map((field) => field.value)).toEqual([101.25, 2.5]);
+	});
+
+	test("keeps large integer leaves as text when they exceed safe number range", () => {
+		const value = I64.from(9_007_199_254_740_993n)._unsafeUnwrap();
+		const info = { name: "counter", mode: TopicOpenMode.Read, type: I64.TYPE, declaration: value };
+		expect(flattenGdtTopicValue(info, value)[0]?.value).toBe("9007199254740993");
+	});
+
+	test("parses bounded nested schemas and topic bindings from JSON", () => {
+		const binding = parseGdtTopicBinding({
+			topicName: "test/topic",
+			fieldPath: [{ kind: "field", index: 0 }],
+			manualSchema: {
+				kind: "record",
+				fields: [{ name: "Pressure", schema: { kind: "number-sized" } }],
+			},
+			unit: "kPa",
+		});
+		expect(binding?.topicName).toBe("test/topic");
+		expect(binding?.manualSchema.kind).toBe("record");
+		expect(parseGdtSchema({ kind: "made-up" })).toEqual({ kind: "number-sized" });
+	});
+});

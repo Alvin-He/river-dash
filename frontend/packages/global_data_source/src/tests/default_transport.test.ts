@@ -9,8 +9,8 @@ describe("default stream selection", () => {
         expect(localStreamEnabled({ ...local, hostname: "127.0.0.1", port: "4173", search: "?telemetrySource=gdt&experimentalStream=1" })).toBe(true);
     });
 
-    it("keeps demo and explicitly offline sessions disconnected", () => {
-        expect(localStreamEnabled({ ...local, search: "?telemetrySource=demo&experimentalStream=1" })).toBe(false);
+    it("ignores the removed source-selection parameter but respects explicit offline mode", () => {
+        expect(localStreamEnabled({ ...local, search: "?telemetrySource=demo&experimentalStream=1" })).toBe(true);
         expect(localStreamEnabled({ ...local, search: "?experimentalStream=0" })).toBe(false);
     });
 

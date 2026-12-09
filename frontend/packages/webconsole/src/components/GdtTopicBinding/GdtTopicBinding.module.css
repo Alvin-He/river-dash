@@ -1,0 +1,67 @@
+.bindingButton {
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 2px;
+	padding: 5px 8px;
+	border: 1px solid #475467;
+	border-radius: 5px;
+	background: #101828;
+	color: #e4e7ec;
+	text-align: left;
+	cursor: pointer;
+}
+
+.bindingButton:hover { border-color: #84adff; }
+.bindingLabel { color: #98a2b3; font-size: 10px; text-transform: uppercase; }
+.bindingValue { max-width: 100%; overflow: hidden; color: #f2f4f7; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+
+.backdrop {
+	position: fixed;
+	inset: 0;
+	z-index: 1000;
+	display: grid;
+	place-items: center;
+	padding: 20px;
+	background: rgb(16 24 40 / 68%);
+}
+
+.dialog {
+	width: min(680px, 100%);
+	max-height: min(85vh, 900px);
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	padding: 18px;
+	border: 1px solid #475467;
+	border-radius: 10px;
+	background: #101828;
+	color: #f2f4f7;
+	box-shadow: 0 24px 60px rgb(0 0 0 / 38%);
+	overflow: auto;
+}
+
+.heading { display: flex; justify-content: space-between; gap: 16px; }
+.heading p { margin: 5px 0 0; color: #98a2b3; font-size: 12px; }
+.heading > button { align-self: flex-start; border: 0; background: transparent; color: inherit; font-size: 23px; cursor: pointer; }
+.topicName, .fieldSelect, .schemaNode > label { display: grid; gap: 5px; color: #d0d5dd; font-size: 12px; }
+.topicName input, .fieldSelect input, .fieldSelect select, .schemaNode input, .schemaNode select { min-width: 0; padding: 7px 9px; border: 1px solid #475467; border-radius: 5px; background: #1d2939; color: #f2f4f7; }
+
+.topicList { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; max-height: 180px; overflow: auto; padding: 8px; border: 1px solid #344054; border-radius: 6px; }
+.topicList > strong, .topicList > p { grid-column: 1 / -1; margin: 0; color: #98a2b3; font-size: 11px; }
+.topicList > button { display: grid; gap: 3px; min-width: 0; padding: 7px; border: 1px solid #344054; border-radius: 5px; background: #1d2939; color: #e4e7ec; text-align: left; cursor: pointer; }
+.topicList > button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topicList > button small { color: #98a2b3; }
+.topicList > button.topicSelected { border-color: #84adff; background: #253c66; }
+.checkbox { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.schemaNode { display: grid; gap: 9px; padding: 10px; border: 1px solid #344054; border-radius: 6px; }
+.schemaChildren { display: grid; gap: 8px; }
+.schemaChild { display: grid; gap: 8px; padding: 9px; border: 1px solid #344054; border-radius: 5px; }
+.schemaChild > label { display: grid; gap: 5px; font-size: 11px; }
+.schemaNode button, .dialog footer button { justify-self: start; padding: 6px 9px; border: 1px solid #475467; border-radius: 5px; background: #1d2939; color: #e4e7ec; cursor: pointer; }
+.fieldSelect { display: grid; gap: 5px; }
+.dialog footer { display: flex; gap: 8px; align-items: center; }
+.dialog footer span { flex: 1; }
+.dialog footer button:last-child { border-color: #528bff; background: #175cd3; color: white; }
+.error { margin: 0; color: #fda29b; font-size: 12px; }

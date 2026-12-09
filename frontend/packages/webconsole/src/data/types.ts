@@ -60,6 +60,11 @@ export interface DataSnapshot {
 	readonly feeds?: readonly TelemetryFeed[];
 }
 
+/** Hide the provider namespace from channel labels while keeping stable IDs intact. */
+export function channelDisplayName(id: string): string {
+	return id.startsWith("gdt/") ? id.slice("gdt/".length) : id;
+}
+
 /**
  * Read-only input for dashboard data modules. No transport or React dependency.
  * Keep the snapshot reference stable until an update, then replace it before

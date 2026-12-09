@@ -1,5 +1,4 @@
 import { GDT, REMOTE_TOPIC_CHANGED } from "@river-dash/global-data-source";
-import { createDemoDataSource } from "./demoDataSource";
 import { createGdtDataSource } from "./gdtDataSource";
 import type { DashboardDataSource } from "./types";
 
@@ -7,23 +6,15 @@ import type { DashboardDataSource } from "./types";
 // An empty map leaves stream freshness thresholds unspecified.
 const streamSilenceLimits = new Map<string, number>();
 
-// Explicit opt-in; the existing GDT transport retains its own localhost-only
-// experimentalStream restriction. Selecting GDT never falls back to demo.
-const params = new URLSearchParams(
-	typeof window === "undefined" ? "" : window.location.search,
+/** Dashboard telemetry comes from GDT; an empty catalog stays empty. */
+export const dashboardDataSource: DashboardDataSource = createGdtDataSource(
+	{
+		getTopics: () => GDT.get_remote_read_topics(),
+		subscribe(onChange) {
+			GDT.addEventListener(REMOTE_TOPIC_CHANGED, onChange);
+			return () => GDT.removeEventListener(REMOTE_TOPIC_CHANGED, onChange);
+		},
+	},
+	"unix",
+	streamSilenceLimits,
 );
-export const dashboardDataSource: DashboardDataSource =
-	params.get("telemetrySource") === "gdt"
-		? createGdtDataSource(
-				{
-					getTopics: () => GDT.get_remote_read_topics(),
-					subscribe(onChange) {
-						GDT.addEventListener(REMOTE_TOPIC_CHANGED, onChange);
-						return () =>
-							GDT.removeEventListener(REMOTE_TOPIC_CHANGED, onChange);
-					},
-				},
-				params.get("timestampClock") === "unix" ? "unix" : "monotonic",
-				streamSilenceLimits,
-			)
-		: createDemoDataSource();
