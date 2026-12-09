@@ -80,7 +80,7 @@ describe("Telemetry display topic selections", () => {
 		});
 		expect(parsed.rows).toHaveLength(1);
 		expect(parsed.rows[0]?.visible).toBe(true);
-		expect(parseTelemetrySettings({ rows: "bad" })).toEqual({ rows: [] });
+		expect(parseTelemetrySettings({ rows: "bad" })).toEqual({ rows: [], autoDiscover: true });
 	});
 
 	it("round-trips independent JSON settings in local storage", () => {
@@ -89,7 +89,7 @@ describe("Telemetry display topic selections", () => {
 			getItem: (key: string) => memory.get(key) ?? null,
 			setItem: (key: string, value: string) => memory.set(key, value),
 		});
-		const settings = addTelemetryTopic({ rows: [] }, topicBinding(2), (() => {
+		const settings = addTelemetryTopic({ rows: [], autoDiscover: false }, topicBinding(2), (() => {
 			let nextId = 0;
 			return () => `row-${++nextId}`;
 		})());
@@ -103,7 +103,7 @@ describe("Telemetry display topic selections", () => {
 			getItem: () => { throw new Error("blocked"); },
 			setItem: () => { throw new Error("blocked"); },
 		});
-		expect(readTelemetrySettings()).toEqual({ rows: [] });
+		expect(readTelemetrySettings()).toEqual({ rows: [], autoDiscover: true });
 		expect(() => writeTelemetrySettings({ rows: [] })).not.toThrow();
 	});
 });

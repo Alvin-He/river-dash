@@ -12,15 +12,16 @@ test("operator sees live connection reports before opening the dashboard", async
 	await page.goto("/?experimentalStream=0");
 	const screen = page.getByRole("region", { name: "Connect to NILE" });
 	await expect(screen).toBeVisible();
-	await expect(screen.getByText("Not reported", { exact: true })).toHaveCount(2);
 	await expect(screen.getByText("Unknown", { exact: true })).toHaveCount(2);
-	await expect(screen.getByRole("textbox")).toHaveCount(0);
+	await expect(screen.getByRole("textbox")).toHaveCount(2);
+	await expect(screen.getByRole("textbox", { name: "Telemetry stream address" })).toHaveValue("");
+	await expect(screen.getByRole("textbox", { name: "Command connection address" })).toHaveValue("");
 	await expect(page.getByRole("region", { name: "Status bar" })).toHaveCount(0);
 	await screen.getByRole("button", { name: "Open live dashboard" }).click();
 	await expect(page.getByRole("region", { name: "Status bar" })).toContainText("Stand: Unknown");
 	await page.getByRole("button", { name: "Toggle console menu (Shift+M)" }).click();
 	await page.getByRole("button", { name: "Open connection screen" }).click();
-	await expect(screen).toBeVisible();
+	await expect(page.getByRole("region", { name: "Connect to NILE" })).toBeVisible();
 });
 
 test("connection screen reflects retained stand reports and clears them on disconnect", async ({ page }) => {
@@ -37,18 +38,18 @@ test("connection screen reflects retained stand reports and clears them on disco
 			["nile_stand_stream_alive", "U32", { int: 1 }],
 			["nile_stand_command_alive", "U32", { int: 0 }],
 		] as const) {
-			socket.send(JSON.stringify({ name, type: "D", data: { name, mode: "R", type, declaration: {} } }));
+			socket.send(JSON.stringify({ name, type: "D", data: { name, mode: name.endsWith("_addr") ? "RWM" : "R", type, declaration: {} } }));
 			socket.send(JSON.stringify({ name, type: "U", data: { data, ts: "1" } }));
 		}
 	});
 	await page.goto("/");
 	const screen = page.getByRole("region", { name: "Connect to NILE" });
-	await expect(screen.getByText("127.0.0.1:8369", { exact: true })).toBeVisible();
-	await expect(screen.getByText("127.0.0.1:8370", { exact: true })).toBeVisible();
+	await expect(screen.getByRole("textbox", { name: "Telemetry stream address" })).toHaveValue("127.0.0.1:8369");
+	await expect(screen.getByRole("textbox", { name: "Command connection address" })).toHaveValue("127.0.0.1:8370");
 	await expect(screen.getByText("Connected", { exact: true })).toBeVisible();
-	await expect(screen.getByText("Not connected", { exact: true })).toBeVisible();
+	await expect(screen.getByText("Not Connected", { exact: true })).toBeVisible();
 	await firstSocket!.close();
-	await expect(screen.getByText("Not reported", { exact: true })).toHaveCount(2);
+	await expect(screen.getByText("Unknown", { exact: true })).toHaveCount(2);
 	await expect(screen.getByText("Unknown", { exact: true })).toHaveCount(2);
 	expect(outgoing).toEqual([]);
 });
@@ -69,6 +70,7 @@ test("demo and live provider selection each start from a clean page load", async
 test("authenticated viewers bypass operator connection setup", async ({ page }) => {
 	await mockAccess(page, "viewer");
 	await page.goto("/?experimentalStream=0");
+	await page.getByRole("button", { name: "Open live dashboard" }).click();
 	await expect(page.getByRole("region", { name: "Status bar" })).toBeVisible();
 	await expect(page.getByRole("heading", { name: "Connect to NILE" })).toHaveCount(0);
 	await page.getByRole("button", { name: "Toggle console menu (Shift+M)" }).click();

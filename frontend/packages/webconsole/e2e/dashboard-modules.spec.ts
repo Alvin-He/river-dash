@@ -4,9 +4,8 @@ async function openDashboard(page: Page, role = "operator", url = "/?experimenta
     await page.route("**/api/client-role", route => route.fulfill({ json: { role } }));
     await page.route("**/api/configs", route => route.fulfill({ json: [] }));
     await page.goto(url);
-    if (role === "operator" && new URL(url, "http://localhost").searchParams.get("telemetrySource") !== "demo") {
-        await page.getByRole("button", { name: "Open live dashboard" }).click();
-    }
+    const demo = new URL(url, "http://localhost").searchParams.get("telemetrySource") === "demo";
+    await page.getByRole("button", { name: demo ? "Open demo mode" : "Open live dashboard" }).click();
     await expect(page.getByRole("region", { name: "Status bar" })).toBeVisible();
 }
 
@@ -40,7 +39,7 @@ test("operator can remove all modules, reload empty, and add each type", async (
 
 test("operator can detach and dock every module without duplicating it", async ({ page }) => {
     await openDashboard(page, "operator", "/?telemetrySource=demo");
-    const panelTitles = ["Mock stand simulator", "Telemetry overview 1", "P&ID — Sample layout", "Mode & valve control", "Communication log", "Time series graph 1"];
+    const panelTitles = ["Mock stand simulator", "Telemetry overview 1", "P&ID", "Mode & valve control", "Operator event log", "Time series graph 1"];
     for (const title of panelTitles) {
         const [popup] = await Promise.all([
             page.waitForEvent("popup"),
@@ -74,7 +73,7 @@ test("closing a module window docks it; removing a detached module closes it", a
     await expect(page.getByRole("heading", { name: "Time series graph 1" })).toHaveCount(0);
 });
 
-test("viewers can edit layouts in live and demo sessions without stand controls", async ({ page }) => {
+test("viewers can edit live layouts while operational controls remain unavailable", async ({ page }) => {
     await openDashboard(page, "viewer");
     const bar = page.getByRole("region", { name: "Status bar" });
     await expect(bar).toContainText("Stand: Unknown");
@@ -84,22 +83,16 @@ test("viewers can edit layouts in live and demo sessions without stand controls"
     await expect(page.getByRole("button", { name: /Lock layout/ })).toBeVisible();
     await expect(page.getByRole("button", { name: "Viewer management" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Open connection screen" })).toHaveCount(0);
-    await page.getByRole("button", { name: /Switch to demo mode/ }).click();
-    await expect(bar).toContainText("Stand: Simulation");
-    await expect(page.getByText(/simulator controls are unavailable/)).toBeVisible();
-    await expect(page.getByText(/simulated stand commands are unavailable/)).toBeVisible();
+    await expect(page.getByText(/operator commands are unavailable/)).toBeVisible();
     await expect(page.getByRole("button", { name: /^(Open|Close|Safe|Checkout|Fire)$/i })).toHaveCount(0);
-    await openMenu(page);
-    await expect(page.getByRole("button", { name: /Lock layout/ })).toBeVisible();
-    await page.getByRole("button", { name: /Switch to live monitoring/ }).click();
-    await expect(bar).toContainText("Stand: Unknown");
 });
 
 test("viewer layouts are saved locally without changing operator layouts", async ({ page }) => {
     let role = "operator";
     await page.route("**/api/client-role", route => route.fulfill({ json: { role } }));
     await page.route("**/api/configs", route => route.fulfill({ json: [] }));
-    await page.goto("/?telemetrySource=demo");
+    await page.goto("/");
+    await page.getByRole("button", { name: "Open demo mode" }).click();
     await openMenu(page);
     await page.getByLabel("Configuration name").fill("Operator layout");
     await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -107,6 +100,7 @@ test("viewer layouts are saved locally without changing operator layouts", async
 
     role = "viewer";
     await page.reload();
+    await page.getByRole("button", { name: "Open live dashboard" }).click();
     const bar = page.getByRole("region", { name: "Status bar" });
     await expect(bar).toHaveAttribute("data-position", "bottom");
     const graph = page.getByRole("heading", { name: "Time series graph 1", exact: true });
@@ -120,6 +114,7 @@ test("viewer layouts are saved locally without changing operator layouts", async
     await expect(graph).toBeVisible();
     await page.getByRole("button", { name: "Remove Time series graph 1", exact: true }).click();
     await page.reload();
+    await page.getByRole("button", { name: "Open live dashboard" }).click();
     await expect(graph).toHaveCount(0);
     await openMenu(page);
     await expect(page.getByRole("button", { name: /Lock layout/ })).toBeVisible();
@@ -129,6 +124,7 @@ test("viewer layouts are saved locally without changing operator layouts", async
 
     role = "operator";
     await page.reload();
+    await page.getByRole("button", { name: "Open live dashboard" }).click();
     await expect(bar).toHaveAttribute("data-position", "top");
     await expect(graph).toBeVisible();
     await openMenu(page);
@@ -139,9 +135,9 @@ test("viewer layouts are saved locally without changing operator layouts", async
 test("blocked popups leave the original module available", async ({ page }) => {
     await page.addInitScript(() => { window.open = () => null; });
     await openDashboard(page);
-    await page.getByRole("button", { name: "Pop out Communication log" }).click();
+    await page.getByRole("button", { name: "Pop out Operator event log" }).click();
     await expect(page.getByRole("alert")).toContainText("Could not open module window");
-    await expect(page.getByRole("heading", { name: "Communication log" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Operator event log" })).toBeVisible();
 });
 
 
@@ -161,22 +157,22 @@ test("module X is visible while locked and removes docked or detached modules wh
 
     const [popup] = await Promise.all([
         page.waitForEvent("popup"),
-        page.getByRole("button", { name: "Pop out Communication log" }).click(),
+        page.getByRole("button", { name: "Pop out Operator event log" }).click(),
     ]);
     await popup.keyboard.press("Shift+H");
     const closed = popup.waitForEvent("close");
-    await popup.getByRole("button", { name: "Remove Communication log", exact: true }).click();
+    await popup.getByRole("button", { name: "Remove Operator event log", exact: true }).click();
     await closed;
-    await expect(page.getByRole("heading", { name: "Communication log" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Operator event log" })).toHaveCount(0);
 });
 
 test("detached headers are hidden by default and restored only by shortcut", async ({ page }) => {
     await openDashboard(page);
     const [popup] = await Promise.all([
         page.waitForEvent("popup"),
-        page.getByRole("button", { name: "Pop out Communication log" }).click(),
+        page.getByRole("button", { name: "Pop out Operator event log" }).click(),
     ]);
-    const heading = popup.getByRole("heading", { name: "Communication log", exact: true });
+    const heading = popup.getByRole("heading", { name: "Operator event log", exact: true });
     await expect(heading).toHaveCount(0);
     await expect(popup.getByText("Live monitoring", { exact: true })).toHaveCount(0);
     await expect(popup.getByRole("button", { name: /Show header|Hide module header|Fullscreen/i })).toHaveCount(0);
@@ -189,14 +185,14 @@ test("detached headers are hidden by default and restored only by shortcut", asy
     await popup.keyboard.press("Shift+H");
     await expect(heading).toHaveCount(0);
     await popup.close();
-    await expect(page.getByRole("heading", { name: "Communication log", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Operator event log", exact: true })).toBeVisible();
 });
 
 test("detached windows survive dashboard fullscreen and can be brought forward", async ({ page }) => {
     await openDashboard(page);
     const [existing] = await Promise.all([
         page.waitForEvent("popup"),
-        page.getByRole("button", { name: "Pop out Communication log" }).click(),
+        page.getByRole("button", { name: "Pop out Operator event log" }).click(),
     ]);
     await expect(existing.getByRole("textbox")).toBeVisible();
     await openMenu(page);
@@ -218,7 +214,7 @@ test("detached windows survive dashboard fullscreen and can be brought forward",
     await popup.close();
     await existing.close();
     await expect(page.getByRole("heading", { name: "Time series graph 1" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Communication log" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Operator event log" })).toBeVisible();
 });
 
 test("dragging a detached header does not edit docked geometry", async ({ page }) => {
@@ -227,10 +223,10 @@ test("dragging a detached header does not edit docked geometry", async ({ page }
     const before = await readLayout();
     const [popup] = await Promise.all([
         page.waitForEvent("popup"),
-        page.getByRole("button", { name: "Pop out Communication log" }).click(),
+        page.getByRole("button", { name: "Pop out Operator event log" }).click(),
     ]);
     await popup.keyboard.press("Shift+H");
-    const heading = popup.getByRole("heading", { name: "Communication log", exact: true });
+    const heading = popup.getByRole("heading", { name: "Operator event log", exact: true });
     await expect(heading).toBeVisible();
     const rect = await heading.boundingBox();
     if (!rect) throw new Error("Detached header has no bounds");
@@ -239,6 +235,6 @@ test("dragging a detached header does not edit docked geometry", async ({ page }
     await popup.mouse.move(rect.x + 55, rect.y + 35, { steps: 5 });
     await popup.mouse.up();
     await popup.close();
-    await expect(page.getByRole("heading", { name: "Communication log", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Operator event log", exact: true })).toBeVisible();
     expect(await readLayout()).toBe(before);
 });

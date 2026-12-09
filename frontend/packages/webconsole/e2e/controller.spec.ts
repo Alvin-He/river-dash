@@ -46,6 +46,6 @@ test("operator cannot submit invalid Fire timing from the panel", async ({ page 
   await controls.getByRole("textbox", { name: "Ignition offset (µs)" }).fill("-15");
   await controls.getByRole("textbox", { name: "Propellant offset (µs)" }).fill("5");
   await expect(controls.getByText(/Burn time must be a positive whole number/)).toBeVisible();
-  await expect(controls.getByRole("button", { name: "Fire" })).toBeDisabled();
+  await expect(controls.getByRole("button", { name: "Fire", exact: true })).toBeDisabled();
   await expect(controls.getByRole("status")).toHaveText("No requests yet");
 });

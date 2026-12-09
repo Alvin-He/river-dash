@@ -1,9 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { TopicOpenMode } from "@river-dash/global-data-source/literals";
-import { F32, I64, Record } from "@river-dash/global-data-source/types";
+import { Enum, F32, F64, I16, I32, I64, Message, Record, U16, U32, U64 } from "@river-dash/global-data-source/types";
 import {
 	gdtChannelIdForBinding,
 	flattenGdtTopicValue,
+	listNumericGdtFields,
 	listSchemaFields,
 	parseGdtSchema,
 	parseGdtTopicBinding,
@@ -11,6 +12,29 @@ import {
 } from "./gdtBinding";
 
 describe("GDT binding schema", () => {
+	test("classifies only the eight concrete numeric GDT declarations as numeric", () => {
+		const numericDeclarations = [
+			I16.from(0)._unsafeUnwrap(), I32.from(0)._unsafeUnwrap(), I64.from(0n)._unsafeUnwrap(),
+			U16.from(0)._unsafeUnwrap(), U32.from(0)._unsafeUnwrap(), U64.from(0n)._unsafeUnwrap(),
+			F32.from(0)._unsafeUnwrap(), F64.from(0)._unsafeUnwrap(),
+		];
+
+		expect(numericDeclarations.map((value) => schemaFromDeclaration(value).kind)).toEqual(
+			numericDeclarations.map(() => "number-sized"),
+		);
+		expect(schemaFromDeclaration(new Enum().associate(0, "Off")).kind).toBe("enum");
+		expect(schemaFromDeclaration(new Message()).kind).toBe("message");
+	});
+
+	test("auto-discovery field enumeration skips enum and message declarations", () => {
+		const declaration = new Record()
+			.add_value(U16.from(0)._unsafeUnwrap(), "Count", U16.TYPE)
+			.add_value(new Enum().associate(0, "Off"), "State", Enum.TYPE)
+			.add_value(new Message(), "Note", Message.TYPE);
+
+		expect(listNumericGdtFields(declaration).map((field) => field.label)).toEqual(["Count"]);
+	});
+
 	test("describes and reads nested record numeric fields", () => {
 		const declaration = new Record()
 			.add_value(F32.from(0)._unsafeUnwrap(), "Pressure", F32.TYPE)

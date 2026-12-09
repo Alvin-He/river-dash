@@ -47,15 +47,19 @@ export const TelemetryModule = forwardRef<TelemetryModuleHandle, TelemetryModule
 		const channelsPanelRef = useRef<HTMLElement>(null);
 		const values = useGdtTelemetryRows(settings.rows);
 
-		useEffect(() => subscribeToGdtTopicCatalog(setTopics), []);
 		useEffect(() => {
+			if (settings.autoDiscover === false) return;
+			return subscribeToGdtTopicCatalog(setTopics);
+		}, [settings.autoDiscover]);
+		useEffect(() => {
+			if (settings.autoDiscover === false) return;
 			setSettings((current) => topics.reduce((next, topic) => addTelemetryTopic(next, {
 				topicName: topic.name,
 				fieldPath: [],
 				manualSchema: schemaFromDeclaration(topic.declaration),
 				unit: "",
 			}, createId), current));
-		}, [topics]);
+		}, [topics, settings.autoDiscover]);
 
 		useEffect(() => {
 			const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -168,19 +172,37 @@ export const TelemetryModule = forwardRef<TelemetryModuleHandle, TelemetryModule
 										if (binding) setSettings((current) => addTelemetryTopic(current, binding, createId));
 									}}
 								/>
-								<button type="button" disabled={!settings.rows.length} onClick={() => setSettings({ rows: [] })}>Clear list</button>
+								<button type="button" disabled={!settings.rows.length} onClick={() => setSettings((current) => ({ ...current, rows: [] }))}>Clear list</button>
 							</div>
+							<label className={styles.autoDiscoverToggle}>
+								<input
+									type="checkbox"
+									checked={settings.autoDiscover !== false}
+									onChange={(event) => setSettings((current) => ({ ...current, autoDiscover: event.target.checked }))}
+								/>
+								<span>Auto-discover topics</span>
+							</label>
 							<div className={styles.channelsList}>
 								{settings.rows.length === 0 ? <p className={styles.channelsHint}>Choose a declared topic or enter a manual schema. Its scalar fields will be added here.</p> : settings.rows.map((row) => (
-									<label className={styles.channelsOption} key={row.id} title={`${row.binding.topicName} · ${listSchemaFields(row.binding.manualSchema).find((candidate) => JSON.stringify(candidate.path) === JSON.stringify(row.binding.fieldPath))?.label ?? "Value"}`}>
+									<div className={styles.channelsOption} key={row.id} role="group" aria-label="Telemetry field">
 										<input
 											type="checkbox"
 											checked={row.visible}
 											onChange={(event) => setSettings((current) => setTelemetryRowVisibility(current, row.id, event.target.checked))}
 										/>
-											<span>{row.binding.topicName} · {listSchemaFields(row.binding.manualSchema).find((candidate) => JSON.stringify(candidate.path) === JSON.stringify(row.binding.fieldPath))?.label ?? "Value"}</span>
+											<GdtTopicBinding
+												label="GDT field"
+												binding={row.binding}
+												onChange={(binding) => {
+													if (!binding) return;
+								setSettings((current) => ({
+									...current,
+														rows: current.rows.map((item) => item.id === row.id ? { ...item, binding } : item),
+													}));
+												}}
+											/>
 										<button type="button" aria-label={`Remove ${row.binding.topicName} field`} onClick={(event) => { event.preventDefault(); setSettings((current) => removeTelemetryRow(current, row.id)); }}>×</button>
-									</label>
+										</div>
 								))}
 							</div>
 						</aside>

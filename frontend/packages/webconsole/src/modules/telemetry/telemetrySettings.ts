@@ -16,9 +16,10 @@ export interface TelemetryDisplayRow {
 
 export interface TelemetrySettings {
 	rows: TelemetryDisplayRow[];
+	autoDiscover?: boolean;
 }
 
-export const DEFAULT_TELEMETRY_SETTINGS: TelemetrySettings = { rows: [] };
+export const DEFAULT_TELEMETRY_SETTINGS: TelemetrySettings = { rows: [], autoDiscover: true };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -26,7 +27,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /** Validate local storage and imported layout JSON before using it. */
 export function parseTelemetrySettings(value: unknown): TelemetrySettings {
-	if (!isRecord(value) || !Array.isArray(value.rows)) return { rows: [] };
+	if (!isRecord(value) || !Array.isArray(value.rows)) return { ...DEFAULT_TELEMETRY_SETTINGS };
 	const seen = new Set<string>();
 	const rows = value.rows.flatMap((item, index): TelemetryDisplayRow[] => {
 		if (!isRecord(item)) return [];
@@ -39,7 +40,7 @@ export function parseTelemetrySettings(value: unknown): TelemetrySettings {
 		seen.add(id);
 		return [{ id, binding, visible: item.visible !== false }];
 	}).slice(0, MAX_SAVED_ROWS);
-	return { rows };
+	return { rows, autoDiscover: value.autoDiscover !== false };
 }
 
 export function setTelemetryRowVisibility(
@@ -48,6 +49,7 @@ export function setTelemetryRowVisibility(
 	visible: boolean,
 ): TelemetrySettings {
 	return {
+		...settings,
 		rows: settings.rows.map((row) => row.id === id ? { ...row, visible } : row),
 	};
 }
@@ -71,18 +73,18 @@ export function addTelemetryTopic(
 			visible: true,
 		}];
 	});
-	return { rows: [...settings.rows, ...additions].slice(0, MAX_SAVED_ROWS) };
+	return { ...settings, rows: [...settings.rows, ...additions].slice(0, MAX_SAVED_ROWS) };
 }
 
 export function removeTelemetryRow(settings: TelemetrySettings, id: string): TelemetrySettings {
-	return { rows: settings.rows.filter((row) => row.id !== id) };
+	return { ...settings, rows: settings.rows.filter((row) => row.id !== id) };
 }
 
 export function readTelemetrySettings(key = TELEMETRY_SETTINGS_KEY): TelemetrySettings {
 	try {
 		return parseTelemetrySettings(JSON.parse(localStorage.getItem(key) ?? "null"));
 	} catch {
-		return { rows: [] };
+		return { ...DEFAULT_TELEMETRY_SETTINGS };
 	}
 }
 

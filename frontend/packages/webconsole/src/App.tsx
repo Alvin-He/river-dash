@@ -46,8 +46,8 @@ type ProviderSelection = {
 	dispose?: () => void;
 };
 
-function DashboardPage({ role, provider, onSignOut, signingOut, signOutError }: { role: AccessRole; provider: ProviderSelection; onSignOut: () => void; signingOut: boolean; signOutError: string }) {
-	const [isLocked, setLayoutLocked] = useState(true);
+function DashboardPage({ role, provider, onSignOut, onOpenConnection, signingOut, signOutError }: { role: AccessRole; provider: ProviderSelection; onSignOut: () => void; onOpenConnection: () => void; signingOut: boolean; signOutError: string }) {
+	const [isLocked, setLayoutLocked] = useState(false);
 	const isOperator = role === "operator";
 	const [resetSequence, setResetSequence] = useState(0);
 	const consoleRef = useRef<HTMLElement>(null);
@@ -287,6 +287,7 @@ function DashboardPage({ role, provider, onSignOut, signingOut, signOutError }: 
 						onToggleLock={() => setLayoutLocked((locked) => !locked)}
 						onResetLayout={() => setResetSequence((value) => value + 1)}
 						onManageAccounts={isOperator ? () => setManagingAccounts(true) : undefined}
+						onOpenConnection={isOperator ? onOpenConnection : undefined}
 						onSignOut={!isOperator ? onSignOut : undefined}
 						signingOut={signingOut}
 						shortcutEnabled={!managingAccounts}
@@ -404,7 +405,7 @@ function App() {
 		onOpenDashboard={() => reloadIntoProvider("live")}
 		onOpenDemo={() => reloadIntoProvider("demo")}
 	/>;
-	return <DashboardPage key={`${authStatus}-${provider.kind}`} role={authStatus} provider={provider} onSignOut={handleSignOut} signingOut={signingOut} signOutError={signOutError} />;
+	return <DashboardPage key={`${authStatus}-${provider.kind}`} role={authStatus} provider={provider} onSignOut={handleSignOut} onOpenConnection={() => window.location.reload()} signingOut={signingOut} signOutError={signOutError} />;
 }
 
 export default App;

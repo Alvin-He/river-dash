@@ -21,6 +21,7 @@ export interface ConsoleMenuProps {
 	onToggleLock?: () => void;
 	onResetLayout?: () => void;
 	onManageAccounts?: () => void;
+	onOpenConnection?: () => void;
 	onSignOut?: () => void;
 	accessRole?: "operator" | "viewer";
 	statusLabel?: string;
@@ -51,6 +52,7 @@ export function ConsoleMenu({
 	onToggleLock,
 	onResetLayout,
 	onManageAccounts,
+	onOpenConnection,
 	onSignOut,
 	accessRole,
 	statusLabel,
@@ -222,6 +224,15 @@ export function ConsoleMenu({
 						>
 							{isFullscreen ? "Exit full screen" : "Full screen"}
 						</button>
+						{onOpenConnection && (
+							<button
+								type="button"
+								className={styles.item}
+								onClick={() => runAction(onOpenConnection)}
+							>
+								Open connection screen
+							</button>
+						)}
 					</div>
 
 					{canManageModules && (

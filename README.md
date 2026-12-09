@@ -18,6 +18,10 @@ npm install
 npx playwright install chromium
 npm test
 # Browser UI tests are separate: npm run test:ui -w @river-dash/webconsole
+
+# backend tests
+cd ../backend
+cargo test
 ```
 
 Run controller-only tests with `npm run test:controller -w @river-dash/webconsole`, or browser UI tests with `npm run test:ui -w @river-dash/webconsole` (from `frontend`). The tests use a local simulated stand only; **no hardware commands are sent**.

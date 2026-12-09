@@ -139,6 +139,19 @@
 	margin-bottom: 7px;
 }
 
+.autoDiscoverToggle {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 0 0 7px;
+	color: var(--color-text-secondary);
+	font: 0.66rem sans-serif;
+}
+
+.autoDiscoverToggle input {
+	accent-color: #ed9236;
+}
+
 .channelsList {
 	min-height: 0;
 	overflow-y: auto;

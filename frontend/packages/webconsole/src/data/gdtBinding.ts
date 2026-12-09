@@ -1,13 +1,22 @@
 import type { TopicInfo } from "@river-dash/global-data-source/global_data_table";
+import { DataTypes } from "@river-dash/global-data-source/literals";
 import {
 	ADT,
 	Enum,
 	Group,
+	F32,
+	F64,
+	I16,
+	I32,
+	I64,
 	Message,
 	NumberBigInteger,
 	NumberDecimal,
 	NumberNorInteger,
 	Record as GdtRecord,
+	U16,
+	U32,
+	U64,
 	type Any,
 } from "@river-dash/global-data-source/types";
 
@@ -92,8 +101,11 @@ export function gdtChannelIdForBinding(binding: GdtTopicBinding): string | undef
 	return id;
 }
 
-function isNumber(value: Any): value is NumberDecimal | NumberNorInteger | NumberBigInteger {
-	return value instanceof NumberDecimal || value instanceof NumberNorInteger || value instanceof NumberBigInteger;
+function isNumber(value: Any): value is F32 | F64 | I16 | I32 | I64 | U16 | U32 | U64 {
+	const type = (value.constructor as { readonly TYPE?: string }).TYPE;
+	return type === DataTypes.F32 || type === DataTypes.F64 ||
+		type === DataTypes.I16 || type === DataTypes.I32 || type === DataTypes.I64 ||
+		type === DataTypes.U16 || type === DataTypes.U32 || type === DataTypes.U64;
 }
 
 /** Convert a received declaration into its serializable schema counterpart. */
@@ -123,6 +135,38 @@ export function schemaFromDeclaration(declaration: Any): GdtSchema {
 			})),
 		};
 	return { kind: "message" };
+}
+
+/** List only fields whose declarations have one of the supported numeric GDT TYPEs. */
+export function listNumericGdtFields(declaration: Any): readonly GdtSelectableField[] {
+	const fields: GdtSelectableField[] = [];
+	const visit = (
+		value: Any,
+		path: readonly GdtPathSegment[],
+		label: string,
+	): void => {
+		if (isNumber(value)) {
+			fields.push({ path, pathKey: gdtPathKey(path), label: label || "Value", kind: "number" });
+			return;
+		}
+		if (value instanceof GdtRecord || value instanceof Group) {
+			Array.from(value, ({ name, value: child }, index) => {
+				visit(child, [...path, { kind: "field", index }], label ? `${label} / ${name}` : name);
+			});
+			return;
+		}
+		if (value instanceof ADT) {
+			value.get_variants().forEach((variant) => {
+				visit(
+					variant.value,
+					[...path, { kind: "variant", discriminant: variant.discriminant }],
+					label ? `${label} / ${variant.name}` : variant.name,
+				);
+			});
+		}
+	};
+	visit(declaration, [], "");
+	return fields;
 }
 
 export function gdtSchemasMatch(expected: GdtSchema, actualDeclaration: Any): boolean {

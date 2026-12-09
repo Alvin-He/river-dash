@@ -37,12 +37,62 @@ import type { GraphSettings, ChannelDisplaySettings } from "./graphSettings";
 import styles from "./TimeSeriesGraphModule.module.css";
 import type { GraphLineStyle, GraphSeries } from "./types";
 import { TELEMETRY_GDT_FIELD_MIME } from "../telemetry/channelDrag";
-import { getGdtTopicCatalog, subscribeToGdtTopicCatalog } from "@river-dash/global-data-source/topic_subscription";
-import type { TopicInfo } from "@river-dash/global-data-source/global_data_table";
+import { getGdtTopicCatalog } from "@river-dash/global-data-source/topic_subscription";
+import { DataTypes } from "@river-dash/global-data-source/literals";
 import { GdtTopicBinding } from "../../components/GdtTopicBinding/GdtTopicBinding";
 import type { GdtTopicBinding as GdtTopicBindingConfig } from "../../data/gdtBinding";
 import { gdtChannelIdForBinding, listSchemaFields, parseGdtTopicBinding, schemaFromDeclaration } from "../../data/gdtBinding";
 import { useGdtGraphLines } from "./useGdtGraphLines";
+
+const MAX_AUTO_DISCOVERED_LINES = 5;
+const NUMERIC_GDT_TYPES = new Set<string>([
+	DataTypes.U16, DataTypes.U32, DataTypes.U64,
+	DataTypes.I16, DataTypes.I32, DataTypes.I64,
+	DataTypes.F32, DataTypes.F64,
+]);
+
+/** Take one GDT catalog snapshot when a graph is created and save its initial lines. */
+function readInitialGraphSettings(storageKey?: string): GraphSettings {
+	const catalog = getGdtTopicCatalog();
+	const settings = readGraphSettings(undefined, storageKey);
+	if (settings.gdtDiscoveryComplete) return settings;
+	const existingAutoCount = settings.gdtLines.filter((line) => line.id.startsWith("discovered:")).length;
+	const remainingAutoSlots = Math.max(0, Math.min(
+		MAX_AUTO_DISCOVERED_LINES - existingAutoCount,
+		128 - settings.gdtLines.length,
+	));
+	if (remainingAutoSlots === 0) return { ...settings, gdtDiscoveryComplete: true };
+
+	const existingChannels = new Set(settings.gdtLines.flatMap((line) =>
+		line.binding ? [gdtChannelIdForBinding(line.binding)].filter((id): id is string => id !== undefined) : [],
+	));
+	const discoveredLines = catalog.flatMap((topic) => {
+		if (/command.*response|response.*command/i.test(topic.name) || !NUMERIC_GDT_TYPES.has(topic.type)) return [];
+		const manualSchema = schemaFromDeclaration(topic.declaration);
+		return [{
+			id: `discovered:${topic.name}`,
+			binding: { topicName: topic.name, fieldPath: [], manualSchema, unit: "" },
+		}];
+	});
+
+	let additionsCount = 0;
+	const additions = discoveredLines.flatMap((line) => {
+		const channelId = gdtChannelIdForBinding(line.binding);
+		if (additionsCount >= remainingAutoSlots ||
+			!channelId || existingChannels.has(channelId)) return [];
+		existingChannels.add(channelId);
+		additionsCount += 1;
+		return [line];
+	});
+	return {
+		...settings,
+		gdtDiscoveryComplete: true,
+		gdtLines: [...settings.gdtLines, ...additions],
+		attachedChannels: settings.attachedChannels === null
+			? null
+			: [...new Set([...settings.attachedChannels, ...additions.map((line) => `gdt-line:${line.id}`)])],
+	};
+}
 
 interface TimeSeriesGraphModuleProps {
 	origin: DataOrigin;
@@ -123,10 +173,7 @@ export const TimeSeriesGraphModule = forwardRef<
 	},
 	ref,
 ) {
-	const [settings, setSettings] = useState<GraphSettings>(() =>
-		readGraphSettings(undefined, storageKey),
-	);
-	const [topicCatalog, setTopicCatalog] = useState<readonly TopicInfo[]>(() => getGdtTopicCatalog());
+	const [settings, setSettings] = useState<GraphSettings>(() => readInitialGraphSettings(storageKey));
 	const settingsId = useId();
 	const [settingsOpen, setSettingsOpen] = useState(false);
 	const [dragHover, setDragHover] = useState(false);
@@ -153,41 +200,9 @@ export const TimeSeriesGraphModule = forwardRef<
 		[settings, storageKey],
 	);
 
-	useEffect(() => subscribeToGdtTopicCatalog(setTopicCatalog), []);
-	const discoveredLines = useMemo(() => topicCatalog.flatMap((topic) => {
-		const manualSchema = schemaFromDeclaration(topic.declaration);
-		return listSchemaFields(manualSchema)
-			.filter((field) => field.kind === "number")
-			.map((field) => ({
-				id: `discovered:${topic.name}:${field.pathKey}`,
-				binding: { topicName: topic.name, fieldPath: field.path, manualSchema, unit: "" },
-			}));
-	}), [topicCatalog]);
-	const graphLines = useMemo(() => {
-		const configuredChannelIds = new Set(settings.gdtLines.flatMap((line) =>
-			line.binding ? [gdtChannelIdForBinding(line.binding)].filter((id): id is string => id !== undefined) : [],
-		));
-		return [
-			...settings.gdtLines,
-			...discoveredLines.filter((line) => {
-				const channelId = gdtChannelIdForBinding(line.binding);
-				return !channelId || !configuredChannelIds.has(channelId);
-			}),
-		];
-	}, [settings.gdtLines, discoveredLines]);
-	const discoveredLineIds = useMemo(() => new Set(discoveredLines.map((line) => line.id)), [discoveredLines]);
-	const { series: gdtSeries } = useGdtGraphLines(graphLines);
+	const { series: gdtSeries } = useGdtGraphLines(settings.gdtLines);
 	const availableSeries = gdtSeries;
-	const discoveredWithValues = useMemo(() => gdtSeries
-		.filter((series) => discoveredLineIds.has(series.channel.slice("gdt-line:".length)))
-		.filter((series) => series.points.length > 0 && settings.channels[series.channel]?.visible !== false)
-		.map((series) => series.channel), [gdtSeries, discoveredLineIds, settings.channels]);
-	const plotSettings = useMemo(() => settings.attachedChannels === null || discoveredWithValues.length === 0
-		? settings
-		: {
-			...settings,
-			attachedChannels: [...new Set([...settings.attachedChannels, ...discoveredWithValues])],
-		}, [settings, discoveredWithValues]);
+	const plotSettings = settings;
 	const latestSampleTime = getLatestSampleTime(availableSeries);
 	const latestTimestamp = latestSampleTime ?? 0;
 	const viewEnd =
@@ -257,11 +272,14 @@ export const TimeSeriesGraphModule = forwardRef<
 			if (selectedChannelId && current.gdtLines.some((line) =>
 				line.id !== lineId && line.binding && gdtChannelIdForBinding(line.binding) === selectedChannelId,
 			)) return current;
+			const hasLine = current.gdtLines.some((line) => line.id === lineId);
 			return {
 				...current,
-				gdtLines: current.gdtLines.map((line) => line.id === lineId
-					? { id: line.id, ...(binding ? { binding } : {}) }
-					: line),
+				gdtLines: (hasLine
+					? current.gdtLines.map((line) => line.id === lineId
+						? { id: line.id, ...(binding ? { binding } : {}) }
+						: line)
+					: [{ id: lineId, ...(binding ? { binding } : {}) }, ...current.gdtLines]).slice(0, 128),
 				attachedChannels: current.attachedChannels === null
 					? null
 					: binding
@@ -745,9 +763,8 @@ export const TimeSeriesGraphModule = forwardRef<
 									</button>
 								</div>
 								<div className={styles.measurements}>
-									{graphLines.map((line, lineIndex) => {
+									{settings.gdtLines.map((line, lineIndex) => {
 										const channel = `gdt-line:${line.id}`;
-										const discovered = discoveredLineIds.has(line.id);
 										const boundSeries = gdtSeries.find((entry) => entry.channel === channel);
 										const current: GraphSeries = boundSeries ?? {
 											channel,
@@ -774,16 +791,12 @@ export const TimeSeriesGraphModule = forwardRef<
 													/>
 												</label>
 												<div className={styles.gdtTopicCell}>
-													{discovered && line.binding ? (
-														<span>{line.binding.topicName} · {listSchemaFields(line.binding.manualSchema).find((field) => JSON.stringify(field.path) === JSON.stringify(line.binding?.fieldPath))?.label ?? "Value"}</span>
-													) : (
-														<GdtTopicBinding
-															label="GDT field"
-															binding={line.binding}
-															numericOnly
-															onChange={(binding) => setGdtLineBinding(line.id, binding)}
-														/>
-													)}
+												<GdtTopicBinding
+													label="GDT field"
+													binding={line.binding}
+													numericOnly
+													onChange={(binding) => setGdtLineBinding(line.id, binding)}
+												/>
 												</div>
 												<label className={styles.inlineField}>
 													Color
@@ -795,7 +808,7 @@ export const TimeSeriesGraphModule = forwardRef<
 														{LINE_STYLES.map((lineStyle) => <option key={lineStyle.value} value={lineStyle.value}>{lineStyle.label}</option>)}
 													</select>
 												</label>
-												{!discovered && <button type="button" aria-label={`Remove ${boundSeries?.displayName ?? "GDT line"}`} onClick={() => removeGdtLine(line.id)}>×</button>}
+													<button type="button" aria-label={`Remove ${boundSeries?.displayName ?? "GDT line"}`} onClick={() => removeGdtLine(line.id)}>×</button>
 											</div>
 										);
 									})}

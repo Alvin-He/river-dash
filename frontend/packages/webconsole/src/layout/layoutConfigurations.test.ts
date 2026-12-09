@@ -172,6 +172,7 @@ describe("layout configurations", () => {
 		const withTelemetry = {
 			...older,
 			telemetrySettings: {
+				autoDiscover: true,
 				rows: [{
 					id: "pressure-row",
 					visible: true,
@@ -203,7 +204,7 @@ describe("layout configurations", () => {
 				...older,
 				telemetrySettings: { rows: [{ id: "bad", binding: { topicName: "" } }] },
 			})?.telemetrySettings,
-		).toEqual({ rows: [] });
+		).toEqual({ rows: [], autoDiscover: true });
 	});
 
 	it("round-trips an intentionally empty dashboard", () => {

@@ -10,6 +10,7 @@ async function openDashboard(
 	);
 	await page.route("**/api/configs", (route) => route.fulfill({ json: [] }));
 	await page.goto("/");
+	await page.getByRole("button", { name: "Open live dashboard" }).click();
 	await expect(page.getByRole("region", { name: "Status bar" })).toBeVisible();
 }
 
@@ -27,6 +28,7 @@ test("status bar docks horizontally, disappears and restores with either shortcu
 	await page.getByRole("button", { name: /Dock at top/ }).click();
 	await expect(bar).toHaveAttribute("data-position", "top");
 	await page.reload();
+	await page.getByRole("button", { name: "Open live dashboard" }).click();
 	await expect(page.getByRole("region", { name: "Status bar" })).toHaveAttribute("data-position", "top");
 	await expect(page.getByRole("region", { name: "Status bar" })).toBeVisible();
 	const top = await bar.boundingBox();
@@ -50,7 +52,7 @@ test("viewer can recover menu, inspect status, and lock or unlock layout", async
 }) => {
 	await openDashboard(page, "viewer");
 	const bar = page.getByRole("region", { name: "Status bar" });
-	await expect(bar.getByText("Stand: Simulation", { exact: true })).toBeVisible();
+	await expect(bar.getByText("Stand: Unknown", { exact: true })).toBeVisible();
 	await bar.getByRole("button", { name: /Status details:/ }).click();
 	await expect(
 		page.getByRole("region", { name: "Status details" }),

@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { GDT } from "@river-dash/global-data-source";
 import { TopicOpenMode } from "@river-dash/global-data-source/literals";
 import { Message } from "@river-dash/global-data-source/types";
@@ -56,10 +56,7 @@ function EndpointControl({ label, topic, storageKey, address, connected }: {
 	const [value, setValue] = useState(() => address || readSavedAddress(storageKey));
 	const [edited, setEdited] = useState(false);
 	const [error, setError] = useState("");
-
-	useEffect(() => {
-		if (!edited && address) setValue(address);
-	}, [address, edited]);
+	const displayedValue = edited ? value : address || value;
 
 	function updateValue(next: string) {
 		setValue(next);
@@ -75,7 +72,8 @@ function EndpointControl({ label, topic, storageKey, address, connected }: {
 			return;
 		}
 		try {
-			result.value.write_data(new Message(value));
+			result.value.write_data(new Message(displayedValue));
+			setValue(displayedValue);
 			setError("");
 			setEdited(false);
 		} catch (cause) {
@@ -97,7 +95,7 @@ function EndpointControl({ label, topic, storageKey, address, connected }: {
 					id={`${topic}-address`}
 					className={styles.address}
 					aria-label={`${label} address`}
-					value={value}
+					value={displayedValue}
 					onChange={(event) => updateValue(event.currentTarget.value)}
 					autoComplete="off"
 					spellCheck={false}
