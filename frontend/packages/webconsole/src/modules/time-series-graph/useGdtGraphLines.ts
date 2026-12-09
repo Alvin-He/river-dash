@@ -7,13 +7,16 @@ import { GRAPH_PALETTE, type GdtGraphLine } from "./graphSettings";
 const MAX_POINTS = 3601;
 const HISTORY_MS = 3_600_000;
 
-function appendPoint(previous: readonly GraphPoint[], point: GraphPoint): GraphPoint[] {
+export function appendPoint(previous: readonly GraphPoint[], point: GraphPoint, resume = false): GraphPoint[] {
 	const last = previous.at(-1);
+	if (resume && last && point.timestamp <= last.timestamp) return [point];
 	if (last && point.timestamp < last.timestamp) return [...previous];
+	const next = last && (resume || (last.timestamp === point.timestamp && last.breakBefore))
+		? { ...point, breakBefore: true } : point;
 	const base = last?.timestamp === point.timestamp ? previous.slice(0, -1) : previous;
 	return [
 		...base.filter((entry) => entry.timestamp >= point.timestamp - HISTORY_MS).slice(-(MAX_POINTS - 1)),
-		point,
+		next,
 	];
 }
 
@@ -35,26 +38,34 @@ export function useGdtGraphLines(lines: readonly GdtGraphLine[]): {
 	useEffect(() => {
 		const configuredLines = JSON.parse(configKey) as GdtGraphLine[];
 		const histories = new Map<string, GraphPoint[]>();
+		const gaps = new Set<string>();
 		const unsubscribers = configuredLines.flatMap((line) => {
 			const binding = line.binding;
 			if (!binding) return [];
 			return [subscribeToGdtTopic(binding.topicName, (state) => {
+				let status: string = state.status;
+				let points: GraphPoint[] | undefined;
+				if (state.status === "ready") {
+					if (!gdtSchemasMatch(binding.manualSchema, state.info.declaration)) {
+						status = "schema-mismatch";
+					} else {
+						const field = getGdtFieldValue(state.info, state.data, binding.fieldPath);
+						if (field?.kind === "number" && typeof field.value === "number") {
+							const point = { timestamp: state.timestamp.epochMilliseconds, value: field.value };
+							points = appendPoint(histories.get(line.id) ?? [], point, gaps.delete(line.id));
+							histories.set(line.id, points);
+						} else status = "unavailable";
+					}
+				}
+				if (status !== "ready" && histories.has(line.id)) gaps.add(line.id);
 				setLiveState((current) => {
 					const base = current.configKey === configKey
-						? current
-						: { configKey, series: {}, statuses: {} };
-					const statuses = { ...base.statuses, [line.id]: state.status };
-					if (state.status !== "ready") return { ...base, statuses };
-					if (!gdtSchemasMatch(binding.manualSchema, state.info.declaration)) {
-						statuses[line.id] = "schema-mismatch";
-						return { ...base, statuses };
-					}
-					const field = getGdtFieldValue(state.info, state.data, binding.fieldPath);
-					if (field?.kind !== "number" || typeof field.value !== "number") return { ...base, statuses };
-					const point = { timestamp: state.timestamp.epochMilliseconds, value: field.value };
-					const points = appendPoint(histories.get(line.id) ?? [], point);
-					histories.set(line.id, points);
-					return { ...base, statuses, series: { ...base.series, [line.id]: points } };
+						? current : { configKey, series: {}, statuses: {} };
+					return {
+						...base,
+						statuses: { ...base.statuses, [line.id]: status },
+						series: points ? { ...base.series, [line.id]: points } : base.series,
+					};
 				});
 			})];
 		});

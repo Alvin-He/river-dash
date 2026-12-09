@@ -372,11 +372,18 @@ test("GDT integration filters local/writable topics and records only accepted re
 		transport.disconnect();
 		await settle();
 		const disconnected = provider.getSnapshot();
-		assert.equal(disconnected.channels[0].freshness?.availability, "not-received");
+		assert.equal(disconnected.channels[0].freshness?.availability, "unavailable");
+		assert.equal(toTelemetryReadings(disconnected)[0].value, "—");
 		assert.deepEqual(
 			toGraphSeries(disconnected)[0].points.map((point) => point.value),
 			[0, 7],
 		);
+		declare("remote", "R");
+		update("remote", { decimal: 8 }, "3000000000");
+		await settle();
+		const resumed = toGraphSeries(provider.getSnapshot())[0].points;
+		assert.deepEqual(resumed.map((point) => point.value), [0, 7, 8]);
+		assert.equal(resumed.at(-1)?.breakBefore, true);
 		assert.equal(transport.writes, 0);
 	} finally {
 		stop();

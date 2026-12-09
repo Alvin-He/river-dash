@@ -26,35 +26,20 @@ export function useGdtTelemetryRows(rows: readonly TelemetryDisplayRow[]) {
 		const unsubscribers = configuredRows.map((row) => subscribeToGdtTopic(
 			row.binding.topicName,
 			(state) => {
-				setSnapshot((current) => {
-					const base = current.configKey === configKey
-						? current.values
-						: Object.fromEntries(configuredRows.map(({ id }) => [id, { status: "waiting" } satisfies GdtTelemetryRowValue]));
-					if (state.status !== "ready") {
-						return {
-							configKey,
-							values: {
-								...base,
-								[row.id]: { ...base[row.id], status: state.status },
-							},
-						};
-					}
+				let next: GdtTelemetryRowValue = { status: state.status };
+				if (state.status === "ready") {
 					if (!gdtSchemasMatch(row.binding.manualSchema, state.info.declaration)) {
-						return { configKey, values: { ...base, [row.id]: { status: "schema-mismatch" } } };
+						next = { status: "schema-mismatch" };
+					} else {
+						const field = getGdtFieldValue(state.info, state.data, row.binding.fieldPath);
+						next = field?.value !== undefined ? {
+							status: "ready", value: field.value, kind: field.kind, receivedAtMs: Date.now(),
+						} : { status: "unavailable" };
 					}
-					const field = getGdtFieldValue(state.info, state.data, row.binding.fieldPath);
-					return {
-						configKey,
-						values: {
-							...base,
-							[row.id]: {
-								status: "ready",
-								...(field?.value !== undefined ? { value: field.value } : {}),
-								...(field ? { kind: field.kind } : {}),
-								receivedAtMs: Date.now(),
-							},
-						},
-					};
+				}
+				setSnapshot((current) => {
+					const base = current.configKey === configKey ? current.values : {};
+					return { configKey, values: { ...base, [row.id]: next } };
 				});
 			},
 		));

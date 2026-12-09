@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { parseBackendLog, parseConnectionReport, standConnection, messageString, pendingSummary } from "./statusModel";
+import { parseConnectionReport, standConnection, pendingSummary } from "./statusModel";
+import { parseBackendLog, messageString } from "../../data/nileMessages";
 
 describe("backend status model", () => {
 	it("parses exact NILE error and critical strings", () => {

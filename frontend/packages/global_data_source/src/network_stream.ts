@@ -202,6 +202,13 @@ export class NetworkTopicStream<T extends Transport> {
 		return ok(null);
 	}
 
+	/** Resolve when the transport accepts the message, not when the peer acknowledges it. */
+	public async send_message_checked(msg: NetworkStreamMessage): Promise<void> {
+		const serialized = JSON.stringify(msg.network_serialize_declare());
+		const result = await this.m_transport.send_data(serialized);
+		if (result.isErr()) throw new globalThis.Error(result.error);
+	}
+
 	public set_on_msg(cb: StreamMsgCallback | undefined) {
 		this.m_msg_cb = cb;
 	}
@@ -238,6 +245,7 @@ export class NetworkTopicStream<T extends Transport> {
 		let msgs: string[] = [];
 		while (!abort_controller.signal.aborted) {
 			for (const msg of msgs) {
+				if (abort_controller.signal.aborted) return;
 				let deserialized: unknown;
 				try {
 					deserialized = JSON.parse(msg) as unknown;

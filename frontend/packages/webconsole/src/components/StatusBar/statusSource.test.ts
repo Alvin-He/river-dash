@@ -3,7 +3,8 @@ import { err, ok, type Result } from "neverthrow";
 import { GlobalDataTable, REMOTE_TOPIC_CHANGED, REMOTE_STREAM_DISCONNECTED } from "@river-dash/global-data-source";
 import { NetworkTopicStream, type Transport } from "@river-dash/global-data-source/network_stream";
 import { createPendingCommandSource, COMMAND_TOPIC, RESPONSE_TOPIC } from "../../data/pendingCommandTracker";
-import { createStatusSource, STREAM_ALIVE_TOPIC, COMMAND_ALIVE_TOPIC, LOG_TOPIC } from "./statusSource";
+import { createStatusSource } from "../../data/statusSource";
+import { STREAM_ALIVE_TOPIC, COMMAND_ALIVE_TOPIC, LOG_TOPIC } from "../../data/standConnectionTopics";
 import { standConnection } from "./statusModel";
 
 /** Delivers backend-format frames through the real GDT decoder without hardware. */
@@ -116,6 +117,7 @@ it("clears connection reports on transport loss and preserves the latest qualify
 		f.declare(COMMAND_ALIVE_TOPIC, "U32");
 		f.update(STREAM_ALIVE_TOPIC, { int: 1 });
 		f.update(COMMAND_ALIVE_TOPIC, { int: 1 });
+		f.declare(LOG_TOPIC, "Message", "RWM");
 		f.update(LOG_TOPIC, { str: "3\u00b5s [CRT] <Stand> Test critical\n" });
 		await f.settle();
 		expect(f.connected()).toBe(true);

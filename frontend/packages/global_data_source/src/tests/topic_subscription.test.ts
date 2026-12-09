@@ -90,7 +90,7 @@ describe("subscribeToGdtTopic", () => {
 		unsubscribe();
 	});
 
-	test("reports disconnect and resumes on the next topic update", () => {
+	test("local topics remain available across a remote disconnect", () => {
 		const table = createTable();
 		const states: string[] = [];
 		const unsubscribe = subscribeToGdtTopic(
@@ -108,7 +108,7 @@ describe("subscribeToGdtTopic", () => {
 
 		table.dispatchEvent(new Event(REMOTE_STREAM_DISCONNECTED));
 		writer.write_data(F32.from(3)._unsafeUnwrap());
-		expect(states).toEqual(["missing", "ready", "disconnected", "ready"]);
+		expect(states).toEqual(["missing", "ready", "ready"]);
 		unsubscribe();
 	});
 

@@ -42,11 +42,13 @@ export function subscribeToGdtTopicCatalog(
 		if (active) onChange(getGdtTopicCatalog(table));
 	};
 	const removeDeclared = EventTopicDeclared.add_listener_to(table, update);
+	table.addEventListener(REMOTE_STREAM_DISCONNECTED, update);
 	update();
 	return () => {
 		if (!active) return;
 		active = false;
 		removeDeclared();
+		table.removeEventListener(REMOTE_STREAM_DISCONNECTED, update);
 	};
 }
 
@@ -65,10 +67,16 @@ export function subscribeToGdtTopic(
 	let activeInfo: TopicInfo | undefined;
 	let activeTopic: TopicRead<Any> | undefined;
 	let removeUpdateListener: (() => void) | undefined;
-	let disconnected = false;
+	let lastUnavailable: GdtTopicState | undefined;
 
 	function emit(state: GdtTopicState) {
-		if (active) onChange(state);
+		if (!active) return;
+		if (state.status !== "ready") {
+			if (lastUnavailable?.status === state.status &&
+				("info" in state ? "info" in lastUnavailable && lastUnavailable.info === state.info : true)) return;
+			lastUnavailable = state;
+		} else lastUnavailable = undefined;
+		onChange(state);
 	}
 
 	function detachTopic() {
@@ -80,16 +88,19 @@ export function subscribeToGdtTopic(
 
 	function refresh() {
 		if (!active) return;
+		const remote = table.get_remote_topic(name);
+		if (remote?.disconnected) {
+			detachTopic();
+			emit({ status: "disconnected", info: remote.info });
+			return;
+		}
 		const info = table.get_all_topics().get(name);
 		if (!info) {
 			detachTopic();
 			emit({ status: "missing" });
 			return;
 		}
-		if (activeTopic && activeInfo === info) {
-			if (disconnected) emit({ status: "disconnected", info });
-			return;
-		}
+		if (activeTopic && activeInfo === info) return;
 
 		detachTopic();
 		activeInfo = info;
@@ -101,10 +112,8 @@ export function subscribeToGdtTopic(
 
 		const topic = result.value;
 		activeTopic = topic;
-		disconnected = false;
 		removeUpdateListener = EventTopicUpdate.add_listener_to(topic, (event) => {
 			if (activeTopic !== topic || !active) return;
-			disconnected = false;
 			emit({
 				status: "ready",
 				info,
@@ -127,11 +136,7 @@ export function subscribeToGdtTopic(
 		if ((event as EventTopicInitialized).m_info.name === name) refresh();
 	};
 	const onRemoteChange = () => refresh();
-	const onDisconnect = () => {
-		if (!activeInfo || !activeTopic) return;
-		disconnected = true;
-		emit({ status: "disconnected", info: activeInfo });
-	};
+	const onDisconnect = () => refresh();
 
 	// Attach catalog listeners before reading the catalog to avoid a missed
 	// declaration or initialization between the lookup and listener setup.

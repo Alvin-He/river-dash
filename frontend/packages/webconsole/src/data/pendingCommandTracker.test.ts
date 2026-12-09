@@ -1,3 +1,4 @@
+import { ADT, Enum, Group, Message, U32 } from "@river-dash/global-data-source/types";
 import { describe, expect, it } from "vitest";
 import { COMMAND_TOPIC, RESPONSE_TOPIC, createPendingCommandSource, parseCommandRequest, terminalResponseId } from "./pendingCommandTracker";
 
@@ -27,10 +28,20 @@ function fixture() {
 
 describe("pending command observation", () => {
 	it("decodes actual NILE request and response Group payloads", () => {
-		expect(parseCommandRequest(request("a"))).toEqual({ id: "a", label: "Safe" });
-		expect(parseCommandRequest(request("b", 7, { variant: 1 }))).toEqual({ id: "b", label: "Oxidizer run: Close" });
-		expect(parseCommandRequest(request("c", 2, { variant: 0 }))).toEqual({ id: "c", label: "Fuel pressure: Open" });
-		expect(parseCommandRequest(request("ping", 9, { str: "" }))).toEqual({ id: "ping", label: "Ping" });
+		const action = new Enum();
+		action.associate(-7, "Open").associate(11, "Closed");
+		const commands = new ADT();
+		commands.associate(14, "Safe", U32.from(0)._unsafeUnwrap(), U32.TYPE)
+			.associate(27, "Valve_Ox_Run", action, Enum.TYPE)
+			.associate(2, "Valve_Fuel_Pressure", action, Enum.TYPE)
+			.associate(60, "Valve_Ox_Pressure", action, Enum.TYPE)
+			.associate(9, "Ping", new Message(""), Message.TYPE);
+		const declaration = new Group().add_value(new Message(""), "id", Message.TYPE).add_value(commands, "command", ADT.TYPE);
+		expect(parseCommandRequest(request("a", 14), declaration)).toEqual({ id: "a", label: "Safe" });
+		expect(parseCommandRequest(request("b", 27, { variant: 11 }), declaration)).toEqual({ id: "b", label: "Oxidizer run: Close" });
+		expect(parseCommandRequest(request("c", 2, { variant: -7 }), declaration)).toEqual({ id: "c", label: "Fuel pressure: Open" });
+		expect(parseCommandRequest(request("ping", 9, { str: "" }), declaration)).toEqual({ id: "ping", label: "Ping" });
+		expect(parseCommandRequest(request("unknown", 7))).toEqual({ id: "unknown", label: "Command variant 7" });
 		expect(terminalResponseId(response("b", 502))).toBe("b");
 	});
 	it("starts unavailable, then tracks multiple identical requests independently", () => {

@@ -23,29 +23,29 @@ export type CommandActivity =
 			id: string;
 			kind: "MODE";
 			target: OperatingMode;
-			status: "SENT" | "ACCEPTED";
+			status: "SENT" | "ACCEPTED" | "UNCERTAIN";
 	  }
 	| {
 			id: string;
 			kind: "VALVE";
 			valve: ValveId;
 			target: "OPEN" | "CLOSED";
-			status: "SENT" | "ACCEPTED";
+			status: "SENT" | "ACCEPTED" | "UNCERTAIN";
 	  }
 	| {
 			id: string;
 			kind: "FIRE";
 			timing: FireTiming;
-			status: "SENT" | "ACCEPTED";
+			status: "SENT" | "ACCEPTED" | "UNCERTAIN";
 	  };
 
 /**
- * Recent lifecycle record for a single mock request.
+ * Recent lifecycle record for a single request.
  * REPORTED means a later matching topic value was observed; it is not proof
  * of physical execution or of causal connection to the command.
  */
 export type CommandStatus =
-	"SENT" | "APPLIED" | "ACCEPTED" | "REPORTED" | "REJECTED" | "SEND_FAILED";
+	"SENT" | "APPLIED" | "ACCEPTED" | "REPORTED" | "REJECTED" | "SEND_FAILED" | "UNCERTAIN";
 
 export type CommandRecord =
 	| {
@@ -265,7 +265,7 @@ export class TopicUIController implements UIController {
 		};
 		const publish = () =>
 			this.writer.publish(TOPICS.requestedMode, { id, mode });
-		if (this.modeChangesLocal) this.publishLocally(request, publish);
+		if (this.modeChangesLocal && mode !== "SAFE") this.publishLocally(request, publish);
 		else this.sendTracked(request, publish);
 		return id;
 	}
@@ -322,32 +322,60 @@ export class TopicUIController implements UIController {
 		return this.commandIdFactory?.() ?? `${this.provider}-${this.nextCommandId++}`;
 	}
 
-	/** Register an individual request before publishing it to the mock topic. */
-	private sendTracked(request: CommandActivity, publish: () => void): void {
+	/** Register an individual request before publishing it. */
+	private sendTracked(request: CommandActivity, publish: () => void | Promise<void>): void {
 		this.pending.set(request.id, request);
-		this.updateHistory(request, "SENT", `Request published to ${this.provider} transport`);
+		this.updateHistory(request, "SENT", `Request submitted to ${this.provider} transport`);
 		this.notifyActivity();
 		try {
-			publish();
+			const result = publish();
+			if (result) void result.catch((error: unknown) => this.recordSendFailure(request, error));
 		} catch (error) {
-			this.pending.delete(request.id);
-			const reason = error instanceof Error ? error.message : String(error);
-			this.updateHistory(request, "SEND_FAILED", reason);
-			this.events.record(
-				"SYSTEM",
-				`Request could not be published: ${reason}`,
-				"error",
-				request.id,
-			);
-			this.notifyActivity();
+			this.recordSendFailure(request, error);
 			throw error;
 		}
 	}
 
+	private recordSendFailure(request: CommandActivity, error: unknown): void {
+		const current = this.pending.get(request.id);
+		if (!current || current.status === "ACCEPTED") return;
+		this.pending.delete(request.id);
+		this.valveReportsObservedBeforeResponse.delete(request.id);
+		const reason = error instanceof Error ? error.message : String(error);
+		this.updateHistory(request, "SEND_FAILED", reason);
+		this.events.record("SYSTEM", `Request could not be published: ${reason}`, "error", request.id);
+		this.notifyActivity();
+	}
+
+	/** A disconnected transport cannot establish the outcome of an outstanding request. */
+	markOutstandingUncertain(): void {
+		for (const request of this.pending.values()) {
+			if (request.status === "UNCERTAIN") continue;
+			const acknowledged = request.status === "ACCEPTED";
+			if (acknowledged) this.pending.delete(request.id);
+			else this.pending.set(request.id, { ...request, status: "UNCERTAIN" });
+			this.valveReportsObservedBeforeResponse.delete(request.id);
+			const detail = acknowledged
+				? "Response received; connection lost before a matching state report"
+				: "Connection lost before a response; not retried";
+			this.updateHistory(request, "UNCERTAIN", detail);
+			this.events.record("SYSTEM", detail, "warning", request.id);
+		}
+		this.notifyActivity();
+	}
+
 	/** Complete frontend-enforced mode selection without awaiting a backend response. */
-	private publishLocally(request: CommandActivity, publish: () => void): void {
+	private publishLocally(request: CommandActivity, publish: () => void | Promise<void>): void {
 		try {
-			publish();
+			const result = publish();
+			if (result) {
+				void result.then(() => this.updateHistory(request, "APPLIED", "Operator mode updated locally"), (error: unknown) => {
+					const detail = error instanceof Error ? error.message : String(error);
+					this.updateHistory(request, "SEND_FAILED", detail);
+					this.events.record("SYSTEM", detail, "error", request.id);
+				});
+				return;
+			}
 			this.updateHistory(
 				request,
 				"APPLIED",
@@ -372,7 +400,7 @@ export class TopicUIController implements UIController {
 			if (response.accepted) {
 				// FIRE has no reported-state topic in this mock. A response is its
 				// terminal simulator outcome, not confirmation of a real firing.
-				if (activity.kind === "FIRE") {
+				if (activity.kind === "FIRE" || (activity.kind === "MODE" && this.modeChangesLocal)) {
 					this.pending.delete(response.id);
 					this.updateHistory(activity, "ACCEPTED", response.message);
 				} else if (

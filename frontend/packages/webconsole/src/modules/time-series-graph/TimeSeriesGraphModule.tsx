@@ -1,3 +1,4 @@
+import { isStandTelemetryTopic } from "../../data/nileTelemetryTopics";
 import {
 	forwardRef,
 	useEffect,
@@ -200,7 +201,7 @@ export const TimeSeriesGraphModule = forwardRef<
 		[settings, storageKey],
 	);
 
-	const { series: gdtSeries } = useGdtGraphLines(settings.gdtLines);
+	const { series: gdtSeries, statuses: lineStatuses } = useGdtGraphLines(settings.gdtLines);
 	const availableSeries = gdtSeries;
 	const plotSettings = settings;
 	const latestSampleTime = getLatestSampleTime(availableSeries);
@@ -213,6 +214,7 @@ export const TimeSeriesGraphModule = forwardRef<
 		() => getPlottedSeries(availableSeries, plotSettings),
 		[availableSeries, plotSettings],
 	);
+	const unavailableLines = selectedSeries.filter((line) => lineStatuses[line.channel.slice("gdt-line:".length)] !== "ready").length;
 	const acceptsDraggedGdtBinding = !!draggedGdtBinding &&
 		listSchemaFields(draggedGdtBinding.manualSchema).some((field) =>
 			field.kind === "number" && JSON.stringify(field.path) === JSON.stringify(draggedGdtBinding.fieldPath),
@@ -460,6 +462,9 @@ export const TimeSeriesGraphModule = forwardRef<
 							{settings.windowSeconds}s ·{" "}
 							{frozenLatest === null ? "FOLLOW" : "PAUSED"}
 						</span>
+						{unavailableLines > 0 && (
+							<span title="Historical points remain visible when readings are unavailable">{unavailableLines} unavailable</span>
+						)}
 						{mixedUnits && (
 							<span title="Selected channels have different units and share a single Y-axis">
 								MIXED UNITS
@@ -792,6 +797,7 @@ export const TimeSeriesGraphModule = forwardRef<
 												</label>
 												<div className={styles.gdtTopicCell}>
 												<GdtTopicBinding
+													includeTopic={isStandTelemetryTopic}
 													label="GDT field"
 													binding={line.binding}
 													numericOnly

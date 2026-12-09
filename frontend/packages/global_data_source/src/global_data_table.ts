@@ -60,6 +60,8 @@ export interface RemoteTopicSample {
 export interface RemoteTopicState {
 	readonly info: TopicInfo;
 	readonly sample: RemoteTopicSample | undefined;
+	/** Historical declaration from a closed transport session. */
+	readonly disconnected?: true;
 }
 
 /** Event emitted after a remote catalog change or successful network update. */
@@ -242,6 +244,7 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 	// Name - Topic
 	private m_topic_registry = new Map<string, TopicRegistered>();
 	private m_topic_infos = new Map<string, TopicInfo>();
+	private m_disconnected_topics = new Map<string, TopicInfo>();
 
 	/**
 	 * Creates a new GlobalDataTable. Typically you don't need to call this.
@@ -286,7 +289,6 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 
 		topic_stream.set_on_receive_error(() => {
 			this.clear_remote_samples();
-			this.dispatchEvent(new Event(REMOTE_STREAM_DISCONNECTED));
 		});
 		topic_stream.start();
 	}
@@ -294,10 +296,12 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 	/** Stop this table's stream when replacing the application-wide provider. */
 	public dispose(): void {
 		this.m_topic_stream_endpoint.dispose();
+		this.clear_remote_samples();
 	}
 
 	/** Replace the transport while retaining this table and its topic registry. */
 	public replace_transport(transport: T): void {
+		this.clear_remote_samples();
 		this.m_topic_stream_endpoint.replace_transport(transport);
 	}
 
@@ -373,7 +377,6 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 		if (topic.info.mode === TopicOpenMode.ReadWrite) {
 			// attempting to open a topic for write more than once
 			if (topic.write_instances >= 1) return err(Errors.ErrTooManyOpen);
-			topic.write_instances += 1;
 		} // else Many Read Write Mode
 
 		// no data available yet
@@ -509,40 +512,64 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 		return this.m_topic_infos;
 	}
 
-	/** Remote read-only declarations, excluding all locally created topics and
-	 * writable network topics. Treat returned declarations and payloads as read-only.
-	 * Sample identity changes only when a network update is accepted.
-	 */
+	/** Read-only remote schemas and samples. Historical schemas preserve graph history. */
 	public get_remote_read_topics(): readonly RemoteTopicState[] {
-		return Array.from(this.m_topic_registry.values())
-			.filter((topic) =>
-				topic.is_remote && topic.info.mode === TopicOpenMode.Read,
-			)
+		const active = Array.from(this.m_topic_registry.values())
+			.filter((topic) => topic.is_remote && topic.info.mode === TopicOpenMode.Read)
 			.map((topic) => ({ info: topic.info, sample: topic.remote_sample }));
+		const disconnected = Array.from(this.m_disconnected_topics.values())
+			.filter((info) => info.mode === TopicOpenMode.Read)
+			.map((info): RemoteTopicState => ({ info, sample: undefined, disconnected: true }));
+		return [...active, ...disconnected];
 	}
 
-	/** Read an explicitly named remote sample, including RWM log topics.
-	 * This accessor exposes no write handle and does not change transport access.
-	 */
+	/** A remote declaration and its accepted sample, never a local write handle. */
 	public get_remote_topic(name: string): RemoteTopicState | undefined {
 		const topic = this.m_topic_registry.get(name);
-		return topic?.is_remote ? { info: topic.info, sample: topic.remote_sample } : undefined;
+		if (topic?.is_remote) return { info: topic.info, sample: topic.remote_sample };
+		const info = this.m_disconnected_topics.get(name);
+		return info ? { info, sample: undefined, disconnected: true } : undefined;
 	}
 
-	/** Clear cached live values on transport loss while preserving declarations and graph history. */
+	/** Retire remote handles on transport loss. New samples require a new declaration. */
 	public clear_remote_samples(): void {
-		let changed = false;
-		for (const topic of this.m_topic_registry.values()) {
-			if (!topic.is_remote || topic.remote_sample === undefined) continue;
-			topic.remote_sample = undefined;
-			changed = true;
+		for (const [name, topic] of this.m_topic_registry) {
+			if (!topic.is_remote) continue;
+			this.m_disconnected_topics.set(name, topic.info);
+			this.m_topic_registry.delete(name);
+			this.m_topic_infos.delete(name);
 		}
-		if (changed) this.dispatchEvent(new Event(REMOTE_TOPIC_CHANGED));
+		// All consumers observe the invalidated registry before either notification.
+		this.dispatchEvent(new Event(REMOTE_STREAM_DISCONNECTED));
+		this.dispatchEvent(new Event(REMOTE_TOPIC_CHANGED));
+	}
+
+	/** Submit a current remote writable topic without optimistic local updates.
+	 * The backend echo/report remains the source of received values.
+	 */
+	public async send_remote_update(name: string, data: Any): Promise<void> {
+		const topic = this.m_topic_registry.get(name);
+		if (!topic?.is_remote || !topic.remote_sample || topic.info.mode === TopicOpenMode.Read) {
+			throw new Error(`Remote writable topic ${name} is unavailable`);
+		}
+		const update = data.network_serialize_update();
+		// Validate against a fresh declaration so validation never mutates a report.
+		const declaration = network_deserialize_any_declare(topic.info.type, topic.info.declaration.network_serialize_declare());
+		if (declaration.isErr()) throw new Error(`Invalid declaration for ${name}: ${declaration.error}`);
+		const validation = declaration.value.network_deserialize_update(update);
+		if (validation.isErr()) throw new Error(`Invalid update for ${name}: ${validation.error}`);
+		await this.m_topic_stream_endpoint.send_message_checked(new NetworkStreamMessage(
+			name, NetworkStreamMessageType.Update,
+			zod_encode(Topic_us, { data: update, ts: Temporal.Now.instant() }),
+		));
 	}
 
 	// create a callback that sets a topic's data
 	private get_topic_data_setter(topic: TopicRegistered) {
 		return (data: Any, ts: Temporal.Instant) => {
+			if (topic.is_remote && this.m_topic_registry.get(topic.info.name) !== topic) {
+				throw new Error(`Remote topic ${topic.info.name} is no longer current`);
+			}
 			const is_uninitialized = topic.last_data_ts == undefined;
 			topic.update(data, ts);
 			if (is_uninitialized)
@@ -573,11 +600,12 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 			return;
 		}
 		const replacedRemote = existing?.is_remote;
+		const replacedDisconnected = this.m_disconnected_topics.delete(entry.info.name);
 		this.m_topic_infos.set(entry.info.name, entry.info);
 		this.m_topic_registry.set(entry.info.name, entry);
 
 		this.dispatchEvent(new EventTopicDeclared(entry.info));
-		if (entry.is_remote || replacedRemote)
+		if (entry.is_remote || replacedRemote || replacedDisconnected)
 			this.dispatchEvent(new Event(REMOTE_TOPIC_CHANGED));
 	}
 }
@@ -740,8 +768,7 @@ export function createDefaultTransport(): Transport {
 
 export const GDT = new GlobalDataTable<Transport>(new NetworkTopicStream(createDefaultTransport()));
 
-/** Replace the global transport in place, preserving topics and open handles. */
-export function setGlobalTransport(transport: Transport, clearRemoteSamples = true): void {
-	if (clearRemoteSamples) GDT.clear_remote_samples();
+/** Replace the global transport, preserving local topics only. */
+export function setGlobalTransport(transport: Transport): void {
 	GDT.replace_transport(transport);
 }

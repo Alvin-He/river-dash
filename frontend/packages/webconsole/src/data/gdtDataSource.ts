@@ -20,6 +20,7 @@ interface TopicHistory {
 	channels: readonly DataChannel[];
 	lastSourceNs?: bigint;
 	lastAcceptedReceiptMs?: number;
+	awaitingReconnectSample?: boolean;
 }
 
 const MAX_POINTS = 10_000;
@@ -70,11 +71,9 @@ function projectTopic(
 		)
 			return old;
 		const freshness: ChannelFreshness = {
-			availability: !frame
-				? "not-received"
-				: field.value === undefined || timestamp === undefined
-					? "unavailable"
-					: "last-known",
+			availability: topic.disconnected || (frame && (field.value === undefined || timestamp === undefined))
+				? "unavailable"
+				: frame ? "last-known" : "not-received",
 			...(frame ? { lastReceivedAtMs: frame.receivedAtMs } : {}),
 			sourceClock: clock,
 		};
@@ -145,17 +144,32 @@ export function createGdtDataSource(
 		for (const topic of topics) {
 			const name = topic.info.name;
 			let history = histories.get(name);
-			// A new declaration invalidates the topic history.
-			if (!history || history.state.info !== topic.info) {
+			// Retain history only across compatible declarations in a new session.
+			const reconnect = history?.state.disconnected && !topic.disconnected &&
+				history.state.info.mode === topic.info.mode &&
+				history.state.info.type === topic.info.type &&
+				JSON.stringify(history.state.info.declaration.network_serialize_declare()) ===
+					JSON.stringify(topic.info.declaration.network_serialize_declare());
+			if (!history || (history.state.info !== topic.info && !reconnect)) {
 				history = {
 					state: topic,
 					channels: [],
 				};
 				histories.set(name, history);
-			} else if (history.state.sample === topic.sample) continue;
+			} else if (!reconnect && history.state.sample === topic.sample &&
+				history.state.disconnected === topic.disconnected) continue;
+			if (topic.disconnected || reconnect) history.awaitingReconnectSample = true;
 			const sourceNs = topic.sample
 				? BigInt(topic.sample.sourceTimestampNs)
 				: undefined;
+			if (sourceNs !== undefined && history.awaitingReconnectSample) {
+				// A restarted publisher may have a different clock origin.
+				if (history.lastSourceNs !== undefined && sourceNs <= history.lastSourceNs) {
+					history.channels = [];
+					history.lastSourceNs = undefined;
+				}
+				history.awaitingReconnectSample = false;
+			}
 			if (
 				sourceNs !== undefined &&
 				history.lastSourceNs !== undefined &&

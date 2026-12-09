@@ -5,7 +5,7 @@ export const TOPICS = {
 	valveStates: "stand/valves",
 	valveRequest: "stand/valves/request",
 	commandResponse: "stand/commands/response",
-	/** Development-only request, never bridged to a physical Control::Fire. */
+	/** Controller request key; the selected provider determines how it is submitted. */
 	fireRequest: "stand/fire/request/mock",
 } as const;
 
@@ -63,5 +63,5 @@ export interface TopicReader {
 	): Unsubscribe;
 }
 export interface TopicWriter {
-	publish<T extends TopicName>(topic: T, value: TopicValues[T]): void;
+	publish<T extends TopicName>(topic: T, value: TopicValues[T]): void | Promise<void>;
 }

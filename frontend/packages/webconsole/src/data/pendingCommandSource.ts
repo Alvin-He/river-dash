@@ -29,9 +29,9 @@ export function createGdtPendingCommandSource(
 		(refresh) => {
 			const unsubscribers = [COMMAND_TOPIC, RESPONSE_TOPIC].map((name) =>
 				subscribeToGdtTopic(name, (state) => {
-					if (state.status === "missing") {
+					if (state.status === "missing" || state.status === "disconnected") {
 						states.delete(name);
-					} else if (state.status === "declared" || state.status === "disconnected") {
+					} else if (state.status === "declared") {
 						states.set(name, { info: state.info });
 					} else {
 						states.set(name, {

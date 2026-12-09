@@ -132,3 +132,15 @@
 	outline: 2px solid var(--color-accent);
 	outline-offset: 3px;
 }
+
+.report {
+	margin: 6px 0 8px;
+	color: var(--color-text-secondary);
+	font-size: 11px;
+	overflow-wrap: anywhere;
+}
+
+.connectButton:disabled {
+	opacity: .55;
+	cursor: default;
+}
