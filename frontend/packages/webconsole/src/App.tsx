@@ -7,6 +7,7 @@ import type { UIController } from "./controller/UIController";
 import type { StandSimulator } from "./controller/MockStand";
 import { createDashboardDataSource } from "./data/dashboardDataSource";
 import { createDemoGdtProvider } from "./data/demoGdtProvider";
+import { createCommunicationLog } from "./data/communicationLogSource";
 import type { DashboardDataSource } from "./data/types";
 import { consumeProviderAfterReload, requestProviderAfterReload, type DashboardProviderKind } from "./data/providerReload";
 import { GDT, setGlobalTransport, createDefaultTransport } from "@river-dash/global-data-source";
@@ -363,7 +364,8 @@ function App() {
 			setGlobalTransport(createDefaultTransport());
 			const eventLog = new OperatorEventLog();
 			const controller = createGdtStandController(GDT, eventLog);
-			setProvider({ kind, dataSource: createDashboardDataSource(GDT), controller, simulator: undefined, eventLog, dispose: () => controller.dispose() });
+			const communicationLog = createCommunicationLog(GDT, eventLog, statusSource);
+			setProvider({ kind, dataSource: createDashboardDataSource(GDT), controller, simulator: undefined, eventLog, dispose: () => { communicationLog.dispose(); controller.dispose(); } });
 		} else {
 			setGlobalTransport(new TransportNothing());
 			const demo = createDemoGdtProvider(GDT);

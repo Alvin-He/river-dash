@@ -1,18 +1,19 @@
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { ModuleFrame } from "../../components/ModuleFrame";
 import type {
 	OperatorEvent,
-	OperatorEventLog,
+	OperatorEventReader,
 } from "../../controller/OperatorEventLog";
 import styles from "./OperatorEventsModule.module.css";
 
 interface Props {
-	log: OperatorEventLog;
+	log: OperatorEventReader;
 	isAffected?: boolean;
 }
 
-const FILTERS = ["ALL", "REQUEST", "RESPONSE", "REPORT", "SYSTEM"] as const;
+const FILTERS = ["ALL", "REQUEST", "RESPONSE", "REPORT", "SYSTEM", "LOG"] as const;
 type Filter = (typeof FILTERS)[number];
+const SEVERITIES = ["all", "debug", "info", "warning", "error", "critical", "unknown"] as const;
 
 /** Stable fallback snapshot for server rendering. */
 const EMPTY_EVENTS: readonly OperatorEvent[] = [];
@@ -32,16 +33,18 @@ export function OperatorEventsModule({ log, isAffected = false }: Props) {
 	);
 	const [filter, setFilter] = useState<Filter>("ALL");
 	const [query, setQuery] = useState("");
+	const [severity, setSeverity] = useState<(typeof SEVERITIES)[number]>("all");
 
-	const visibleEvents = useMemo(() => {
-		const searchText = query.trim().toLowerCase();
-		return entries.filter((event) => {
-			const matchesKind = filter === "ALL" || event.kind === filter;
-			const searchableText =
-				`${event.message} ${event.commandId ?? ""}`.toLowerCase();
-			return matchesKind && searchableText.includes(searchText);
-		});
-	}, [entries, filter, query]);
+	// Derive from the current snapshot during render. This keeps already stored
+	// messages responsive when any filter changes, without waiting for a new log
+	// event or relying on a memoized result.
+	const searchText = query.trim().toLowerCase();
+	const visibleEvents = entries.filter((event) => {
+		const matchesKind = filter === "ALL" || event.kind === filter;
+		const matchesSeverity = severity === "all" || event.severity === severity;
+		const searchableText = `${event.message} ${event.commandId ?? ""}`.toLowerCase();
+		return matchesKind && matchesSeverity && searchableText.includes(searchText);
+	});
 
 	return (
 		<ModuleFrame
@@ -62,6 +65,13 @@ export function OperatorEventsModule({ log, isAffected = false }: Props) {
 								{value === "ALL" ? "All events" : value}
 							</option>
 						))}
+					</select>
+					<select
+						aria-label="Filter event severity"
+						value={severity}
+						onChange={(event) => setSeverity(event.currentTarget.value as (typeof SEVERITIES)[number])}
+					>
+						{SEVERITIES.map((value) => <option key={value} value={value}>{value === "all" ? "All severities" : value[0].toUpperCase() + value.slice(1)}</option>)}
 					</select>
 					<input
 						aria-label="Search events"

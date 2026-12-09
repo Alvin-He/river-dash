@@ -11,7 +11,9 @@ export default defineConfig({
   webServer: {
     command: "npm run dev -- --host 127.0.0.1 --port 4173 --strictPort",
     url: "http://127.0.0.1:4173/controller-test.html",
-    reuseExistingServer: !process.env.CI,
+    // Reload-heavy tests depend on the current source graph and route state.
+    // Reusing an older Vite process can leave pages stuck at access checking.
+    reuseExistingServer: false,
     timeout: 120_000,
   },
 });
