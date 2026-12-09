@@ -275,7 +275,11 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 						if (topic.is_remote)
 							this.dispatchEvent(new Event(REMOTE_TOPIC_CHANGED));
 					},
-					(e) => console.log(e),
+					(e) =>
+						console.error(
+							`GDT update parse failed for topic "${msg.name}":`,
+							e,
+						),
 				);
 			}
 		});
@@ -285,6 +289,16 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 			this.dispatchEvent(new Event(REMOTE_STREAM_DISCONNECTED));
 		});
 		topic_stream.start();
+	}
+
+	/** Stop this table's stream when replacing the application-wide provider. */
+	public dispose(): void {
+		this.m_topic_stream_endpoint.dispose();
+	}
+
+	/** Replace the transport while retaining this table and its topic registry. */
+	public replace_transport(transport: T): void {
+		this.m_topic_stream_endpoint.replace_transport(transport);
 	}
 
 	/**
@@ -516,7 +530,7 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 	}
 
 	/** Clear cached live values on transport loss while preserving declarations and graph history. */
-	private clear_remote_samples(): void {
+	public clear_remote_samples(): void {
 		let changed = false;
 		for (const topic of this.m_topic_registry.values()) {
 			if (!topic.is_remote || topic.remote_sample === undefined) continue;
@@ -548,7 +562,17 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 
 	// called when adding a new topic to the registry
 	private declare_new_topic(entry: TopicRegistered) {
-		const replacedRemote = this.m_topic_registry.get(entry.info.name)?.is_remote;
+		const existing = this.m_topic_registry.get(entry.info.name);
+		// A locally initialized peer topic is also echoed back by the server.
+		// Keep its writer and local topic handles; subsequent network updates are
+		// applied to this entry by the normal update path.
+		if (existing && !existing.is_local && !existing.is_remote && entry.is_remote) {
+			if (existing.info.type !== entry.info.type) {
+				console.error(`Conflicting network declaration for local topic ${entry.info.name}`);
+			}
+			return;
+		}
+		const replacedRemote = existing?.is_remote;
 		this.m_topic_infos.set(entry.info.name, entry.info);
 		this.m_topic_registry.set(entry.info.name, entry);
 
@@ -707,12 +731,17 @@ export function localStreamEnabled(location: Pick<Location, "hostname" | "port" 
 		params.get("experimentalStream") !== "0";
 }
 
-function createDefaultTransport(): Transport {
+export function createDefaultTransport(): Transport {
 	if (typeof window !== "undefined" && localStreamEnabled(window.location)) {
 		return new TransportWebsocket(new URL("ws://127.0.0.1:9090/stream/ws"));
 	}
 	return new TransportNothing();
 }
 
-export const GDT =
-	new GlobalDataTable<Transport>(new NetworkTopicStream(createDefaultTransport()));
+export const GDT = new GlobalDataTable<Transport>(new NetworkTopicStream(createDefaultTransport()));
+
+/** Replace the global transport in place, preserving topics and open handles. */
+export function setGlobalTransport(transport: Transport, clearRemoteSamples = true): void {
+	if (clearRemoteSamples) GDT.clear_remote_samples();
+	GDT.replace_transport(transport);
+}

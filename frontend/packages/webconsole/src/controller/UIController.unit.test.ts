@@ -90,4 +90,31 @@ describe("TopicUIController boundary unit tests", () => {
 		expect(controller.getValveStates()?.OF).toBe("CLOSED");
 		expect(controller.getCommandHistory()[0].status).toBe("ACCEPTED");
 	});
+
+	it("applies live operator mode locally without waiting for a backend response", () => {
+		const topics = new MockTopicStore();
+		const events = new OperatorEventLog();
+		const controller = new TopicUIController(
+			topics,
+			topics,
+			events,
+			"live",
+			() => "live-mode-1",
+		);
+		topics.publish(TOPICS.reportedMode, "CHECKOUT");
+		topics.publish(TOPICS.valveStates, { ...closedValves });
+
+		const id = controller.requestMode("OX_FILL");
+
+		expect(id).toBe("live-mode-1");
+		expect(topics.read(TOPICS.requestedMode)).toEqual({
+			id,
+			mode: "OX_FILL",
+		});
+		expect(controller.getCommandActivity()).toEqual([]);
+		expect(controller.getCommandHistory()[0]).toMatchObject({
+			id,
+			status: "APPLIED",
+		});
+	});
 });

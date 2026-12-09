@@ -17,7 +17,7 @@ import type { OperatorEventLog } from "./OperatorEventLog";
 // Retain the existing public export for modules that import from UIController.
 export { canRequestValve } from "./modeRules";
 
-/** A request awaiting a mock response or a separate reported state update. */
+/** A request awaiting a provider response or a separate reported state update. */
 export type CommandActivity =
 	| {
 			id: string;
@@ -45,7 +45,7 @@ export type CommandActivity =
  * of physical execution or of causal connection to the command.
  */
 export type CommandStatus =
-	"SENT" | "ACCEPTED" | "REPORTED" | "REJECTED" | "SEND_FAILED";
+	"SENT" | "APPLIED" | "ACCEPTED" | "REPORTED" | "REJECTED" | "SEND_FAILED";
 
 export type CommandRecord =
 	| {
@@ -90,9 +90,10 @@ export interface UIController {
 	subscribeToCommandActivity(
 		callback: (activity: readonly CommandActivity[]) => void,
 	): Unsubscribe;
+	dispose(): void;
 	requestMode(mode: OperatingMode): string;
 	requestValve(valve: ValveId, target: "OPEN" | "CLOSED"): string;
-	/** Browser mock only; never forwards Control::Fire to NILE hardware. */
+	/** Demo submits to the simulator; Live submits the backend Fire command. */
 	requestFire(timing: FireTiming): string;
 }
 
@@ -103,6 +104,8 @@ export interface UIController {
  */
 export class TopicUIController implements UIController {
 	private nextCommandId = 1;
+	private readonly provider: "demo" | "live";
+	private readonly commandIdFactory?: () => string;
 	private readonly pending = new Map<string, CommandActivity>();
 	private readonly history = new Map<string, CommandRecord>();
 	private readonly historyListeners = new Set<
@@ -112,6 +115,7 @@ export class TopicUIController implements UIController {
 	private readonly activityListeners = new Set<
 		(activity: readonly CommandActivity[]) => void
 	>();
+	private readonly sourceUnsubscribes: Unsubscribe[] = [];
 
 	private readonly reader: TopicReader;
 	private readonly writer: TopicWriter;
@@ -121,11 +125,15 @@ export class TopicUIController implements UIController {
 		reader: TopicReader,
 		writer: TopicWriter,
 		events: OperatorEventLog,
+		provider: "demo" | "live" = "demo",
+		commandIdFactory?: () => string,
 	) {
 		this.reader = reader;
 		this.writer = writer;
 		this.events = events;
-		reader.subscribe(TOPICS.reportedMode, (reported) => {
+		this.provider = provider;
+		this.commandIdFactory = commandIdFactory;
+		this.sourceUnsubscribes.push(reader.subscribe(TOPICS.reportedMode, (reported) => {
 			// An observed report can correlate with one accepted request, but does
 			// not establish that the request caused a hardware transition.
 			const matchedId = this.observeMatchingReport(
@@ -137,8 +145,8 @@ export class TopicUIController implements UIController {
 				reported ? "info" : "warning",
 				matchedId,
 			);
-		});
-		reader.subscribe(TOPICS.valveStates, (states) => {
+		}));
+		this.sourceUnsubscribes.push(reader.subscribe(TOPICS.valveStates, (states) => {
 			if (states) {
 				const matchedId = this.observeMatchingReport(
 					(request) =>
@@ -153,13 +161,20 @@ export class TopicUIController implements UIController {
 					"info",
 					matchedId,
 				);
-			} else {
-				events.record("SYSTEM", "Valve state report unavailable", "warning");
 			}
-		});
-		reader.subscribe(TOPICS.commandResponse, (response) => {
+		}));
+		this.sourceUnsubscribes.push(reader.subscribe(TOPICS.commandResponse, (response) => {
 			if (response) this.recordResponse(response);
-		});
+		}));
+	}
+
+	dispose(): void {
+		this.sourceUnsubscribes.splice(0).forEach((unsubscribe) => unsubscribe());
+	}
+
+	/** Register provider-specific cleanup alongside the source subscriptions. */
+	addDisposeHandler(unsubscribe: Unsubscribe): void {
+		this.sourceUnsubscribes.push(unsubscribe);
 	}
 
 	getReportedMode(): OperatingMode | null {
@@ -235,9 +250,19 @@ export class TopicUIController implements UIController {
 			"info",
 			id,
 		);
-		this.sendTracked({ id, kind: "MODE", target: mode, status: "SENT" }, () =>
-			this.writer.publish(TOPICS.requestedMode, { id, mode }),
-		);
+		const request: CommandActivity = {
+			id,
+			kind: "MODE",
+			target: mode,
+			status: "SENT",
+		};
+		const publish = () =>
+			this.writer.publish(TOPICS.requestedMode, { id, mode });
+		if (this.provider === "live") {
+			this.publishLocally(request, publish);
+		} else {
+			this.sendTracked(request, publish);
+		}
 		return id;
 	}
 
@@ -262,21 +287,23 @@ export class TopicUIController implements UIController {
 	}
 
 	/**
-	 * Submit a typed FIRE request to the in-memory simulator ONLY. This does not
-	 * issue a real NILE `Control::Fire` command or start any firing sequence.
+	 * Submit a typed FIRE request through the current provider. Demo routes to
+	 * the simulator; Live publishes the backend's NILE Fire command.
 	 */
 	requestFire(timing: FireTiming): string {
 		const errors = validateFireTiming(timing);
 		if (errors.length > 0) throw new Error(errors.join("; "));
 		if (this.getReportedMode() !== "PRESSURIZATION_FIRE") {
 			throw new Error(
-				"Mock Fire request available only in reported PRESSURIZATION_FIRE mode",
+				"Fire request available only in reported PRESSURIZATION_FIRE mode",
 			);
 		}
 		const id = this.commandId();
 		this.events.record(
 			"REQUEST",
-			`Mock Fire timing request: burn=${timing.burn_time_micros}µs, ignition offset=${timing.ignition_offset_micros}µs, propellant offset=${timing.propellants_offset_micros}µs (no hardware)`,
+			this.provider === "demo"
+				? `Mock Fire timing request: burn=${timing.burn_time_micros}µs, ignition offset=${timing.ignition_offset_micros}µs, propellant offset=${timing.propellants_offset_micros}µs (no hardware)`
+				: `Live Fire command requested: burn=${timing.burn_time_micros}µs, ignition offset=${timing.ignition_offset_micros}µs, propellant offset=${timing.propellants_offset_micros}µs`,
 			"info",
 			id,
 		);
@@ -288,13 +315,13 @@ export class TopicUIController implements UIController {
 	}
 
 	private commandId(): string {
-		return `demo-${this.nextCommandId++}`;
+		return this.commandIdFactory?.() ?? `${this.provider}-${this.nextCommandId++}`;
 	}
 
 	/** Register an individual request before publishing it to the mock topic. */
 	private sendTracked(request: CommandActivity, publish: () => void): void {
 		this.pending.set(request.id, request);
-		this.updateHistory(request, "SENT", "Request published to mock transport");
+		this.updateHistory(request, "SENT", `Request published to ${this.provider} transport`);
 		this.notifyActivity();
 		try {
 			publish();
@@ -309,6 +336,28 @@ export class TopicUIController implements UIController {
 				request.id,
 			);
 			this.notifyActivity();
+			throw error;
+		}
+	}
+
+	/** Complete frontend-enforced mode selection without awaiting a backend response. */
+	private publishLocally(request: CommandActivity, publish: () => void): void {
+		try {
+			publish();
+			this.updateHistory(
+				request,
+				"APPLIED",
+				"Operator mode updated locally; no backend acknowledgement required",
+			);
+		} catch (error) {
+			const reason = error instanceof Error ? error.message : String(error);
+			this.updateHistory(request, "SEND_FAILED", reason);
+			this.events.record(
+				"SYSTEM",
+				`Mode could not be applied locally: ${reason}`,
+				"error",
+				request.id,
+			);
 			throw error;
 		}
 	}
@@ -349,7 +398,7 @@ export class TopicUIController implements UIController {
 			this.updateHistory(
 				request,
 				"REPORTED",
-				"Later matching mock topic report observed (not physical confirmation)",
+				`Later matching ${this.provider} topic report observed`,
 			);
 			this.notifyActivity();
 			return request.id;

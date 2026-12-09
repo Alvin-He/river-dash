@@ -29,7 +29,8 @@ describe("pending command observation", () => {
 	it("decodes actual NILE request and response Group payloads", () => {
 		expect(parseCommandRequest(request("a"))).toEqual({ id: "a", label: "Safe" });
 		expect(parseCommandRequest(request("b", 7, { variant: 1 }))).toEqual({ id: "b", label: "Oxidizer run: Close" });
-		expect(parseCommandRequest(request("c", 2, { variant: 0 }))?.label).toContain("ambiguous");
+		expect(parseCommandRequest(request("c", 2, { variant: 0 }))).toEqual({ id: "c", label: "Fuel pressure: Open" });
+		expect(parseCommandRequest(request("ping", 9, { str: "" }))).toEqual({ id: "ping", label: "Ping" });
 		expect(terminalResponseId(response("b", 502))).toBe("b");
 	});
 	it("starts unavailable, then tracks multiple identical requests independently", () => {

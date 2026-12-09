@@ -20,6 +20,7 @@ interface Props {
 	position: StatusBarPosition;
 	visible: boolean;
 	menu: ReactNode;
+	provider?: "live" | "demo";
 }
 
 function PendingList({ commands, emptyLabel }: {
@@ -45,7 +46,7 @@ function connectionLabel(connected: boolean | undefined): string {
 	return connected ? "Connected" : "Not Connected";
 }
 
-export function StatusBar({ position, visible, menu }: Props) {
+export function StatusBar({ position, visible, menu, provider = "live" }: Props) {
 	const snapshot = useSyncExternalStore(statusSource.subscribe, statusSource.getSnapshot);
 	const livePending = useSyncExternalStore(
 		pendingCommandSource.subscribe,
@@ -88,17 +89,17 @@ export function StatusBar({ position, visible, menu }: Props) {
 		};
 	}, [visible, detailsOpen]);
 
-	const connected = standConnection(snapshot.streamConnected, snapshot.commandConnected);
+	const connected = provider === "demo" ? undefined : standConnection(snapshot.streamConnected, snapshot.commandConnected);
 	const connection = connectionLabel(connected);
 	const connectionStyle = connected === undefined
 		? undefined
 		: connected ? styles.connected : styles.warning;
-	const pendingText = pendingSummary(mockPending, livePending);
+	const pendingText = provider === "demo" ? pendingSummary(mockPending, { available: false, commands: [] }) : pendingSummary(mockPending, livePending);
 	const log = snapshot.latestLog;
 	const logText = log
 		? `${log.severity} · ${log.tag}: ${log.message}`
 		: "No error/critical log received";
-	const severity = log ? "error" : connected === false ? "warning" : "info";
+	const severity = provider === "demo" ? "info" : log ? "error" : connected === false ? "warning" : "info";
 
 	return (
 		<div
@@ -146,7 +147,8 @@ export function StatusBar({ position, visible, menu }: Props) {
 							<p>Commands: {connectionLabel(snapshot.commandConnected)}</p>
 							<h2>Pending commands — Simulation</h2>
 							<PendingList commands={mockPending} emptyLabel="None" />
-							<h2>Pending commands — Live</h2>
+							{provider === "live" && <h2>Pending commands — Live</h2>}
+							{provider === "live" && <>
 							<PendingList
 								commands={livePending.commands}
 								emptyLabel={livePending.available ? "None observed" : "Unavailable"}
@@ -154,13 +156,14 @@ export function StatusBar({ position, visible, menu }: Props) {
 							{livePending.commands.length > 0 && !livePending.available && (
 								<p>Live updates unavailable</p>
 							)}
-							<h2>Latest error / critical log</h2>
-							{log ? (
+							</>}
+							{provider === "live" && <h2>Latest error / critical log</h2>}
+							{provider === "live" && (log ? (
 								<>
 									<p className={styles.error}>{logText}</p>
 									<p>Source time: {log.timestampMicros} µs (monotonic)</p>
 								</>
-							) : <p>{logText}</p>}
+							) : <p>{logText}</p>)}
 						</div>
 					)}
 				</>

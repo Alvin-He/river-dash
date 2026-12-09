@@ -52,6 +52,7 @@ interface DashboardCanvasProps {
   dataSource: DashboardDataSource;
   layoutScope: LayoutScope;
   readOnly?: boolean;
+  provider?: "demo" | "live";
 }
 
 function settingsKey(id: string, kind: RepeatableModuleKind, scope: LayoutScope): string {
@@ -61,7 +62,7 @@ function settingsKey(id: string, kind: RepeatableModuleKind, scope: LayoutScope)
 
 /** Renders the current module membership with shared data and layout state. */
 export const DashboardCanvas = forwardRef<DashboardCanvasHandle, DashboardCanvasProps>(
-  function DashboardCanvas({ isLocked, resetSequence, onModulesChange, controller, simulator, eventLog, dataSource, layoutScope, readOnly = false }, ref) {
+  function DashboardCanvas({ isLocked, resetSequence, onModulesChange, controller, simulator, eventLog, dataSource, layoutScope, readOnly = false, provider = "demo" }, ref) {
     const snapshot = useDataSnapshot(dataSource);
     const readings = useMemo(() => toTelemetryReadings(snapshot), [snapshot]);
     const series = useMemo(() => toGraphSeries(snapshot), [snapshot]);
@@ -164,8 +165,8 @@ export const DashboardCanvas = forwardRef<DashboardCanvasHandle, DashboardCanvas
       const isAffected = affectedModuleIds.has(kind);
       switch (kind) {
         case "pressure":
-          return readOnly
-            ? <PlaceholderModule title="Stand simulator" message="View-only access — simulator controls are unavailable" isAffected={isAffected} />
+          return readOnly || provider === "live"
+            ? <PlaceholderModule title="Stand simulator" message={provider === "live" ? "The stand simulator is only available in Demo mode." : "View-only access — simulator controls are unavailable"} isAffected={isAffected} />
             : <MockStandModule controller={controller} simulator={simulator} isAffected={isAffected} />;
         case "controls":
           return readOnly

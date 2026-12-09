@@ -128,6 +128,14 @@ function entryRequirements(
 	}
 }
 
+/** Check whether the currently selected mode's entry valve conditions hold. */
+export function auditModeEntryPreconditions(
+	mode: OperatingMode,
+	reports: ValveReport,
+): string[] {
+	return entryRequirements(mode, reports);
+}
+
 /**
  * Assess whether to *offer* an ordinary mode request in the mock dashboard.
  * This checks exit and entry requirements against the same latest reported

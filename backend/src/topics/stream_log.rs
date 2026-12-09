@@ -5,10 +5,10 @@ use std::{
 };
 
 use nile_common::{error, warning};
-use tokio::sync::broadcast::{Receiver, error::RecvError};
+use tokio::sync::broadcast::{error::RecvError, Receiver};
 
 use super::{DefTypes, ImplTypes, TopicUpdate};
-use crate::{LOG_TAG, intake::command_log::csv_escape, run_dir::RUN_DIR};
+use crate::{intake::command_log::csv_escape, run_dir::RUN_DIR, LOG_TAG};
 
 /// Start logging a topic to <run dir>/<topic>.csv.
 pub fn spawn(name: String, def: &DefTypes, mut rx: Receiver<TopicUpdate>) {
@@ -58,7 +58,10 @@ pub fn spawn(name: String, def: &DefTypes, mut rx: Receiver<TopicUpdate>) {
 				}
 				Err(RecvError::Closed) => break,
 				Err(RecvError::Lagged(n)) => {
-					warning!(LOG_TAG, "CSV log `{name}` lagged, dropped {n} rows");
+					warning!(
+						LOG_TAG,
+						"CSV log `{name}` lagged, dropped {n} rows"
+					);
 				}
 			}
 		}

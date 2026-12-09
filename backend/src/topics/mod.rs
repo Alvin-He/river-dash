@@ -1,5 +1,5 @@
 use itertools::Itertools;
-use nile_common::log::{Severity};
+use nile_common::log::Severity;
 use nile_common::{info, log};
 use std::{
 	collections::HashMap,
@@ -8,11 +8,10 @@ use std::{
 	time::SystemTime,
 };
 use tokio::sync::{
-	Mutex,
 	broadcast::{self, error::RecvError},
+	Mutex,
 };
 
-use crate::{BROADCAST_CHANNEL_SIZE, LOG_TAG};
 use crate::stream::{
 	replication::{JSONMsg, ReplicationServer},
 	schema::{
@@ -22,6 +21,7 @@ use crate::stream::{
 		TopicOpenMode, TopicU, TopicValueU, TypedValueD,
 	},
 };
+use crate::{BROADCAST_CHANNEL_SIZE, LOG_TAG};
 
 mod stream_log;
 
@@ -80,16 +80,17 @@ impl From<&DefTypes> for ImplTypes {
 			DefTypes::U64 => ImplTypes::U64(0),
 			DefTypes::Message => ImplTypes::Message("".to_owned()),
 			DefTypes::Enumeration(_) => ImplTypes::Enumeration(None),
-			DefTypes::Record(v) => {
-				ImplTypes::Record(Vec::with_capacity(v.capacity()))
-			}
+			DefTypes::Record(v) => ImplTypes::Record(
+				v.iter().map(|(_, field)| field.into()).collect(),
+			),
 			// Use an initialized placeholder for an unset variant.
-			DefTypes::ADT(_) => {
-				ImplTypes::ADT(None, Box::new(ImplTypes::Message(String::new())))
-			}
-			DefTypes::Group(v) => {
-				ImplTypes::Group(Vec::with_capacity(v.capacity()))
-			}
+			DefTypes::ADT(_) => ImplTypes::ADT(
+				None,
+				Box::new(ImplTypes::Message(String::new())),
+			),
+			DefTypes::Group(v) => ImplTypes::Group(
+				v.iter().map(|(_, field)| field.into()).collect(),
+			),
 		}
 	}
 }
@@ -262,6 +263,72 @@ impl From<&ImplTypes> for DataType {
 }
 
 impl ImplTypes {
+	/// Decode a network update using its declaration and construct the value.
+	pub fn network_deserialize_update(
+		definition: &DefTypes,
+		value: RawJson,
+	) -> Result<Self, serde_json::Error> {
+		match definition {
+			DefTypes::Group(fields) | DefTypes::Record(fields) => {
+				let values = serde_json::from_str::<GroupU>(value.get())?;
+				if values.len() != fields.len() {
+					return Err(
+						<serde_json::Error as serde::de::Error>::custom(
+							format!(
+								"Group update length mismatch: {}, {}",
+								fields.len(),
+								values.len()
+							),
+						),
+					);
+				}
+
+				let decoded = fields
+					.iter()
+					.zip(values)
+					.map(|((_, field), value)| {
+						Self::network_deserialize_update(field, value)
+					})
+					.try_collect()?;
+				Ok(match definition {
+					DefTypes::Group(_) => ImplTypes::Group(decoded),
+					DefTypes::Record(_) => ImplTypes::Record(decoded),
+					_ => unreachable!(),
+				})
+			}
+			DefTypes::ADT(variants) => {
+				let update = serde_json::from_str::<AdtU>(value.get())?;
+				let Some(variant) = update.variant else {
+					return Ok(ImplTypes::ADT(
+						None,
+						Box::new(ImplTypes::Message(String::new())),
+					));
+				};
+				let Some((_, payload_definition)) = variants.get(&variant)
+				else {
+					return Err(
+						<serde_json::Error as serde::de::Error>::custom(
+							format!("Unknown ADT variant: {variant}"),
+						),
+					);
+				};
+				let payload = match update.value {
+					Some(value) => Self::network_deserialize_update(
+						payload_definition,
+						value,
+					)?,
+					None => payload_definition.into(),
+				};
+				Ok(ImplTypes::ADT(Some(variant), Box::new(payload)))
+			}
+			_ => {
+				let mut decoded: ImplTypes = definition.into();
+				decoded.apply_network_update(value)?;
+				Ok(decoded)
+			}
+		}
+	}
+
 	pub fn network_serialize_update(
 		&self,
 	) -> Result<RawJson, serde_json::Error> {
@@ -333,7 +400,7 @@ impl ImplTypes {
 		}
 	}
 
-	pub fn network_deserialize_update(
+	fn apply_network_update(
 		&mut self,
 		value: RawJson,
 	) -> Result<(), serde_json::Error> {
@@ -379,28 +446,48 @@ impl ImplTypes {
 				*i = serde_json::from_str::<EnumU>(value.get())?.variant
 			}
 			ImplTypes::Record(items) => {
+				let values = serde_json::from_str::<GroupU>(value.get())?;
+				if values.len() != items.len() {
+					return Err(
+						<serde_json::Error as serde::de::Error>::custom(
+							format!(
+								"Record update length mismatch: {}, {}",
+								items.len(),
+								values.len()
+							),
+						),
+					);
+				}
 				for (value, item) in
-					serde_json::from_str::<GroupU>(value.get())?
-						.into_iter()
-						.zip::<&mut Vec<ImplTypes>>(items.into())
+					values.into_iter().zip::<&mut Vec<ImplTypes>>(items.into())
 				{
-					item.network_deserialize_update(value)?
+					item.apply_network_update(value)?
 				}
 			}
 			ImplTypes::Group(items) => {
+				let values = serde_json::from_str::<GroupU>(value.get())?;
+				if values.len() != items.len() {
+					return Err(
+						<serde_json::Error as serde::de::Error>::custom(
+							format!(
+								"Group update length mismatch: {}, {}",
+								items.len(),
+								values.len()
+							),
+						),
+					);
+				}
 				for (value, item) in
-					serde_json::from_str::<GroupU>(value.get())?
-						.into_iter()
-						.zip::<&mut Vec<ImplTypes>>(items.into())
+					values.into_iter().zip::<&mut Vec<ImplTypes>>(items.into())
 				{
-					item.network_deserialize_update(value)?
+					item.apply_network_update(value)?
 				}
 			}
 			ImplTypes::ADT(i, data) => {
 				let adt = serde_json::from_str::<AdtU>(value.get())?;
 				*i = adt.variant;
 				if let Some(v) = adt.value {
-					data.network_deserialize_update(v)?
+					data.apply_network_update(v)?
 				};
 			}
 		};
@@ -487,11 +574,16 @@ impl<T: TryFrom<ImplTypes>> TryFrom<ImplTypes> for Vec<T> {
 pub struct TopicUpdate {
 	data: ImplTypes,
 	ts: SystemTime,
+	from_network: bool,
 }
 
 impl TopicUpdate {
 	pub const fn new(data: ImplTypes, ts: SystemTime) -> Self {
-		Self { data, ts }
+		Self {
+			data,
+			ts,
+			from_network: false,
+		}
 	}
 
 	pub const fn get_data(&self) -> &ImplTypes {
@@ -519,6 +611,7 @@ impl TopicUpdate {
 
 		self.data = data;
 		self.ts = ts;
+		self.from_network = false;
 
 		Ok(self)
 	}
@@ -547,6 +640,7 @@ pub struct Topic {
 	mode: TopicOpenMode,
 	def: DefTypes,
 	stream: broadcast::Sender<TopicUpdate>,
+	latest_update: Arc<Mutex<Option<TopicUpdate>>>,
 	peer_mode: Option<TopicOpenMode>,
 }
 
@@ -562,6 +656,7 @@ impl Topic {
 			def: definition,
 			peer_mode: None,
 			stream: broadcast::Sender::new(BROADCAST_CHANNEL_SIZE),
+			latest_update: Arc::new(Mutex::new(None)),
 		}
 	}
 
@@ -585,25 +680,42 @@ impl Topic {
 		let mut rx = self.stream.subscribe();
 		let tx = server.publish_outgoing();
 		let name = self.name.clone();
+		let latest_update = self.latest_update.clone();
 
 		tokio::spawn(async move {
 			loop {
 				match rx.recv().await {
 					Ok(u) => {
+						*latest_update.lock().await = Some(u.clone());
+						if u.from_network {
+							continue;
+						}
 						let json = u.network_serialize_update_msg(&name);
 						match json {
 							Ok(bytes) => _ = tx.send(bytes),
 							Err(e) => {
-								log!(Severity::Error, LOG_TAG, "Topic: Unable to serialize update: {e}");
+								log!(
+									Severity::Error,
+									LOG_TAG,
+									"Topic: Unable to serialize update: {e}"
+								);
 							}
 						}
 					}
 					Err(RecvError::Closed) => {
-						log!(Severity::Error, LOG_TAG, "Topic Dead: Self Rx Stream Closed.");
+						log!(
+							Severity::Error,
+							LOG_TAG,
+							"Topic Dead: Self Rx Stream Closed."
+						);
 						break;
 					}
 					Err(RecvError::Lagged(n)) => {
-						log!(Severity::Warning, LOG_TAG, "Topic Dead: Topic self stream lagged {n}");
+						log!(
+							Severity::Warning,
+							LOG_TAG,
+							"Topic Dead: Topic self stream lagged {n}"
+						);
 					}
 				}
 			}
@@ -637,22 +749,40 @@ impl Topic {
 		))
 	}
 
-	pub fn network_deserialize_update(
+	pub async fn network_deserialize_update(
 		&self,
 		value: RawJson,
 	) -> Result<(), serde_json::Error> {
-		match serde_json::from_str::<TopicU>(value.get())? {
-			TopicU::Value(topic_value_u) => {
-				let mut t = TopicUpdate {
-					data: (&self.def).into(),
-					ts: topic_value_u.ts,
-				};
-				t.data.network_deserialize_update(topic_value_u.data)?
-			}
-			TopicU::Empty {} => {}
+		if serde_json::from_str::<serde_json::Value>(value.get())?
+			== serde_json::Value::Object(Default::default())
+		{
+			return Ok(());
+		}
+
+		let topic_value_u = serde_json::from_str::<TopicValueU>(value.get())?;
+		let update = TopicUpdate {
+			data: ImplTypes::network_deserialize_update(
+				&self.def,
+				topic_value_u.data,
+			)?,
+			ts: topic_value_u.ts,
+			from_network: true,
 		};
+		*self.latest_update.lock().await = Some(update.clone());
+		// Make peer updates visible to local consumers (for example, the NILE
+		// command handler) without reflecting them back to the network.
+		let _ = self.stream.send(update);
 
 		Ok(())
+	}
+
+	async fn network_serialize_latest_update_msg(
+		&self,
+	) -> Result<Option<JSONMsg>, serde_json::Error> {
+		let update = self.latest_update.lock().await.clone();
+		update
+			.map(|u| u.network_serialize_update_msg(&self.name))
+			.transpose()
 	}
 }
 
@@ -700,7 +830,11 @@ impl TopicRegistryData {
 		let msg = match topic.network_serialize_declare_msg() {
 			Ok(v) => v,
 			Err(e) => {
-				log!(Severity::Error, LOG_TAG, "Topic: Unable to serialize declare: {e}");
+				log!(
+					Severity::Error,
+					LOG_TAG,
+					"Topic: Unable to serialize declare: {e}"
+				);
 				return;
 			}
 		};
@@ -769,7 +903,9 @@ impl TopicRegistry {
 								if let Err(e) = topic
 									.network_deserialize_update(
 										deserialized.data,
-									) {
+									)
+									.await
+								{
 									log!(
 										Severity::Error,
 										LOG_TAG,
@@ -793,7 +929,11 @@ impl TopicRegistry {
 										}
 									};
 
-								info!(LOG_TAG, "Got Network Declaration for `{}`", deserialized.name);
+								info!(
+									LOG_TAG,
+									"Got Network Declaration for `{}`",
+									deserialized.name
+								);
 
 								this.lock()
 									.await
@@ -804,11 +944,19 @@ impl TopicRegistry {
 						}
 					}
 					Err(RecvError::Closed) => {
-						log!(Severity::Error, LOG_TAG, "Topic Registry: RepServer RX closed.");
+						log!(
+							Severity::Error,
+							LOG_TAG,
+							"Topic Registry: RepServer RX closed."
+						);
 						break;
 					}
 					Err(RecvError::Lagged(n)) => {
-						log!(Severity::Warning, LOG_TAG, "Topic Registry: RX Replicate lagged {n}");
+						log!(
+							Severity::Warning,
+							LOG_TAG,
+							"Topic Registry: RX Replicate lagged {n}"
+						);
 						continue;
 					}
 				}
@@ -826,30 +974,215 @@ impl TopicRegistry {
 				let tx = match bootstrap.recv().await {
 					Ok(v) => v,
 					Err(RecvError::Closed) => {
-						log!(Severity::Error, LOG_TAG, "Topic Registry: Bootstrap watcher closed.");
+						log!(
+							Severity::Error,
+							LOG_TAG,
+							"Topic Registry: Bootstrap watcher closed."
+						);
 						return;
 					}
 					Err(RecvError::Lagged(n)) => {
-						log!(Severity::Warning, LOG_TAG, "Topic Registry: Bootstrap watcher lagged {n}!");
+						log!(
+							Severity::Warning,
+							LOG_TAG,
+							"Topic Registry: Bootstrap watcher lagged {n}!"
+						);
 						continue;
 					}
 				};
 
 				let lock = this.lock().await;
-				lock.network_topics
-					.iter()
-					.map(|e| e.1.network_serialize_declare_msg())
-					.for_each(|res| match res {
+				for topic in lock.network_topics.values() {
+					match topic.network_serialize_declare_msg() {
 						Ok(msg) => _ = tx.send(msg),
-						Err(e) => {
-							log!(Severity::Error, LOG_TAG,
-								"Topic Registry: Unable to serialize declare for bootstrap! {e}"
-							);
-						}
-					});
+						Err(e) => log!(Severity::Error, LOG_TAG,
+							"Topic Registry: Unable to serialize declare for bootstrap! {e}"
+						),
+					}
+					match topic.network_serialize_latest_update_msg().await {
+						Ok(Some(msg)) => _ = tx.send(msg),
+						Ok(None) => {}
+						Err(e) => log!(Severity::Error, LOG_TAG,
+							"Topic Registry: Unable to serialize latest update for bootstrap! {e}"
+						),
+					}
+				}
 
-				log!(Severity::Debug, LOG_TAG, "Topic Registry: Sent Bootstrap");
+				log!(
+					Severity::Debug,
+					LOG_TAG,
+					"Topic Registry: Sent Bootstrap"
+				);
 			}
 		});
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use crate::stream::schema::EnumU;
+
+	#[tokio::test]
+	async fn incoming_update_is_available_for_bootstrap() {
+		let topic = Topic::new(
+			"nile_operator_mode".into(),
+			TopicOpenMode::ReadWriteMany,
+			DefTypes::Enumeration(HashMap::from([
+				(0, "SAFE".into()),
+				(1, "CHECKOUT".into()),
+			])),
+		);
+		let update_data =
+			serde_json::value::to_raw_value(&EnumU { variant: Some(1) })
+				.unwrap();
+		let update =
+			serde_json::value::to_raw_value(&TopicU::Value(TopicValueU {
+				data: update_data,
+				ts: SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1),
+			}))
+			.unwrap();
+		let _: TopicValueU = serde_json::from_str(update.get()).unwrap();
+		topic.network_deserialize_update(update).await.unwrap();
+
+		let message = topic
+			.network_serialize_latest_update_msg()
+			.await
+			.unwrap()
+			.unwrap();
+		let message: NetworkStreamMessageS =
+			serde_json::from_str(&message).unwrap();
+		assert_eq!(message.name, "nile_operator_mode");
+		assert!(matches!(
+			message.message_type,
+			NetworkStreamMessageType::Update
+		));
+
+		let update: serde_json::Value =
+			serde_json::from_str(message.data.get()).unwrap();
+		assert_eq!(update["data"]["variant"], 1);
+	}
+
+	#[tokio::test]
+	async fn group_updates_are_retained_with_the_declared_shape() {
+		let topic = Topic::new(
+			"group_topic".into(),
+			TopicOpenMode::ReadWriteMany,
+			DefTypes::Group(vec![
+				("count".into(), DefTypes::U32),
+				("label".into(), DefTypes::Message),
+			]),
+		);
+		let replication = ReplicationServer::new();
+		topic.replicate_network(&replication);
+		let mut outgoing = replication.subscribe_incoming();
+		let mut subscribers = topic.subscribe();
+		let update = serde_json::value::to_raw_value(&serde_json::json!({
+			"data": [{"int": 42}, {"str": "ready"}],
+			"ts": "1000000000"
+		}))
+		.unwrap();
+		topic.network_deserialize_update(update).await.unwrap();
+		let delivered = subscribers.recv().await.unwrap();
+		assert_eq!(
+			delivered.get_data(),
+			&ImplTypes::Group(vec![
+				ImplTypes::U32(42),
+				ImplTypes::Message("ready".into()),
+			])
+		);
+		assert!(tokio::time::timeout(
+			std::time::Duration::from_millis(20),
+			outgoing.recv()
+		)
+		.await
+		.is_err());
+
+		let message = topic
+			.network_serialize_latest_update_msg()
+			.await
+			.unwrap()
+			.unwrap();
+		let message: NetworkStreamMessageS =
+			serde_json::from_str(&message).unwrap();
+		let update: serde_json::Value =
+			serde_json::from_str(message.data.get()).unwrap();
+		assert_eq!(
+			update["data"],
+			serde_json::json!([{"int": 42}, {"str": "ready"}])
+		);
+	}
+
+	#[tokio::test]
+	async fn adt_payloads_are_decoded_using_the_selected_variant_schema() {
+		let topic = Topic::new(
+			"commands".into(),
+			TopicOpenMode::ReadWriteMany,
+			DefTypes::Group(vec![
+				("id".into(), DefTypes::Message),
+				(
+					"command".into(),
+					DefTypes::ADT(HashMap::from([
+						(0, ("Safe".into(), DefTypes::U32)),
+						(
+							1,
+							(
+								"Valve".into(),
+								DefTypes::Enumeration(HashMap::from([
+									(0, "Open".into()),
+									(1, "Closed".into()),
+								])),
+							),
+						),
+						(
+							2,
+							(
+								"Fire".into(),
+								DefTypes::Group(vec![
+									("burn_time_micros".into(), DefTypes::U64),
+									(
+										"ignition_offset_micros".into(),
+										DefTypes::I64,
+									),
+								]),
+							),
+						),
+					])),
+				),
+			]),
+		);
+
+		for (command, expected_payload) in [
+			(
+				serde_json::json!({"variant": 0, "value": {"int": 7}}),
+				serde_json::json!({"variant": 0, "value": {"int": 7}}),
+			),
+			(
+				serde_json::json!({"variant": 1, "value": {"variant": 0}}),
+				serde_json::json!({"variant": 1, "value": {"variant": 0}}),
+			),
+			(
+				serde_json::json!({"variant": 2, "value": [{"big": "100"}, {"big": "-5"}]}),
+				serde_json::json!({"variant": 2, "value": [{"big": "100"}, {"big": "-5"}]}),
+			),
+		] {
+			let update = serde_json::value::to_raw_value(&serde_json::json!({
+				"data": [{"str": "command-id"}, command],
+				"ts": "1000000000"
+			}))
+			.unwrap();
+			topic.network_deserialize_update(update).await.unwrap();
+
+			let message = topic
+				.network_serialize_latest_update_msg()
+				.await
+				.unwrap()
+				.unwrap();
+			let message: NetworkStreamMessageS =
+				serde_json::from_str(&message).unwrap();
+			let update: serde_json::Value =
+				serde_json::from_str(message.data.get()).unwrap();
+			assert_eq!(update["data"][1], expected_payload);
+		}
 	}
 }

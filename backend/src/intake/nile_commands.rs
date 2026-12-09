@@ -55,6 +55,7 @@ pub mod topic_def {
 		pub const IDX_CMD_VALVE_OX_PRESSURE: i32 = 6;
 		pub const IDX_CMD_VALVE_OX_RUN: i32 = 7;
 		pub const IDX_CMD_VALVE_OX_VENT: i32 = 8;
+		pub const IDX_CMD_PING: i32 = 9;
 
 		pub const TYPE: LazyLock<DefTypes> = LazyLock::new(|| {
 			DefTypes::Group(vec![
@@ -126,6 +127,7 @@ pub mod topic_def {
 								valve::states::TYPE.clone(),
 							),
 						),
+						(IDX_CMD_PING, ("Ping".into(), DefTypes::Message)),
 					])),
 				),
 			])
@@ -185,31 +187,31 @@ macro_rules! update_valve {
 		if let ImplTypes::Enumeration(Some(var)) = &**$value {
 			match *var {
 				topic_def::valve::states::IDX_OPEN => {
-					$self.send_command($id, Control::OpenValve($valve));
-					_ = $self.$publisher.send(TopicUpdate::new(
-						ImplTypes::Enumeration(Some(
-							topic_def::valve::states::IDX_OPEN,
-						)),
-						SystemTime::now(),
-					))
+					if $self.send_command($id, Control::OpenValve($valve)) {
+						_ = $self.$publisher.send(TopicUpdate::new(
+							ImplTypes::Enumeration(Some(
+								topic_def::valve::states::IDX_OPEN,
+							)),
+							SystemTime::now(),
+						))
+					}
 				}
 				topic_def::valve::states::IDX_CLOSE => {
-					$self.send_command($id, Control::CloseValve($valve));
-					_ = $self.$publisher.send(TopicUpdate::new(
-						ImplTypes::Enumeration(Some(
-							topic_def::valve::states::IDX_CLOSE,
-						)),
-						SystemTime::now(),
-					))
+					if $self.send_command($id, Control::CloseValve($valve)) {
+						_ = $self.$publisher.send(TopicUpdate::new(
+							ImplTypes::Enumeration(Some(
+								topic_def::valve::states::IDX_CLOSE,
+							)),
+							SystemTime::now(),
+						))
+					}
 				}
 				_ => {
-					// topic unknown
-					_ = $self.$publisher.send(TopicUpdate::new(
-						ImplTypes::Enumeration(Some(
-							topic_def::valve::states::IDX_UNKNOWN,
-						)),
-						SystemTime::now(),
-					))
+					$self.send_command_response(
+						$id,
+						400,
+						"Incorrect valve control target".into(),
+					);
 				}
 			}
 		} else {
@@ -270,6 +272,24 @@ impl NileController {
 				),
 				TopicOpenMode::ReadWrite,
 			);
+
+			// Seed a safe initial sample so GDT clients that doesn't support 
+			// uninitialized topics can open it with out issue 
+			let command_writer = regi
+				.get_topic(topic_def::command::NAME)
+				.expect("Cmd topic just initialized.")
+				.publish();
+			_ = command_writer.send(TopicUpdate::new(
+				ImplTypes::Group(vec![
+					ImplTypes::Message(String::new()),
+					ImplTypes::ADT(
+						Some(topic_def::command::IDX_CMD_PING),
+						Box::new(ImplTypes::Message("seed".into())),
+					),
+				]),
+				SystemTime::now(),
+			));
+
 			command_topic = regi
 				.get_topic(topic_def::command::NAME)
 				.expect("Cmd topic just initialized.")
@@ -509,12 +529,12 @@ impl NileController {
 	}
 
 	#[inline]
-	fn send_command(&mut self, id: &String, cmd: impl Command) {
+	fn send_command(&mut self, id: &String, cmd: impl Command) -> bool {
 		let client = if let Some(c) = &mut self.client {
 			c
 		} else {
             self.send_command_response(id, 502, "NILE Command client disconnected".into());
-            return;
+			return false;
 		};
 
 		match client.send_command(cmd) {
@@ -523,6 +543,7 @@ impl NileController {
 					// 200
 					CommandResponseKind::Success => {
 						self.send_command_response(id, 200, "Success".into());
+						true
 					}
 					// 404
 					CommandResponseKind::ParseError(
@@ -536,6 +557,7 @@ impl NileController {
 								cmd_id.0
 							),
 						);
+						false
 					}
 					// 400
 					CommandResponseKind::ParseError(
@@ -546,6 +568,7 @@ impl NileController {
 							400,
 							format!("Bad Command data: {e}"),
 						);
+						false
 					}
 					// 502
 					CommandResponseKind::IoError(e) => {
@@ -554,6 +577,7 @@ impl NileController {
 							502,
 							format!("Stand IO Error: {e}"),
 						);
+						false
 					}
 					// 500
 					CommandResponseKind::Other(e) => {
@@ -562,6 +586,7 @@ impl NileController {
 							502,
 							format!("Stand Encountered Error: {e}"),
 						);
+						false
 					}
 				}
 			}
@@ -573,6 +598,7 @@ impl NileController {
 						502,
 						format!("Server IO Error: {e}",),
 					);
+					false
 				}
 				// 500
 				CommandClientError::Serial(e) => {
@@ -581,6 +607,7 @@ impl NileController {
 						500,
 						format!("Server Encountered Error: {e}",),
 					);
+					false
 				}
 			},
 		}
@@ -589,6 +616,15 @@ impl NileController {
 	#[inline]
 	fn match_cmd(&mut self, id: &String, adt: &ImplTypes) {
 		match adt {
+			ImplTypes::ADT(Some(topic_def::command::IDX_CMD_PING), _) => {
+				if !id.is_empty() {
+					self.send_command_response(
+						id,
+						200,
+						"Ping received".into(),
+					);
+				}
+			}
 			ImplTypes::ADT(Some(topic_def::command::IDX_CMD_SAFE), _) => {
 				self.send_command(id, Control::Safe);
 			}

@@ -7,18 +7,17 @@ export interface PendingCommand {
 export const COMMAND_TOPIC = "nile_stand_command";
 export const RESPONSE_TOPIC = "nile_stand_command_response";
 
-// nile_commands.rs registers variant 2 for both pressure valves and omits
-// variant 6 from the wire declaration. Variant 2 has no reliable valve label.
 const commandNames: Readonly<Record<number, string>> = {
 	0: "Safe",
 	1: "Fire",
-	2: "Valve request (ambiguous variant 2)",
+	2: "Fuel pressure",
 	3: "Fuel run",
 	4: "Fuel vent",
 	5: "Oxidizer fill",
 	6: "Oxidizer pressure",
 	7: "Oxidizer run",
 	8: "Oxidizer vent",
+	9: "Ping",
 };
 
 function field(value: unknown, key: string): unknown {

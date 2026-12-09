@@ -125,8 +125,9 @@ export function createGdtDataSource(
 	reader: RemoteTopicReader,
 	clock: SourceClock,
 	maxSilenceByTopic: ReadonlyMap<string, number> = new Map(),
+	origin: DataSnapshot["origin"] = "live",
 ): DashboardDataSource {
-	let snapshot: DataSnapshot = { origin: "live", channels: [] };
+	let snapshot: DataSnapshot = { origin, channels: [] };
 	const histories = new Map<string, TopicHistory>();
 	const listeners = new Set<() => void>();
 	let detach: (() => void) | undefined;
@@ -171,8 +172,8 @@ export function createGdtDataSource(
 			changed = true;
 		}
 		if (changed)
-			snapshot = {
-				origin: "live",
+				snapshot = {
+					origin,
 				channels: Array.from(histories.values()).flatMap(
 					(topic) => topic.channels,
 				),

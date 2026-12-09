@@ -121,6 +121,8 @@ export function ModeControlsModule({ controller, isAffected = false }: Props) {
 		switch (lastRecord.status) {
 			case "SENT":
 				return `${subject}: request sent (${lastRecord.id})`;
+			case "APPLIED":
+				return `${subject}: applied locally (${lastRecord.id})`;
 			case "ACCEPTED":
 				return `${subject}: mock acknowledged (${lastRecord.id})`;
 			case "REPORTED":

@@ -3,7 +3,11 @@ import { MockTopicStore } from "./MockTopicStore";
 import { TopicUIController } from "./UIController";
 import { OperatorEventLog } from "./OperatorEventLog";
 
-/** Composition root: replace the mock transport here when GDT is integrated. */
+/**
+ * TODO(live-controls): Replace this demo composition with the live GDT-backed
+ * controller. Valve requests must use the backend's `nile_stand_command` wire
+ * schema and correlate responses; the current writer only publishes mock topics.
+ */
 const topics = new MockTopicStore();
 export const operatorEvents = new OperatorEventLog();
 export const uiController = new TopicUIController(

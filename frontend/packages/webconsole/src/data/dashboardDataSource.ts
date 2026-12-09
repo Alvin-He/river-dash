@@ -1,4 +1,5 @@
-import { GDT, REMOTE_TOPIC_CHANGED } from "@river-dash/global-data-source";
+import { GDT, REMOTE_TOPIC_CHANGED, type GlobalDataTable } from "@river-dash/global-data-source";
+import type { Transport } from "@river-dash/global-data-source/network_stream";
 import { createGdtDataSource } from "./gdtDataSource";
 import type { DashboardDataSource } from "./types";
 
@@ -7,14 +8,18 @@ import type { DashboardDataSource } from "./types";
 const streamSilenceLimits = new Map<string, number>();
 
 /** Dashboard telemetry comes from GDT; an empty catalog stays empty. */
-export const dashboardDataSource: DashboardDataSource = createGdtDataSource(
+export function createDashboardDataSource(table: GlobalDataTable<Transport> = GDT): DashboardDataSource {
+	return createGdtDataSource(
 	{
-		getTopics: () => GDT.get_remote_read_topics(),
+		getTopics: () => table.get_remote_read_topics(),
 		subscribe(onChange) {
-			GDT.addEventListener(REMOTE_TOPIC_CHANGED, onChange);
-			return () => GDT.removeEventListener(REMOTE_TOPIC_CHANGED, onChange);
+			table.addEventListener(REMOTE_TOPIC_CHANGED, onChange);
+			return () => table.removeEventListener(REMOTE_TOPIC_CHANGED, onChange);
 		},
 	},
 	"unix",
 	streamSilenceLimits,
-);
+	);
+}
+
+export const dashboardDataSource: DashboardDataSource = createDashboardDataSource();

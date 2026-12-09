@@ -1,7 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { authEvents, getAccess, SESSION_EXPIRED_EVENT, signInViewer, signOut, type AccessRole, type Credentials } from "./auth/authApi";
 import { uiController, standSimulator, operatorEvents } from "./controller/demoController";
-import { dashboardDataSource } from "./data/dashboardDataSource";
+import { createGdtStandController } from "./controller/gdtStandController";
+import { OperatorEventLog } from "./controller/OperatorEventLog";
+import type { UIController } from "./controller/UIController";
+import type { StandSimulator } from "./controller/MockStand";
+import { createDashboardDataSource } from "./data/dashboardDataSource";
+import { createDemoGdtProvider } from "./data/demoGdtProvider";
+import type { DashboardDataSource } from "./data/types";
+import { GDT, setGlobalTransport, createDefaultTransport } from "@river-dash/global-data-source";
+import { TransportNothing } from "@river-dash/global-data-source/network_stream";
+import { StandConnectionPage } from "./pages/StandConnectionPage/StandConnectionPage";
+import { statusSource } from "./components/StatusBar/statusSource";
 import { StatusBar } from "./components/StatusBar/StatusBar";
 import { ConsoleMenu } from "./components/ConsoleHeader/ConsoleMenu";
 import { matchesShiftShortcut } from "./components/ConsoleHeader/keyboardShortcuts";
@@ -26,7 +36,16 @@ import { ViewerAccounts } from "./components/ViewerAccounts/ViewerAccounts";
 import { MODULE_CATALOG, type ModuleKind } from "./layout/dashboardLayout";
 import "./App.css";
 
-function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: AccessRole; onSignOut: () => void; signingOut: boolean; signOutError: string }) {
+type ProviderSelection = {
+	kind: "live" | "demo";
+	dataSource: DashboardDataSource;
+	controller: UIController;
+	simulator: StandSimulator;
+	eventLog: OperatorEventLog;
+	dispose?: () => void;
+};
+
+function DashboardPage({ role, provider, onSignOut, signingOut, signOutError }: { role: AccessRole; provider: ProviderSelection; onSignOut: () => void; signingOut: boolean; signOutError: string }) {
 	const [isLocked, setLayoutLocked] = useState(true);
 	const isOperator = role === "operator";
 	const [resetSequence, setResetSequence] = useState(0);
@@ -250,6 +269,7 @@ function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: Ac
 			<StatusBar
 				position={statusBarPosition}
 				visible={statusBarVisible}
+				provider={provider.kind}
 				menu={
 					<ConsoleMenu
 						statusBarVisible={statusBarVisible}
@@ -257,7 +277,7 @@ function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: Ac
 						onToggleStatusBar={toggleStatusBar}
 						onSetStatusBarPosition={changeStatusBarPosition}
 						accessRole={role}
-						statusLabel="Live"
+						statusLabel={provider.kind === "live" ? "Live" : "Demo"}
 						isLocked={isLocked}
 						isFullscreen={isFullscreen}
 						fullscreenSupported={fullscreenSupported}
@@ -287,12 +307,13 @@ function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: Ac
 				isLocked={isLocked}
 				resetSequence={resetSequence}
 				onModulesChange={setManagedModules}
-				controller={uiController}
-				simulator={standSimulator}
-				eventLog={operatorEvents}
-				dataSource={dashboardDataSource}
+				controller={provider.controller}
+				simulator={provider.simulator}
+				eventLog={provider.eventLog}
+				dataSource={provider.dataSource}
 				layoutScope={role}
 				readOnly={!isOperator}
+				provider={provider.kind}
 			/>
 			{fullscreenError && <p className="auth-sign-out-error" role="alert">{fullscreenError}</p>}
 			{signOutError && <p className="auth-sign-out-error" role="alert">{signOutError}</p>}
@@ -307,6 +328,8 @@ function App() {
 	const [authNotice, setAuthNotice] = useState("");
 	const [signingOut, setSigningOut] = useState(false);
 	const [signOutError, setSignOutError] = useState("");
+	const [provider, setProvider] = useState<ProviderSelection>();
+	useEffect(() => () => provider?.dispose?.(), [provider]);
 	const refreshAccess = useCallback(async (expired = false) => {
 		try { const role = await getAccess(); setAuthStatus(role ?? "unauthenticated"); setAuthNotice(role ? "" : expired ? "Your viewer session expired. Sign in again." : ""); }
 		catch (error) { setAuthNotice(error instanceof Error ? error.message : "Could not verify console access."); setAuthStatus("unavailable"); }
@@ -331,11 +354,29 @@ function App() {
 	}, [refreshAccess]);
 	async function handleSignIn(credentials: Credentials) { await signInViewer(credentials); setAuthNotice(""); setAuthStatus("viewer"); }
 	async function handleRetryAccess() { setAuthStatus("checking"); await refreshAccess(); }
-	async function handleSignOut() { if (signingOut || authStatus !== "viewer") return; setSigningOut(true); setSignOutError(""); try { await signOut(); setAuthStatus("unauthenticated"); } catch (error) { setSignOutError(error instanceof Error ? error.message : "Sign out failed. Please try again."); } finally { setSigningOut(false); } }
+	async function handleSignOut() { if (signingOut || authStatus !== "viewer") return; setSigningOut(true); setSignOutError(""); try { await signOut(); setProvider(undefined); setAuthStatus("unauthenticated"); } catch (error) { setSignOutError(error instanceof Error ? error.message : "Sign out failed. Please try again."); } finally { setSigningOut(false); } }
+	function openLiveDashboard() {
+		provider?.dispose?.();
+		setGlobalTransport(createDefaultTransport());
+		const eventLog = new OperatorEventLog();
+		const controller = createGdtStandController(GDT, eventLog);
+		setProvider({ kind: "live", dataSource: createDashboardDataSource(GDT), controller, simulator: standSimulator, eventLog, dispose: () => controller.dispose() });
+	}
+	function openDemoDashboard() {
+		provider?.dispose?.();
+		setGlobalTransport(new TransportNothing());
+		const demo = createDemoGdtProvider(GDT);
+		setProvider({ kind: "demo", dataSource: demo.dataSource, controller: uiController, simulator: standSimulator, eventLog: operatorEvents, dispose: demo.dispose });
+	}
 	if (authStatus === "checking") return <main className="auth-checking" role="status">Checking dashboard access…</main>;
 	if (authStatus === "unavailable") return <main className="auth-unavailable"><section className="auth-unavailable-panel" role="alert"><h1>Cannot verify dashboard access</h1><p>{authNotice}</p><button type="button" onClick={() => void handleRetryAccess()}>Retry connection</button></section></main>;
 	if (authStatus === "unauthenticated") return <LoginPage onSignIn={handleSignIn} notice={authNotice} />;
-	return <DashboardPage key={authStatus} role={authStatus} onSignOut={handleSignOut} signingOut={signingOut} signOutError={signOutError} />;
+	if (!provider) return <StandConnectionPage
+		source={statusSource}
+		onOpenDashboard={openLiveDashboard}
+		onOpenDemo={openDemoDashboard}
+	/>;
+	return <DashboardPage key={`${authStatus}-${provider.kind}`} role={authStatus} provider={provider} onSignOut={handleSignOut} signingOut={signingOut} signOutError={signOutError} />;
 }
 
 export default App;

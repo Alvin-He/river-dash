@@ -103,19 +103,6 @@ async fn main() {
 			"/configs/{name}",
 			get(sql::Database::get_config).delete(sql::Database::delete_config),
 		)
-		.route_layer(middleware::from_fn_with_state(
-			database.clone(),
-			sql::Database::require_auth,
-		));
-
-	// Showing callable routes
-	let app = Router::new()
-		.route("/", get(|| async { "Hello, World!" }))
-		.route("/login", post(sql::Database::login))
-		.route("/logout", post(sql::Database::logout))
-		.route("/setup", post(sql::Database::setup))
-		// Direct stream is restricted to local browser origins. This is not
-		// a substitute for authentication on a publicly exposed stream.
 		.route("/stream/ws", get(move |headers: HeaderMap, ws: WebSocketUpgrade| {
 			let server = replication_server.clone();
 			async move {
@@ -127,6 +114,17 @@ async fn main() {
 				Ok(stream::StreamProcessor::new(&server).ws_handler(ws).await)
 			}
 		}))
+		.route_layer(middleware::from_fn_with_state(
+			database.clone(),
+			sql::Database::require_auth,
+		));
+
+	// Showing callable routes
+	let app = Router::new()
+		.route("/", get(|| async { "Hello, World!" }))
+		.route("/login", post(sql::Database::login))
+		.route("/logout", post(sql::Database::logout))
+		.route("/setup", post(sql::Database::setup))
 		.merge(protected)
 		.layer(cors)
 		.with_state(database);

@@ -53,6 +53,7 @@ NetworkStreamMessage satisfies NetworkDeDeclare<NetworkStreamMessage>;
 export interface Transport {
 	send_data(data: string): Promise<Result<void, string>>;
 	receive_data(): Promise<Result<string[], string>>;
+	dispose?(): void;
 }
 
 export class TransportNothing implements Transport {
@@ -65,6 +66,9 @@ export class TransportNothing implements Transport {
 		return new Promise((r) => {
 			setTimeout(() => r(ok([])), 100);
 		});
+	}
+	public dispose(): void {
+		return;
 	}
 }
 
@@ -145,6 +149,16 @@ export class TransportWebsocket implements Transport {
 		}
 		return new Promise((resolve) => this.pending.push(resolve));
 	}
+
+	public dispose(): void {
+		if (this.reconnectTimer !== undefined) clearTimeout(this.reconnectTimer);
+		this.reconnectTimer = undefined;
+		this.disconnected = true;
+		this.queued = [];
+		for (const resolve of this.pending.splice(0)) resolve(err("WebSocket disposed"));
+		this.socket?.close();
+		this.socket = undefined;
+	}
 }
 
 export class NetworkTopicStream<T extends Transport> {
@@ -204,6 +218,19 @@ export class NetworkTopicStream<T extends Transport> {
 
 	public stop() {
 		this.m_receiving.abort();
+	}
+
+	public dispose(): void {
+		this.stop();
+		this.m_transport.dispose?.();
+	}
+
+	/** Change the transport without replacing this stream or its owning GDT. */
+	public replace_transport(transport: T): void {
+		this.stop();
+		this.m_transport.dispose?.();
+		this.m_transport = transport;
+		this.start();
 	}
 
 	private async get_new_msgs() {
