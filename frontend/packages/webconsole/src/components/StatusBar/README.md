@@ -121,8 +121,9 @@ removed by the controller.
 
 ### Error and critical logs
 
-`backend/src/intake/nile_stand.rs` publishes `nile_messages` with a `str` payload
-in the following format:
+`backend/src/intake/nile_stand.rs` publishes stand messages to `nile_messages` with a `str` payload.
+The backend log target also forwards backend error and critical messages to this topic.
+Entries use this format:
 
 ```text
           123456µs [ERR] <Stand> Sensor read failed
@@ -132,11 +133,10 @@ in the following format:
 `statusModel.ts` parses the header severity, monotonic source timestamp, tag,
 and body. Only ERR and CRT headers qualify; markers in the body do not affect
 severity. `statusSource.ts` retains the last qualifying message in arrival
-order, since source clocks can restart. Routine logs never clear it.
-The source timestamp is not a wall-clock date. This topic relays stand logs,
-not all River Dash backend errors. The updated `command_log.rs` writes command
-and reply records to a separate file; it is not a GDT log publisher. Broader
-log forwarding is not implemented.
+order, since source clocks can restart. Routine logs never clear it. The source
+timestamp is not a wall-clock date. Backend warnings and informational logs are
+not sent to the status topic. The updated `command_log.rs` writes command and
+reply records to a separate file; it is not a GDT log publisher.
 
 ## Validation
 

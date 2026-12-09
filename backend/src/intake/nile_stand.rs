@@ -122,6 +122,7 @@ impl NileClient {
 				addr_receiver,
 				pulse_sender
 			};
+			crate::intake::status_log::attach(this.msg_sender.clone());
 	
 			// check if we already have an addr
 			this.check_addr();

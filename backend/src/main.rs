@@ -43,10 +43,13 @@ static FILE_TARGET: log::FileTarget<std::path::PathBuf> =
 static TERM_TARGET: log::TargetFilter<log::TerminalTarget> =
     log::TargetFilter::new(log::Severity::Info, log::TerminalTarget);
 
-static TARGET: log::CompoundTarget<'_> = log::compile(
+static STATUS_LOG_TARGET: intake::status_log::StatusLogTarget =
+	intake::status_log::StatusLogTarget;
+static BASE_TARGET: log::CompoundTarget<'_> = log::compile(
     &FILE_TARGET as &dyn log::Target,
     &TERM_TARGET as &dyn log::Target,
 );
+static TARGET: log::CompoundTarget<'_> = BASE_TARGET.compile(&STATUS_LOG_TARGET);
 
 // Connects to database and opens port for frontend connection
 #[tokio::main]
