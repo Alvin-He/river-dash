@@ -3,6 +3,7 @@ export type { CommandActivity, CommandRecord } from "./UIController";
 export type { UIController } from "./UIController";
 export { MockTopicStore } from "./MockTopicStore";
 export { MockStand } from "./MockStand";
+export { GdtDemoStand } from "./GdtDemoStand";
 export type {
 	StandSimulator,
 	PendingMockRequest,

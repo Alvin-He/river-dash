@@ -1,4 +1,4 @@
-import type { PendingCommand, PendingSnapshot } from "../../data/pendingCommandTracker";
+import type { PendingSnapshot } from "../../data/pendingCommandTracker";
 
 export interface BackendLog {
 	readonly severity: "ERROR" | "CRITICAL";
@@ -50,17 +50,13 @@ export function messageString(data: unknown): string | undefined {
 }
 
 export function pendingSummary(
-	simulated: readonly PendingCommand[],
-	live: PendingSnapshot,
+	pending: PendingSnapshot,
+	provider: "live" | "demo",
 ): string {
-	const count = simulated.length + live.commands.length;
-	if (count === 0) return live.available ? "None observed" : "None (simulation)";
-	const labels = [
-		...simulated.map((command) => `${command.label} (simulated)`),
-		...live.commands.map((command) => `${command.label}${simulated.length ? " (live)" : ""}`),
-	];
-	const summary = `${count} · ${labels.join(", ")}`;
-	return !live.available && live.commands.length > 0
-		? `${summary} · Live updates unavailable`
+	const origin = provider === "demo" ? "Simulation" : "Live";
+	if (pending.commands.length === 0) return pending.available ? "None observed" : `Unavailable (${origin.toLowerCase()})`;
+	const summary = `${pending.commands.length} · ${pending.commands.map((command) => command.label).join(", ")}`;
+	return !pending.available
+		? `${summary} · ${origin} updates unavailable`
 		: summary;
 }

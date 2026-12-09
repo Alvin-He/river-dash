@@ -1,9 +1,10 @@
 # Mode and valve controls
 
-This directory implements the **browser-only stand simulator** used by River Dash's
-Mode & Valve Control and Operator Event Log modules. It does not connect to a
-NILE stand, send `nile-common::Control` commands, or verify physical valve
-positions. All mode and valve reports produced by `MockStand` are simulated.
+Mode controls use the same GDT-backed controller in live and demo providers.
+Live requests use the backend's NILE topic schemas. Demo initializes those
+schemas locally in GDT, then `GdtDemoStand` simulates responses and reports
+without connecting to hardware. Simulated valve reports are not physical
+feedback.
 
 The external NILE repositories are reference sources, **not dependencies that
 River Dash modifies**. See [NILE protocol compatibility](./NILE_PROTOCOL_COMPATIBILITY.md)
@@ -13,20 +14,21 @@ for the precise mapping and known gaps.
 
 | Component             | Responsibility                                                             |
 | --------------------- | -------------------------------------------------------------------------- |
-| `topics.ts`           | Typed **browser-only** topic names and payloads.                           |
+| `topics.ts`           | Typed UI-level request and report values.                                  |
 | `valves.ts`           | NILE's seven two-character valve handles and descriptive groups.           |
 | `modeRules.ts`        | Pure, advisory mode transition checks and manual valve permissions.        |
 | `fireTiming.ts`       | Field definitions and input validation for simulated Fire requests.        |
 | `UIController.ts`     | Frontend API for reports, requests, lifecycle status, and event recording. |
-| `MockTopicStore.ts`   | In-memory topic snapshots and publish/subscribe.                           |
-| `MockStand.ts`        | Queued request evaluation and simulated response/report generation.        |
+| `MockTopicStore.ts`   | In-memory topic snapshots used by controller unit tests.                   |
+| `MockStand.ts`        | Legacy simulator used by isolated controller tests.                        |
+| `GdtDemoStand.ts`     | Demo command simulation using the same named GDT topics as the backend.    |
+| `gdtStandController.ts` | Maps the shared controls to live or local GDT topics.                    |
 | `OperatorEventLog.ts` | Bounded, session-only records of requests, responses and reports.          |
-| `demoController.ts`   | One shared simulator, controller, topic store, and event log.              |
 | `useStandMode.ts`     | React subscription wrapper for reported mode changes.                      |
 
-React modules consume the `UIController` interface rather than reading or
-writing topics directly. The mock simulator is the only consumer that generates
-stand-like responses to these request topics.
+React modules consume the `UIController` interface. In demo mode, the simulator
+reads backend-shaped command updates from GDT and writes response and valve
+report updates back to GDT.
 
 ## Mode policy
 
@@ -48,39 +50,38 @@ move valves to meet those conditions. Direct `OX_FILL` →
 vents on exit, while the latter requires open vents on entry. No transition
 sequencing is defined here.
 
-`canRequestValve()` centralizes manual permissions for both the UI and mock
-simulator. A reported SAFE mode prevents individual mock valve requests, but
+`canRequestValve()` centralizes manual permissions for both the UI and demo
+simulator. A selected SAFE mode prevents individual valve requests, but
 **SAFE does not mean all valves are closed**. In NILE hardware, safing is a
 separate predefined control action with valve-dependent behavior.
 
 ## Request and report lifecycle
 
-1. The operator requests a mock mode/valve action through `UIController`.
-   The controller assigns a unique `demo-*` request ID and records `REQUEST`.
-2. `MockStand` queues the request and rechecks the current mock policy when
-   evaluating it. The simulator publishes a separate `RESPONSE` (accepted or
-   rejected). Acceptance does not change reported state.
-3. For accepted mode/valve requests, `MockStand` can publish a later simulated
-   `REPORT`. Only the report changes the mode or valve display.
+1. Operator mode selection updates the frontend-owned GDT mode topic directly;
+   it has no command acknowledgement path.
+2. Valve and Fire requests use the backend-shaped `nile_stand_command` topic.
+   The demo simulator queues them and writes `nile_stand_command_response`.
+3. An accepted valve command can publish a later simulated `Valve_*` report.
+   Acceptance alone never changes the displayed valve state. The simulator's
+   independent mode and valve report controls can inject or clear state.
 4. `UIController` retains the latest 100 request outcomes. A later matching
    topic report may mark one accepted request `REPORTED`, but this correlation
    is informational: reports do not contain a request ID or establish causality.
 
-Automatic simulation is enabled at application startup. The mock simulator UI
-can disable automatic processing to exercise delayed reports and explicit
-rejection. SAFE is prioritized within the simulator and cancels superseded
-work in automatic mode. These are **simulation behaviors**, not guarantees
-about command scheduling or safety in the actual stand.
+Automatic simulation is enabled at application startup. The simulator panel can
+disable automatic processing to exercise delayed reports and explicit
+rejection. These are **simulation behaviors**, not guarantees about command
+scheduling or safety in the actual stand.
 
-An accepted mock Fire request has no follow-on state topic. It is displayed as
+An accepted demo Fire request has no follow-on state topic. It is displayed as
 acknowledged, never as proof of a firing event. The UI exposes the three Rust
-`Control::Fire` timing fields in microseconds, but publishes only to the
-browser-only `stand/fire/request/mock` topic.
+`Control::Fire` timing fields in microseconds; demo consumes the same GDT
+command schema as live but never forwards it to hardware.
 
 ## Operational limits
 
 - `nile-common` defines `Safe`, `OpenValve`, `CloseValve`, and `Fire`, **not** a
-  `SetMode` command. No physical mode changes are initiated by this UI.
+  `SetMode` command. Operator mode remains a frontend-owned GDT value.
 - `nile-console` demonstrates a stream client and TCP command client; River
   Dash does not reuse its transport or copy its startup example commands.
 - The stand's available valve reports are inferred from controller outputs and
@@ -88,13 +89,12 @@ browser-only `stand/fire/request/mock` topic.
   reports are shown as `UNKNOWN`.
 - The event log is limited to 500 entries in browser memory. It is not a
   persistent stand log and does not implement replay.
-- There is no live connection health, timeout handling, authentication,
-  authoritative mode enforcement, or hardware command correlation in this
-  mock subsystem.
+- Frontend mode restrictions are advisory; backend and stand-side checks remain
+  authoritative for physical commands.
 
-Any future hardware integration requires a reviewed, separate backend adapter
-and stand-side authorization. Never forward these mock topics directly to a
-live stand or equate a simulated acknowledgment with `CommandResponseKind::Success`.
+The demo simulator is isolated by selecting its transport before creating local
+GDT topics. Never equate a simulated acknowledgment with a physical stand
+response or report.
 
 ## Automated tests
 

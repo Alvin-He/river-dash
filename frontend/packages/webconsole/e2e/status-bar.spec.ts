@@ -56,7 +56,6 @@ test("viewer can recover menu, inspect status, and lock or unlock layout", async
 		page.getByRole("region", { name: "Status details" }),
 	).toContainText("Unknown");
 	const details = page.getByRole("region", { name: "Status details" });
-	await expect(details.getByRole("heading", { name: "Pending commands — Simulation" })).toBeVisible();
 	await expect(details.getByRole("heading", { name: "Pending commands — Live" })).toBeVisible();
 	await expect(details).not.toContainText("GDT");
 	await expect(bar).not.toContainText("GDT");

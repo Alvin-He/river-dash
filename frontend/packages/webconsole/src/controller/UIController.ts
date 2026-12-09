@@ -106,6 +106,7 @@ export class TopicUIController implements UIController {
 	private nextCommandId = 1;
 	private readonly provider: "demo" | "live";
 	private readonly commandIdFactory?: () => string;
+	private readonly modeChangesLocal: boolean;
 	private readonly pending = new Map<string, CommandActivity>();
 	private readonly history = new Map<string, CommandRecord>();
 	private readonly historyListeners = new Set<
@@ -127,12 +128,14 @@ export class TopicUIController implements UIController {
 		events: OperatorEventLog,
 		provider: "demo" | "live" = "demo",
 		commandIdFactory?: () => string,
+		modeChangesLocal = provider === "live",
 	) {
 		this.reader = reader;
 		this.writer = writer;
 		this.events = events;
 		this.provider = provider;
 		this.commandIdFactory = commandIdFactory;
+		this.modeChangesLocal = modeChangesLocal;
 		this.sourceUnsubscribes.push(reader.subscribe(TOPICS.reportedMode, (reported) => {
 			// An observed report can correlate with one accepted request, but does
 			// not establish that the request caused a hardware transition.
@@ -258,11 +261,8 @@ export class TopicUIController implements UIController {
 		};
 		const publish = () =>
 			this.writer.publish(TOPICS.requestedMode, { id, mode });
-		if (this.provider === "live") {
-			this.publishLocally(request, publish);
-		} else {
-			this.sendTracked(request, publish);
-		}
+		if (this.modeChangesLocal) this.publishLocally(request, publish);
+		else this.sendTracked(request, publish);
 		return id;
 	}
 

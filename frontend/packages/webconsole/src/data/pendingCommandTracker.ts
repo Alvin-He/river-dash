@@ -56,7 +56,7 @@ export function terminalResponseId(data: unknown): string | undefined {
 	return id;
 }
 
-interface TopicState {
+export interface PendingCommandTopicState {
 	readonly info: { readonly type: string; readonly mode: string };
 	readonly sample?: { readonly data: unknown };
 }
@@ -68,24 +68,24 @@ export interface PendingSnapshot {
 
 /** Session-scoped request/response observation using an injected topic reader. */
 export function createPendingCommandSource(
-	readTopic: (name: string) => TopicState | undefined,
+	readTopic: (name: string) => PendingCommandTopicState | undefined,
 	subscribeToTopics: (refresh: () => void) => () => void,
 ) {
 	const pending = new Map<string, PendingCommand>();
 	// Replication can echo duplicate requests, including after a response.
 	// IDs must be unique within a session. Retain terminal IDs for that session.
 	const completed = new Set<string>();
-	let requestSample: TopicState["sample"];
-	let responseSample: TopicState["sample"];
+	let requestSample: PendingCommandTopicState["sample"];
+	let responseSample: PendingCommandTopicState["sample"];
 	let snapshot: PendingSnapshot = { available: false, commands: [] };
 	const listeners = new Set<() => void>();
 
 	function refresh() {
 		const request = readTopic(COMMAND_TOPIC);
 		const response = readTopic(RESPONSE_TOPIC);
-		const requestTopic = request?.info.type === "Group" && request.info.mode === "RW"
+		const requestTopic = request?.info.type === "Group" && (request.info.mode === "RW" || request.info.mode === "RWM")
 			? request : undefined;
-		const responseTopic = response?.info.type === "Group" && response.info.mode === "R"
+		const responseTopic = response?.info.type === "Group" && (response.info.mode === "R" || response.info.mode === "RWM")
 			? response : undefined;
 		const available = requestTopic !== undefined && responseTopic !== undefined;
 		let changed = available !== snapshot.available;

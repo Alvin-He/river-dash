@@ -7,7 +7,6 @@ import {
 	type ReactNode,
 } from "react";
 import {
-	mockPendingCommandSource,
 	pendingCommandSource,
 } from "../../data/pendingCommandSource";
 import type { PendingCommand } from "../../data/pendingCommandTracker";
@@ -48,13 +47,9 @@ function connectionLabel(connected: boolean | undefined): string {
 
 export function StatusBar({ position, visible, menu, provider = "live" }: Props) {
 	const snapshot = useSyncExternalStore(statusSource.subscribe, statusSource.getSnapshot);
-	const livePending = useSyncExternalStore(
+	const pending = useSyncExternalStore(
 		pendingCommandSource.subscribe,
 		pendingCommandSource.getSnapshot,
-	);
-	const mockPending = useSyncExternalStore(
-		mockPendingCommandSource.subscribe,
-		mockPendingCommandSource.getSnapshot,
 	);
 	const [detailsOpen, setDetailsOpen] = useState(false);
 	const detailsRef = useRef<HTMLDivElement>(null);
@@ -90,11 +85,11 @@ export function StatusBar({ position, visible, menu, provider = "live" }: Props)
 	}, [visible, detailsOpen]);
 
 	const connected = provider === "demo" ? undefined : standConnection(snapshot.streamConnected, snapshot.commandConnected);
-	const connection = connectionLabel(connected);
+	const connection = provider === "demo" ? "Simulation" : connectionLabel(connected);
 	const connectionStyle = connected === undefined
 		? undefined
 		: connected ? styles.connected : styles.warning;
-	const pendingText = provider === "demo" ? pendingSummary(mockPending, { available: false, commands: [] }) : pendingSummary(mockPending, livePending);
+	const pendingText = pendingSummary(pending, provider);
 	const log = snapshot.latestLog;
 	const logText = log
 		? `${log.severity} · ${log.tag}: ${log.message}`
@@ -145,18 +140,14 @@ export function StatusBar({ position, visible, menu, provider = "live" }: Props)
 							<p>Last reported: {connection}</p>
 							<p>Telemetry: {connectionLabel(snapshot.streamConnected)}</p>
 							<p>Commands: {connectionLabel(snapshot.commandConnected)}</p>
-							<h2>Pending commands — Simulation</h2>
-							<PendingList commands={mockPending} emptyLabel="None" />
-							{provider === "live" && <h2>Pending commands — Live</h2>}
-							{provider === "live" && <>
+							<h2>Pending commands — {provider === "demo" ? "Simulation" : "Live"}</h2>
 							<PendingList
-								commands={livePending.commands}
-								emptyLabel={livePending.available ? "None observed" : "Unavailable"}
+								commands={pending.commands}
+								emptyLabel={pending.available ? "None observed" : "Unavailable"}
 							/>
-							{livePending.commands.length > 0 && !livePending.available && (
-								<p>Live updates unavailable</p>
+							{pending.commands.length > 0 && !pending.available && (
+								<p>{provider === "demo" ? "Simulation updates unavailable" : "Live updates unavailable"}</p>
 							)}
-							</>}
 							{provider === "live" && <h2>Latest error / critical log</h2>}
 							{provider === "live" && (log ? (
 								<>

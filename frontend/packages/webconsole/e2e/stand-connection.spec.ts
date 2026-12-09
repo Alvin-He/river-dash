@@ -53,15 +53,17 @@ test("connection screen reflects retained stand reports and clears them on disco
 	expect(outgoing).toEqual([]);
 });
 
-test("demo is available directly from the connection screen and can return to live", async ({ page }) => {
+test("demo and live provider selection each start from a clean page load", async ({ page }) => {
 	await mockAccess(page, "operator");
 	await page.goto("/?experimentalStream=0");
 	await page.getByRole("button", { name: "Open demo mode" }).click();
 	await expect(page.getByRole("region", { name: "Status bar" })).toContainText("Stand: Simulation");
 	await expect(page.getByRole("heading", { name: "Connect to NILE" })).toHaveCount(0);
-	await page.getByRole("button", { name: "Toggle console menu (Shift+M)" }).click();
-	await page.getByRole("button", { name: /Switch to live monitoring/ }).click();
-	await expect(page.getByRole("heading", { name: "Connect to NILE" })).toBeVisible();
+	await page.reload();
+	const screen = page.getByRole("region", { name: "Connect to NILE" });
+	await expect(screen).toBeVisible();
+	await screen.getByRole("button", { name: "Open live dashboard" }).click();
+	await expect(page.getByRole("region", { name: "Status bar" })).toContainText("Stand: Unknown");
 });
 
 test("authenticated viewers bypass operator connection setup", async ({ page }) => {

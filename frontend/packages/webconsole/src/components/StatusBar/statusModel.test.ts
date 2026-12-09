@@ -35,18 +35,15 @@ describe("backend status model", () => {
 });
 
 describe("operator-facing pending summary", () => {
-	const simulated = [{ id: "same", label: "Oxidizer fill: Open" }];
-	const live = [{ id: "same", label: "Fuel run: Close" }];
-	it("does not imply live availability in simulation-only operation", () => {
-		expect(pendingSummary([], { available: false, commands: [] })).toBe("None (simulation)");
-		expect(pendingSummary(simulated, { available: false, commands: [] })).toBe("1 · Oxidizer fill: Open (simulated)");
+	const pending = [{ id: "same", label: "Oxidizer fill: Open" }];
+	it("labels the shared GDT snapshot according to the selected provider", () => {
+		expect(pendingSummary({ available: false, commands: [] }, "demo")).toBe("Unavailable (simulation)");
+		expect(pendingSummary({ available: false, commands: [] }, "live")).toBe("Unavailable (live)");
+		expect(pendingSummary({ available: true, commands: [] }, "demo")).toBe("None observed");
+		expect(pendingSummary({ available: true, commands: pending }, "demo")).toBe("1 · Oxidizer fill: Open");
 	});
-	it("preserves live observation scope and identifies mixed command sources", () => {
-		expect(pendingSummary([], { available: true, commands: [] })).toBe("None observed");
-		expect(pendingSummary([], { available: true, commands: live })).toBe("1 · Fuel run: Close");
-		expect(pendingSummary(simulated, { available: true, commands: live })).toBe("2 · Oxidizer fill: Open (simulated), Fuel run: Close (live)");
-	});
-	it("retains pending live commands when declarations become unavailable", () => {
-		expect(pendingSummary([], { available: false, commands: live })).toBe("1 · Fuel run: Close · Live updates unavailable");
+	it("retains pending commands when declarations become unavailable", () => {
+		expect(pendingSummary({ available: false, commands: pending }, "live")).toBe("1 · Oxidizer fill: Open · Live updates unavailable");
+		expect(pendingSummary({ available: false, commands: pending }, "demo")).toBe("1 · Oxidizer fill: Open · Simulation updates unavailable");
 	});
 });

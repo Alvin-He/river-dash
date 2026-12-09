@@ -74,7 +74,10 @@ contract requires initial/replayed state and updates on actual connection loss.
 
 ### Pending commands
 
-`data/pendingCommandTracker.ts` tracks live requests by unique command ID.
+`data/pendingCommandTracker.ts` tracks requests from the shared GDT command and
+response topics by unique command ID. It handles remote live samples and local
+Demo topics, so the status bar does not receive a separate simulator pending
+source.
 The wire Group payloads defined by `backend/src/intake/nile_commands.rs` are:
 
 ```json
@@ -91,7 +94,7 @@ request. Completed IDs are retained to suppress duplicate echoes and requests
 observed after their responses. IDs must be unique within a session. Neither
 elapsed time nor connection changes clear outstanding requests.
 
-The live list is session-scoped. GDT exposes current samples, not a durable
+The list is session-scoped. GDT exposes current samples, not a durable
 request history or authoritative pending queue. Events before page load or
 during disconnects may be missed. Complete cross-console tracking would require
 a backend queue snapshot or event replay.
@@ -108,13 +111,13 @@ values from the declaration. Consequently, observed network requests are not
 proof that the command controller received them. This also affects address
 updates. Backend command delivery is outside this read-only component.
 
-`data/mockPendingCommandSource.ts` projects the simulator controller's `SENT`
-requests (mode, valve, and fire timing). Accepted and rejected responses end
-response-pending status. A separate state report may still be outstanding;
-that report is not a command response. Unrelated state reports cannot clear a
-`SENT` request, and the controller removes failed sends. Simulation and live
-IDs remain independent. The dashboard controller uses `MockTopicStore`; live
-commands are observed, not sent by this component.
+The Demo simulator panel still owns its manual accept/reject queue. The status
+bar observes its request and response updates through the same GDT topics used
+by live. Operator mode changes apply locally and are not acknowledged as
+commands. Accepted and rejected responses end response-pending status. A
+separate state report may still be outstanding; that report is not a command
+response. Unrelated state reports cannot clear a request, and failed sends are
+removed by the controller.
 
 ### Error and critical logs
 

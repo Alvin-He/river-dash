@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { authEvents, getAccess, SESSION_EXPIRED_EVENT, signInViewer, signOut, type AccessRole, type Credentials } from "./auth/authApi";
-import { uiController, standSimulator, operatorEvents } from "./controller/demoController";
 import { createGdtStandController } from "./controller/gdtStandController";
+import { GdtDemoStand } from "./controller/GdtDemoStand";
 import { OperatorEventLog } from "./controller/OperatorEventLog";
 import type { UIController } from "./controller/UIController";
 import type { StandSimulator } from "./controller/MockStand";
 import { createDashboardDataSource } from "./data/dashboardDataSource";
 import { createDemoGdtProvider } from "./data/demoGdtProvider";
 import type { DashboardDataSource } from "./data/types";
+import { consumeProviderAfterReload, requestProviderAfterReload, type DashboardProviderKind } from "./data/providerReload";
 import { GDT, setGlobalTransport, createDefaultTransport } from "@river-dash/global-data-source";
 import { TransportNothing } from "@river-dash/global-data-source/network_stream";
 import { StandConnectionPage } from "./pages/StandConnectionPage/StandConnectionPage";
@@ -40,7 +41,7 @@ type ProviderSelection = {
 	kind: "live" | "demo";
 	dataSource: DashboardDataSource;
 	controller: UIController;
-	simulator: StandSimulator;
+	simulator?: StandSimulator;
 	eventLog: OperatorEventLog;
 	dispose?: () => void;
 };
@@ -355,26 +356,53 @@ function App() {
 	async function handleSignIn(credentials: Credentials) { await signInViewer(credentials); setAuthNotice(""); setAuthStatus("viewer"); }
 	async function handleRetryAccess() { setAuthStatus("checking"); await refreshAccess(); }
 	async function handleSignOut() { if (signingOut || authStatus !== "viewer") return; setSigningOut(true); setSignOutError(""); try { await signOut(); setProvider(undefined); setAuthStatus("unauthenticated"); } catch (error) { setSignOutError(error instanceof Error ? error.message : "Sign out failed. Please try again."); } finally { setSigningOut(false); } }
-	function openLiveDashboard() {
+	const initializeProvider = useCallback((kind: DashboardProviderKind) => {
 		provider?.dispose?.();
-		setGlobalTransport(createDefaultTransport());
-		const eventLog = new OperatorEventLog();
-		const controller = createGdtStandController(GDT, eventLog);
-		setProvider({ kind: "live", dataSource: createDashboardDataSource(GDT), controller, simulator: standSimulator, eventLog, dispose: () => controller.dispose() });
+		if (kind === "live") {
+			setGlobalTransport(createDefaultTransport());
+			const eventLog = new OperatorEventLog();
+			const controller = createGdtStandController(GDT, eventLog);
+			setProvider({ kind, dataSource: createDashboardDataSource(GDT), controller, simulator: undefined, eventLog, dispose: () => controller.dispose() });
+		} else {
+			setGlobalTransport(new TransportNothing());
+			const demo = createDemoGdtProvider(GDT);
+			const eventLog = new OperatorEventLog();
+			const controller = createGdtStandController(GDT, eventLog, "demo");
+			const simulator = new GdtDemoStand(GDT);
+			setProvider({
+				kind,
+				dataSource: demo.dataSource,
+				controller,
+				simulator,
+				eventLog,
+				dispose: () => { controller.dispose(); simulator.dispose(); demo.dispose(); },
+			});
+		}
+	}, [provider]);
+	function reloadIntoProvider(kind: DashboardProviderKind) {
+		requestProviderAfterReload(kind);
+		const url = new URL(window.location.href);
+		if (kind === "demo") url.searchParams.set("experimentalStream", "0");
+		else url.searchParams.delete("experimentalStream");
+		window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+		window.location.reload();
 	}
-	function openDemoDashboard() {
-		provider?.dispose?.();
-		setGlobalTransport(new TransportNothing());
-		const demo = createDemoGdtProvider(GDT);
-		setProvider({ kind: "demo", dataSource: demo.dataSource, controller: uiController, simulator: standSimulator, eventLog: operatorEvents, dispose: demo.dispose });
-	}
+	useEffect(() => {
+		if (authStatus !== "viewer" && authStatus !== "operator") return;
+		const requested = consumeProviderAfterReload();
+		if (!requested) return;
+		const url = new URL(window.location.href);
+		url.searchParams.delete("experimentalStream");
+		window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+		window.setTimeout(() => initializeProvider(requested), 0);
+	}, [authStatus, initializeProvider]);
 	if (authStatus === "checking") return <main className="auth-checking" role="status">Checking dashboard access…</main>;
 	if (authStatus === "unavailable") return <main className="auth-unavailable"><section className="auth-unavailable-panel" role="alert"><h1>Cannot verify dashboard access</h1><p>{authNotice}</p><button type="button" onClick={() => void handleRetryAccess()}>Retry connection</button></section></main>;
 	if (authStatus === "unauthenticated") return <LoginPage onSignIn={handleSignIn} notice={authNotice} />;
 	if (!provider) return <StandConnectionPage
 		source={statusSource}
-		onOpenDashboard={openLiveDashboard}
-		onOpenDemo={openDemoDashboard}
+		onOpenDashboard={() => reloadIntoProvider("live")}
+		onOpenDemo={() => reloadIntoProvider("demo")}
 	/>;
 	return <DashboardPage key={`${authStatus}-${provider.kind}`} role={authStatus} provider={provider} onSignOut={handleSignOut} signingOut={signingOut} signOutError={signOutError} />;
 }

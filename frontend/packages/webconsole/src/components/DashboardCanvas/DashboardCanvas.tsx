@@ -47,7 +47,7 @@ interface DashboardCanvasProps {
   resetSequence: number;
   onModulesChange?: (modules: ManagedModule[]) => void;
   controller: UIController;
-  simulator: StandSimulator;
+	simulator?: StandSimulator;
   eventLog: OperatorEventLog;
   dataSource: DashboardDataSource;
   layoutScope: LayoutScope;
@@ -167,7 +167,9 @@ export const DashboardCanvas = forwardRef<DashboardCanvasHandle, DashboardCanvas
         case "pressure":
           return readOnly || provider === "live"
             ? <PlaceholderModule title="Stand simulator" message={provider === "live" ? "The stand simulator is only available in Demo mode." : "View-only access — simulator controls are unavailable"} isAffected={isAffected} />
-            : <MockStandModule controller={controller} simulator={simulator} isAffected={isAffected} />;
+            : simulator
+              ? <MockStandModule controller={controller} simulator={simulator} isAffected={isAffected} />
+              : <PlaceholderModule title="Stand simulator" message="The demo simulator is unavailable." isAffected={isAffected} />;
         case "controls":
           return readOnly
             ? <PlaceholderModule title="Mode & Valve Control" message="View-only access — simulated stand commands are unavailable" isAffected={isAffected} />
