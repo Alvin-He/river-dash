@@ -32,4 +32,4 @@ dist-ssr
 
 # Playwright test artifacts
 playwright-report/
-test-results/
+test-results/**

@@ -83,7 +83,7 @@ describe("mock Fire timing request (no physical command)", () => {
 		).not.toEqual([]);
 	});
 
-	it("publishes a mock-only typed request and records an acknowledgment without reporting a fire", () => {
+	it("publishes a typed demo request and records an acknowledgment without reporting a fire", () => {
 		const { controller, stand, topics, events } = demo();
 		const id = controller.requestFire(TIMING);
 		expect(topics.read(TOPICS.fireRequest)).toEqual({ id, ...TIMING });

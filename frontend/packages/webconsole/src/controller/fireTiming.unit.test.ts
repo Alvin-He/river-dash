@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { validateFireTiming } from "./fireTiming";
 
-describe("validateFireTiming unit tests (simulation only)", () => {
+describe("validateFireTiming unit tests", () => {
 	it("accepts positive whole-number burn times and signed integer offsets", () => {
 		expect(validateFireTiming({
 			burn_time_micros: 1000,

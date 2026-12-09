@@ -108,6 +108,7 @@ export class TopicUIController implements UIController {
 	private readonly commandIdFactory?: () => string;
 	private readonly modeChangesLocal: boolean;
 	private readonly pending = new Map<string, CommandActivity>();
+	private readonly valveReportsObservedBeforeResponse = new Set<string>();
 	private readonly history = new Map<string, CommandRecord>();
 	private readonly historyListeners = new Set<
 		(history: readonly CommandRecord[]) => void
@@ -156,13 +157,16 @@ export class TopicUIController implements UIController {
 						request.kind === "VALVE" &&
 						states[request.valve] === request.target,
 				);
+				const earlyMatchedId = matchedId === undefined
+					? this.observeSentValveReport(states)
+					: undefined;
 				events.record(
 					"REPORT",
 					`Valve state report: ${Object.entries(states)
 						.map(([id, value]) => `${id}=${value}`)
 						.join(", ")}`,
 					"info",
-					matchedId,
+					matchedId ?? earlyMatchedId,
 				);
 			}
 		}));
@@ -368,11 +372,27 @@ export class TopicUIController implements UIController {
 			if (response.accepted) {
 				// FIRE has no reported-state topic in this mock. A response is its
 				// terminal simulator outcome, not confirmation of a real firing.
-				if (activity.kind === "FIRE") this.pending.delete(response.id);
-				else this.pending.set(response.id, { ...activity, status: "ACCEPTED" });
-				this.updateHistory(activity, "ACCEPTED", response.message);
+				if (activity.kind === "FIRE") {
+					this.pending.delete(response.id);
+					this.updateHistory(activity, "ACCEPTED", response.message);
+				} else if (
+					activity.kind === "VALVE" &&
+					this.valveReportsObservedBeforeResponse.delete(response.id) &&
+					this.reader.read(TOPICS.valveStates)?.[activity.valve] === activity.target
+				) {
+					this.pending.delete(response.id);
+					this.updateHistory(
+						activity,
+						"REPORTED",
+						`Matching ${this.provider} valve report arrived before the accepted response`,
+					);
+				} else {
+					this.pending.set(response.id, { ...activity, status: "ACCEPTED" });
+					this.updateHistory(activity, "ACCEPTED", response.message);
+				}
 			} else {
 				this.pending.delete(response.id);
+				this.valveReportsObservedBeforeResponse.delete(response.id);
 				this.updateHistory(activity, "REJECTED", response.message);
 			}
 			this.notifyActivity();
@@ -383,6 +403,21 @@ export class TopicUIController implements UIController {
 			response.accepted ? "info" : "error",
 			response.id,
 		);
+	}
+
+	/** Remember matching valve reports received after send but before response. */
+	private observeSentValveReport(states: ValveStates): string | undefined {
+		for (const request of this.pending.values()) {
+			if (
+				request.kind === "VALVE" &&
+				request.status === "SENT" &&
+				states[request.valve] === request.target
+			) {
+				this.valveReportsObservedBeforeResponse.add(request.id);
+				return request.id;
+			}
+		}
+		return undefined;
 	}
 
 	/**

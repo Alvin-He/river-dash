@@ -107,8 +107,8 @@ export function MockStandModule({
 		>
 			<div className={styles.content}>
 				<p>
-					Simulation only. Requests, responses, and stand reports are separate;
-					no hardware commands are sent.
+					Demo simulator. Requests, responses, and stand reports are separate;
+					this panel does not send commands to the stand.
 				</p>
 				<label className={styles.autoMode}>
 					<input

@@ -169,7 +169,7 @@ export const DashboardCanvas = forwardRef<DashboardCanvasHandle, DashboardCanvas
               : <PlaceholderModule title="Stand simulator" message="The demo simulator is unavailable." isAffected={isAffected} />;
         case "controls":
           return readOnly
-            ? <PlaceholderModule title="Mode & Valve Control" message="View-only access — simulated stand commands are unavailable" isAffected={isAffected} />
+            ? <PlaceholderModule title="Mode & Valve Control" message="View-only access — operator commands are unavailable" isAffected={isAffected} />
             : <ModeControlsModule controller={controller} isAffected={isAffected} />;
         case "events":
           return <OperatorEventsModule log={eventLog} isAffected={isAffected} />;

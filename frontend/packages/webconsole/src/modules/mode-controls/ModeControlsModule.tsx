@@ -48,11 +48,7 @@ function parseMicros(value: string): number {
 	return /^-?\d+$/.test(text) ? Number(text) : Number.NaN;
 }
 
-/**
- * The mode panel is a browser-only NILE mock. It never serializes or sends a
- * physical Control::Fire or valve command. Only simulated stand reports may
- * create green outlines; command acknowledgments do not confirm a position.
- */
+/** Shared demo/live controls. Valve positions change only when a stand report arrives. */
 export function ModeControlsModule({ controller, isAffected = false }: Props) {
 	const mode = useStandMode(controller);
 	const [valves, setValves] = useState<ValveStates | null>(() =>
@@ -117,16 +113,16 @@ export function ModeControlsModule({ controller, isAffected = false }: Props) {
 				? `Mode ${lastRecord.target}`
 				: lastRecord.kind === "VALVE"
 					? `Valve ${lastRecord.valve} ${lastRecord.target}`
-					: "Simulated Fire";
+					: "Fire";
 		switch (lastRecord.status) {
 			case "SENT":
 				return `${subject}: request sent (${lastRecord.id})`;
 			case "APPLIED":
 				return `${subject}: applied locally (${lastRecord.id})`;
 			case "ACCEPTED":
-				return `${subject}: mock acknowledged (${lastRecord.id})`;
+				return `${subject}: accepted (${lastRecord.id})`;
 			case "REPORTED":
-				return `${subject}: matching simulated report (${lastRecord.id})`;
+				return `${subject}: matching state report (${lastRecord.id})`;
 			case "REJECTED":
 				return `${subject}: rejected — ${lastRecord.detail}`;
 			case "SEND_FAILED":
@@ -138,7 +134,7 @@ export function ModeControlsModule({ controller, isAffected = false }: Props) {
 		<ModuleFrame
 			title="Mode & valve control"
 			status="warning"
-			statusLabel="Mock / no hardware"
+			statusLabel="NILE controls"
 			className={isAffected ? "affected-module" : ""}
 		>
 			<div className={styles.container}>
@@ -150,7 +146,7 @@ export function ModeControlsModule({ controller, isAffected = false }: Props) {
 
 				<div
 					className={styles.modeButtons}
-					aria-label="Request simulated stand mode"
+					aria-label="Request stand mode"
 				>
 					{OPERATING_MODES.map((target) => {
 						const assessment = evaluateModeTransition(mode, target, valves);
@@ -177,7 +173,7 @@ export function ModeControlsModule({ controller, isAffected = false }: Props) {
 								aria-pressed={reported}
 								title={
 									pending
-										? "Awaiting mock response or report"
+										? "Awaiting command response or stand report"
 										: blocked
 											? "Another mode request is pending"
 											: assessment.reasons.join("; ") || status
@@ -241,8 +237,8 @@ export function ModeControlsModule({ controller, isAffected = false }: Props) {
 														className={`${styles.stateButton} ${styles.valveButton} ${buttonOutline(isReported, isPending, true)}`}
 														disabled={Boolean(pending)}
 														aria-pressed={isReported}
-														aria-label={`${target === "OPEN" ? "Open" : "Close"} ${label} (mock); ${status}`}
-														title={`${label}: ${target === "OPEN" ? "Open" : "Close"}. ${status}. Mock only.`}
+														aria-label={`${target === "OPEN" ? "Open" : "Close"} ${label}; ${status}`}
+														title={`${label}: ${target === "OPEN" ? "Open" : "Close"}. ${status}.`}
 														onClick={() =>
 															submitRequest(() =>
 																controller.requestValve(id, target),
@@ -270,7 +266,7 @@ export function ModeControlsModule({ controller, isAffected = false }: Props) {
 						}}
 					>
 						<div className={styles.heading}>
-							<strong>Fire timing — simulation only</strong>
+							<strong>Fire timing</strong>
 							<span className={styles.legend}>All values in µs</span>
 						</div>
 						<div className={styles.fireFields}>
@@ -307,12 +303,12 @@ export function ModeControlsModule({ controller, isAffected = false }: Props) {
 							className={styles.fireButton}
 							type="submit"
 							disabled={timingErrors.length > 0 || pendingFire || pendingMode}
-							title="Send a mock Fire timing request; no firing sequence or hardware command executes"
+							title="Send Fire timing command"
 						>
-							{pendingFire ? "Fire request pending" : "Fire (mock only)"}
+							{pendingFire ? "Fire request pending" : "Fire"}
 						</button>
 						<span className={styles.fireNote}>
-							Acknowledgment does not represent a firing or stand-state change.
+							Command acceptance does not confirm physical execution.
 						</span>
 					</form>
 				)}

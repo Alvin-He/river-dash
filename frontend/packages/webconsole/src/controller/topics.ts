@@ -1,4 +1,4 @@
-/** Mock topic contracts. Valve IDs match nile-common; topic payloads remain demo-only. */
+/** Shared operator-control topic contracts. Valve IDs match nile-common. */
 export const TOPICS = {
 	reportedMode: "stand/mode",
 	requestedMode: "stand/mode/request",

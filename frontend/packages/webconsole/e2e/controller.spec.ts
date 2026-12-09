@@ -9,17 +9,17 @@ test("operator sees sent, acknowledged, and then separately reported valve statu
   const controls = page.getByRole("region", { name: "Operator controls" });
   const simulator = page.getByRole("region", { name: "Simulated stand controls" });
 
-  await controls.getByRole("button", { name: /Open Oxidizer fill \(mock\); Available/ }).click();
+  await controls.getByRole("button", { name: /Open Oxidizer fill; Available/ }).click();
   await expect(controls.getByRole("status")).toContainText("Valve OF OPEN: request sent");
   await expect(controls.getByText("Reported:", { exact: false }).filter({ hasText: "CLOSED" })).toBeVisible();
 
   await simulator.getByRole("button", { name: "Evaluate next request (mock)" }).click();
-  await expect(controls.getByRole("status")).toContainText("Valve OF OPEN: mock acknowledged");
+  await expect(controls.getByRole("status")).toContainText("Valve OF OPEN: accepted");
   // The mock acceptance alone must not change the reported valve position.
   await expect(controls.getByText("Reported:", { exact: false }).filter({ hasText: "CLOSED" })).toBeVisible();
 
   await simulator.getByRole("button", { name: "Publish accepted valve report (mock)" }).click();
-  await expect(controls.getByRole("status")).toContainText("Valve OF OPEN: matching simulated report");
+  await expect(controls.getByRole("status")).toContainText("Valve OF OPEN: matching state report");
   await expect(controls.getByText("Reported:", { exact: false }).filter({ hasText: "OPEN" })).toBeVisible();
 });
 
@@ -46,6 +46,6 @@ test("operator cannot submit invalid Fire timing from the panel", async ({ page 
   await controls.getByRole("textbox", { name: "Ignition offset (µs)" }).fill("-15");
   await controls.getByRole("textbox", { name: "Propellant offset (µs)" }).fill("5");
   await expect(controls.getByText(/Burn time must be a positive whole number/)).toBeVisible();
-  await expect(controls.getByRole("button", { name: "Fire (mock only)" })).toBeDisabled();
+  await expect(controls.getByRole("button", { name: "Fire" })).toBeDisabled();
   await expect(controls.getByRole("status")).toHaveText("No requests yet");
 });

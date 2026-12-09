@@ -23,7 +23,7 @@ function assess(
 	return evaluateModeTransition(from, to, reports);
 }
 
-describe("NILE console mode transition requirements (simulation only)", () => {
+describe("NILE console mode transition requirements", () => {
 	it("always offers SAFE, even with unknown mode and no valve reports", () => {
 		for (const from of [
 			null,

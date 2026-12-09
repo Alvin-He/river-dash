@@ -6,7 +6,7 @@ This integration patch is based on the supplied frontend-combo snapshot and modi
 - Preserve frontend-combo dashboard layout, drag/resize, telemetry and graph behavior, auth, local/remote roles and viewer gateway.
 - Retain backend-setup P&ID viewer and network protocol/GDT updates, combined with frontend-combo's receive-batch regression fix. P&ID sample bindings are not verified against the stand.
 - HTTP proxy defaults to http://127.0.0.1:9090; RIVER_DASH_BACKEND_URL still overrides it. The optional direct stream uses ws://127.0.0.1:9090/stream/ws and RiverDash.pubsub.v1.
-- WebSocket is disabled by default. For isolated simulation only, a local operator page on port 5173 or 4173 can opt in with ?experimentalStream=1. Do not expose backend port 9090 to viewers or other untrusted hosts; its unchanged stream is not an authenticated boundary. Remote and dedicated tunnel-viewer pages do not connect. Existing controls and charts remain simulated; no real stand command integration is added.
+- The WebSocket stream is used by the live operator page to connect to the backend. The Stand Connection page configures telemetry and command endpoints; Demo mode remains simulated. Viewer and tunnel-viewer pages are read-only. Keep backend access limited to trusted operator sessions.
 - Old generated viewer build omitted from the ZIP; regenerate it locally. The patch excludes generated viewer assets, runtime tunnel state, and TypeScript build caches.
 
 ## Existing backend blockers (left unchanged)
