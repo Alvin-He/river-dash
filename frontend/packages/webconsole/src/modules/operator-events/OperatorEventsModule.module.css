@@ -31,6 +31,26 @@
 	color: var(--color-text-primary);
 	background: var(--color-raised);
 	font: inherit;
+	color-scheme: dark;
+}
+
+.filters select option {
+	background: var(--color-raised);
+	color: var(--color-text-primary);
+}
+
+.filters input:hover,
+.filters select:hover {
+	border-color: var(--color-text-secondary);
+	background: var(--color-panel);
+	color: var(--color-text-primary);
+}
+
+.filters input:focus-visible,
+.filters select:focus-visible {
+	border-color: var(--color-accent);
+	outline: 2px solid var(--color-accent);
+	outline-offset: 1px;
 }
 
 .filters select {

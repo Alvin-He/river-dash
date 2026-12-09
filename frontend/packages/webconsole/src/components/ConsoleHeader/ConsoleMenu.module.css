@@ -139,7 +139,6 @@
 
 .item:disabled {
 	color: var(--color-text-muted);
-	opacity: 0.5;
 	cursor: not-allowed;
 }
 
@@ -235,7 +234,7 @@
 	border-color: var(--color-accent);
 }
 .smallButton:disabled {
-	opacity: 0.45;
+	color: var(--color-text-muted);
 	cursor: not-allowed;
 }
 .savedList {

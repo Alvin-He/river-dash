@@ -130,6 +130,6 @@
 }
 
 .removeAction:disabled {
-    opacity: 0.4;
+    color: var(--color-text-muted);
     cursor: not-allowed;
 }

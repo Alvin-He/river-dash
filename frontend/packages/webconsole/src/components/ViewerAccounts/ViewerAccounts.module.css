@@ -19,7 +19,7 @@
 	box-shadow: 0 16px 70px rgb(0 0 0 / 35%);
 }
 .heading { display: flex; align-items: start; justify-content: space-between; gap: 16px; text-align: left; }
-.heading h2 { font-size: 19px; margin: 5px 0 0; }
+.heading h2 { color: var(--color-text-primary); font-size: 19px; margin: 5px 0 0; }
 .eyebrow { font-size: 10px; color: var(--color-accent); letter-spacing: 0.09em; font-weight: 700; }
 .close {
 	padding: 9px 11px;
@@ -40,15 +40,19 @@
 	color: var(--color-text-primary);
 	font: inherit;
 }
-.submit { margin-top: 8px; min-height: 42px; border: none; border-radius: 4px; background: var(--color-accent); font-weight: 700; cursor: pointer; }
+.submit { margin-top: 8px; min-height: 42px; border: none; border-radius: 4px; background: var(--color-accent); color: var(--color-canvas); font-weight: 700; cursor: pointer; }
+.close:hover:not(:disabled),
+.remoteToggle:hover:not(:disabled),
+.copyLink:hover:not(:disabled) { background: var(--color-panel); color: var(--color-text-primary); }
+.submit:hover:not(:disabled) { background: #ff9d3f; color: var(--color-canvas); }
 .error { font-size: 12px; color: var(--color-error); }
 .success { font-size: 12px; color: var(--color-success); }
 .panel button:focus-visible, .form input:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
-.panel button:disabled { opacity: 0.5; cursor: not-allowed; }
+.panel button:disabled { color: var(--color-text-muted); cursor: not-allowed; }
 
 .remote { border: 1px solid var(--color-border); border-radius: 6px; padding: 14px; margin: 18px 0 22px; }
 .remoteHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.remoteHeading h3, .accountTitle { font-size: 14px; margin: 0 0 5px; }
+.remoteHeading h3, .accountTitle { color: var(--color-text-primary); font-size: 14px; margin: 0 0 5px; }
 .remoteToggle, .copyLink {
   border: 1px solid var(--color-border); background: var(--color-raised);
   color: var(--color-text-primary); border-radius: 4px; padding: 9px 12px;

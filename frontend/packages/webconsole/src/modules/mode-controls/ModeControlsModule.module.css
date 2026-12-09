@@ -89,7 +89,12 @@
 }
 .unavailable {
 	border-color: var(--color-border);
-	opacity: 0.55;
+	color: var(--color-text-secondary);
+	background: var(--color-panel);
+}
+
+.unavailable small {
+	color: var(--color-text-muted);
 }
 
 .heading {
@@ -198,7 +203,7 @@
 	font: inherit;
 }
 .fireButton:disabled {
-	opacity: 0.55;
+	color: var(--color-text-secondary);
 	cursor: not-allowed;
 }
 .fireButton:focus-visible {

@@ -92,8 +92,8 @@
 }
 
 .channelsPanel button:disabled {
+	color: var(--color-text-muted);
 	cursor: not-allowed;
-	opacity: 0.5;
 }
 
 .channelsPanel {
