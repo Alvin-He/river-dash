@@ -48,7 +48,7 @@ function parseMicros(value: string): number {
 	return /^-?\d+$/.test(text) ? Number(text) : Number.NaN;
 }
 
-/** Shared demo/live controls. Valve positions change only when a stand report arrives. */
+/** Shared demo/live controls. Displayed values follow received reports, not local requests. */
 export function ModeControlsModule({ controller, isAffected = false }: Props) {
 	const mode = useStandMode(controller);
 	const [valves, setValves] = useState<ValveStates | null>(() =>
@@ -125,6 +125,8 @@ export function ModeControlsModule({ controller, isAffected = false }: Props) {
 				return `${subject}: matching state report (${lastRecord.id})`;
 			case "REJECTED":
 				return `${subject}: rejected — ${lastRecord.detail}`;
+			case "UNCERTAIN":
+				return `${subject}: outcome uncertain — ${lastRecord.detail}`;
 			case "SEND_FAILED":
 				return `${subject}: could not publish — ${lastRecord.detail}`;
 		}
@@ -139,7 +141,7 @@ export function ModeControlsModule({ controller, isAffected = false }: Props) {
 		>
 			<div className={styles.container}>
 				<div className={styles.modeSummary}>
-					<span className={styles.label}>Reported mode</span>
+					<span className={styles.label}>Operator mode</span>
 					<strong>{mode ? MODE_LABELS[mode] : "UNKNOWN"}</strong>
 					<span className={styles.legend}>Green: report · Orange: request</span>
 				</div>
@@ -217,7 +219,7 @@ export function ModeControlsModule({ controller, isAffected = false }: Props) {
 										</span>
 										<span className={styles.valveReport}>
 											Reported: <strong>{reported}</strong>
-											{pending ? " · Pending" : ""}
+											{pending?.status === "UNCERTAIN" ? " · Outcome uncertain" : pending ? " · Pending" : ""}
 										</span>
 									</div>
 									<div className={styles.valveActions}>

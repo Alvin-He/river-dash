@@ -1,3 +1,6 @@
+import { Enum } from "@river-dash/global-data-source/types";
+import { commandDeclaration, ambiguousPressureCommand, uniqueVariant } from "./commandDeclarations";
+
 /** A request whose terminal response has not been observed. */
 export interface PendingCommand {
 	readonly id: string;
@@ -7,18 +10,15 @@ export interface PendingCommand {
 export const COMMAND_TOPIC = "nile_stand_command";
 export const RESPONSE_TOPIC = "nile_stand_command_response";
 
-const commandNames: Readonly<Record<number, string>> = {
-	0: "Safe",
-	1: "Fire",
-	2: "Fuel pressure",
-	3: "Fuel run",
-	4: "Fuel vent",
-	5: "Oxidizer fill",
-	6: "Oxidizer pressure",
-	7: "Oxidizer run",
-	8: "Oxidizer vent",
-	9: "Ping",
-};
+const commandLabels = new Map([
+	["Valve_Fuel_Pressure", "Fuel pressure"],
+	["Valve_Fuel_Run", "Fuel run"],
+	["Valve_Fuel_Vent", "Fuel vent"],
+	["Valve_Ox_Fill", "Oxidizer fill"],
+	["Valve_Ox_Pressure", "Oxidizer pressure"],
+	["Valve_Ox_Run", "Oxidizer run"],
+	["Valve_Ox_Vent", "Oxidizer vent"],
+]);
 
 function field(value: unknown, key: string): unknown {
 	return value !== null && typeof value === "object" ? (value as Record<string, unknown>)[key] : undefined;
@@ -30,35 +30,45 @@ function commandId(value: unknown): string | undefined {
 }
 
 /** Wire Group: [{str: id}, {variant: discriminant, value: payload}]. */
-export function parseCommandRequest(data: unknown): PendingCommand | undefined {
+export function parseCommandRequest(data: unknown, declaration?: unknown): PendingCommand | undefined {
 	if (!Array.isArray(data) || data.length !== 2) return undefined;
 	const id = commandId(data[0]);
 	const variant = field(data[1], "variant");
 	if (!id || typeof variant !== "number" || !Number.isInteger(variant)) return undefined;
-	const name = commandNames[variant] ?? `Command variant ${variant}`;
+	const command = commandDeclaration(declaration);
+	const declared = command?.get_variant(variant);
+	if (!command || !declared) return { id, label: `Command variant ${variant}` };
+	if (!uniqueVariant(command, declared.name) || ambiguousPressureCommand(command, declared.name)) {
+		return { id, label: `Ambiguous command variant ${variant}` };
+	}
+	const name = commandLabels.get(declared.name) ?? declared.name;
 	const action = field(field(data[1], "value"), "variant");
-	const label = variant >= 2 && variant <= 8 && (action === 0 || action === 1)
-		? `${name}: ${action === 0 ? "Open" : "Close"}` : name;
+	const actionName = declared.value instanceof Enum && typeof action === "number"
+		? declared.value.get_variant(action)?.name : undefined;
+	const label = actionName === undefined ? name : `${name}: ${actionName === "Closed" ? "Close" : actionName}`;
 	return { id, label };
 }
 
 /** Wire Group: [{str: id}, {int: status_code}, {str: message}].
  * Only HTTP-style terminal responses (200–599) resolve a request.
  */
-export function terminalResponseId(data: unknown): string | undefined {
+export function parseCommandResponse(data: unknown): { id: string; code: number; accepted: boolean; message: string } | undefined {
 	if (!Array.isArray(data) || data.length !== 3) return undefined;
 	const id = commandId(data[0]);
 	const code = field(data[1], "int");
-	if (!id || typeof code !== "number" || !Number.isInteger(code)) return undefined;
-	if (code < 200 || code > 599 || typeof field(data[2], "str") !== "string") {
-		return undefined;
-	}
-	return id;
+	const message = field(data[2], "str");
+	if (!id || typeof code !== "number" || !Number.isInteger(code) || code < 200 || code > 599 || typeof message !== "string") return undefined;
+	return { id, code, accepted: code >= 200 && code < 300, message };
+}
+
+export function terminalResponseId(data: unknown): string | undefined {
+	return parseCommandResponse(data)?.id;
 }
 
 export interface PendingCommandTopicState {
-	readonly info: { readonly type: string; readonly mode: string };
+	readonly info: { readonly type: string; readonly mode: string; readonly declaration?: unknown };
 	readonly sample?: { readonly data: unknown };
+	readonly disconnected?: true;
 }
 
 export interface PendingSnapshot {
@@ -83,15 +93,15 @@ export function createPendingCommandSource(
 	function refresh() {
 		const request = readTopic(COMMAND_TOPIC);
 		const response = readTopic(RESPONSE_TOPIC);
-		const requestTopic = request?.info.type === "Group" && (request.info.mode === "RW" || request.info.mode === "RWM")
+		const requestTopic = !request?.disconnected && request?.info.type === "Group" && (request.info.mode === "RW" || request.info.mode === "RWM")
 			? request : undefined;
-		const responseTopic = response?.info.type === "Group" && (response.info.mode === "R" || response.info.mode === "RWM")
+		const responseTopic = !response?.disconnected && response?.info.type === "Group" && (response.info.mode === "R" || response.info.mode === "RWM")
 			? response : undefined;
 		const available = requestTopic !== undefined && responseTopic !== undefined;
 		let changed = available !== snapshot.available;
 		if (requestTopic?.sample !== requestSample) {
 			requestSample = requestTopic?.sample;
-			const command = parseCommandRequest(requestSample?.data);
+			const command = parseCommandRequest(requestSample?.data, requestTopic?.info.declaration);
 			if (command && !completed.has(command.id) && !pending.has(command.id)) {
 				pending.set(command.id, command);
 				changed = true;
@@ -122,4 +132,11 @@ export function createPendingCommandSource(
 		},
 		dispose: unsubscribe,
 	};
+}
+
+/** Combine observed backend requests with the selected controller's unacknowledged requests. */
+export function mergePendingCommands(observed: PendingSnapshot, local: readonly PendingCommand[]): PendingSnapshot {
+	const commands = new Map(observed.commands.map((command) => [command.id, command]));
+	for (const command of local) commands.set(command.id, command);
+	return { available: observed.available, commands: [...commands.values()] };
 }

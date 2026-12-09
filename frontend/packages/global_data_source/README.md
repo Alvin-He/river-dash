@@ -144,23 +144,28 @@ data contained in it is treated as invalid.
 
 ### Reading remote telemetry in the dashboard
 
-The webconsole supports an **opt-in, read-only** GDT data source for local
-integration tests; see [Dashboard data inputs](../../../DATA_SOURCES.md) for
-connection requirements, clock selection, and limitations. It does not enable
-hardware control.
+The dashboard uses GDT for live and simulated topics. The live WebSocket is
+restricted to local pages; the restriction does not authorize hardware commands.
+See [Dashboard data inputs](../../../DATA_SOURCES.md) for provider and clock details.
 
-`GDT.get_remote_read_topics()` returns remote declarations in `Read` mode
-and their most recent *successfully decoded* wire samples. A topic can be
-declared before its first sample. The declaration's placeholder values are
-not measurements. Listen for `REMOTE_TOPIC_CHANGED` to refresh consumers;
-its event indicates a catalog change or accepted update, **not** verified
-connectivity or a safe/healthy sensor. The API intentionally excludes local
-and remote writable topics. Publisher timestamps are distinct from browser
-receipt times, and per-topic expected update rates are not declared.
+`GDT.get_remote_read_topics()` exposes remote read-only schemas and accepted
+wire samples. `get_remote_topic(name)` also exposes named writable schemas and
+remote samples, without returning a writer. Declaration values are placeholders,
+not measurements. `REMOTE_TOPIC_CHANGED` signals an accepted update or catalog
+change; it does not establish stand health.
 
-For UI work, pass the existing `GDT` singleton into a shared data adapter;
-never create a second table or a separate socket in every module.
-`TopicOpenMode` is available from the `./literals` package subpath.
+A transport loss or replacement retires remote declarations and handles. The
+live catalog no longer contains those topics. Historical remote schemas have
+`disconnected: true` and no sample; they may retain graph history but cannot be
+opened with `get_topic()`. Wait for a new declaration and sample before reading
+or reopening a remote topic. Locally initialized topics remain available.
+A raw `TopicRead` may still contain its last value, so retaining an old handle
+is not a current-data check. Use `subscribeToGdtTopic` from `./topic_subscription`
+for UI discovery, invalidation, and rebinding. It also handles local demo topics.
+
+Pass the existing table into adapters rather than opening a socket in each
+module. Publisher timestamps and local receipt times are distinct; GDT does
+not declare update rates.
 
 ### Common Usage of GDT - Topics
 

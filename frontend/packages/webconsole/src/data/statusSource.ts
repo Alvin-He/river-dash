@@ -5,13 +5,8 @@ import {
 	type RemoteTopicSample,
 	type RemoteTopicState,
 } from "@river-dash/global-data-source";
-import { messageString, parseBackendLog, parseConnectionReport, type BackendLog } from "./statusModel";
-
-export const LOG_TOPIC = "nile_messages";
-export const STREAM_ALIVE_TOPIC = "nile_stand_stream_alive";
-export const COMMAND_ALIVE_TOPIC = "nile_stand_command_alive";
-export const STREAM_ADDRESS_TOPIC = "nile_stand_stream_addr";
-export const COMMAND_ADDRESS_TOPIC = "nile_stand_command_addr";
+import { messageString, parseBackendLog, type BackendLog } from "./nileMessages";
+import { STREAM_ALIVE_TOPIC, COMMAND_ALIVE_TOPIC, STREAM_ADDRESS_TOPIC, COMMAND_ADDRESS_TOPIC, LOG_TOPIC, connectionReportSample, parseConnectionReport } from "./standConnectionTopics";
 
 export interface StatusSnapshot {
 	readonly streamAddress?: string;
@@ -46,9 +41,7 @@ export function createStatusSource(reader: StatusTopicReader) {
 	}
 
 	function connectionSample(name: string): RemoteTopicSample | undefined {
-		const topic = reader.read(name);
-		return topic?.info.mode === "R" && topic.info.type === "U32"
-			? topic.sample : undefined;
+		return connectionReportSample(reader.read(name));
 	}
 
 	function addressSample(name: string): RemoteTopicSample | undefined {

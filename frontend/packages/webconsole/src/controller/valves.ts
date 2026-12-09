@@ -2,10 +2,10 @@
  * Valve handles defined by nile-common/src/comms/commands/controls.rs.
  *
  * Each id is the two-character handle carried by NILE OpenValve/CloseValve
- * commands. These are identifiers only: the browser does not encode or send
- * physical hardware commands, and valve reports may be unavailable.
+ * commands. The controller resolves these identifiers through the declared
+ * backend command variants; reports can be unavailable.
  *
- * The `system` and `group` fields classify valves for the mock mode policy;
+ * The `system` and `group` fields classify valves for the console mode policy;
  * they do not authorize hardware commands or imply reported valve state.
  * The Rust constants spell "OXODIZER"; UI labels use "Oxidizer", while the
  * two-byte valve handles remain identical to the source protocol.
@@ -27,7 +27,7 @@ export const VALVES = [
 
 export type ValveId = (typeof VALVES)[number]["id"];
 
-/** Runtime check used at the UI boundary before issuing mock valve requests. */
+/** Runtime check used at the UI boundary before issuing valve requests. */
 export function isValveId(value: string): value is ValveId {
 	return VALVES.some((valve) => valve.id === value);
 }

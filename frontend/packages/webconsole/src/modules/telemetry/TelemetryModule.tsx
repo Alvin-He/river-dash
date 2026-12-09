@@ -5,6 +5,7 @@ import { ModuleFrame } from "../../components/ModuleFrame";
 import { getGdtTopicCatalog, subscribeToGdtTopicCatalog } from "@river-dash/global-data-source/topic_subscription";
 import type { TopicInfo } from "@river-dash/global-data-source/global_data_table";
 import type { DataOrigin } from "../../data/types";
+import { isStandTelemetryTopic } from "../../data/nileTelemetryTopics";
 import { originLabel } from "../../data/originLabel";
 import { listSchemaFields, schemaFromDeclaration } from "../../data/gdtBinding";
 import type { GdtTopicBinding as GdtTopicBindingConfig } from "../../data/gdtBinding";
@@ -54,7 +55,7 @@ export const TelemetryModule = forwardRef<TelemetryModuleHandle, TelemetryModule
 		}, [settings.autoDiscover]);
 		useEffect(() => {
 			if (settings.autoDiscover === false) return;
-			setSettings((current) => topics.reduce((next, topic) => addTelemetryTopic(next, {
+			setSettings((current) => topics.filter(({ name }) => isStandTelemetryTopic(name)).reduce((next, topic) => addTelemetryTopic(next, {
 				topicName: topic.name,
 				fieldPath: [],
 				manualSchema: schemaFromDeclaration(topic.declaration),
@@ -168,6 +169,7 @@ export const TelemetryModule = forwardRef<TelemetryModuleHandle, TelemetryModule
 							</div>
 							<div className={styles.channelsActions}>
 								<GdtTopicBinding
+									includeTopic={isStandTelemetryTopic}
 									label="Add topic"
 									onChange={(binding) => {
 										if (binding) setSettings((current) => addTelemetryTopic(current, binding, createId));
@@ -192,6 +194,7 @@ export const TelemetryModule = forwardRef<TelemetryModuleHandle, TelemetryModule
 											onChange={(event) => setSettings((current) => setTelemetryRowVisibility(current, row.id, event.target.checked))}
 										/>
 											<GdtTopicBinding
+									includeTopic={isStandTelemetryTopic}
 												label="GDT field"
 												binding={row.binding}
 												onChange={(binding) => {

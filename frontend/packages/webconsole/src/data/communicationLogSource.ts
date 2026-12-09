@@ -5,9 +5,9 @@ import {
 } from "@river-dash/global-data-source";
 import type { Transport } from "@river-dash/global-data-source/network_stream";
 import { OperatorEventLog } from "../controller/OperatorEventLog";
-import { COMMAND_TOPIC, RESPONSE_TOPIC, parseCommandRequest } from "./pendingCommandTracker";
-import { LOG_TOPIC } from "../components/StatusBar/statusSource";
-import { messageString } from "../components/StatusBar/statusModel";
+import { COMMAND_TOPIC, RESPONSE_TOPIC, parseCommandRequest, parseCommandResponse } from "./pendingCommandTracker";
+import { LOG_TOPIC } from "./standConnectionTopics";
+import { messageString, parseNileLog } from "./nileMessages";
 
 function sample(table: GlobalDataTable<Transport>, name: string): RemoteTopicState | undefined {
 	return table.get_remote_topic(name);
@@ -15,27 +15,6 @@ function sample(table: GlobalDataTable<Transport>, name: string): RemoteTopicSta
 
 function receiptTime(state: RemoteTopicState): string {
 	return state.sample ? new Date(state.sample.receivedAtMs).toISOString() : new Date().toISOString();
-}
-
-function field(value: unknown, key: string): unknown {
-	return value !== null && typeof value === "object" ? (value as Record<string, unknown>)[key] : undefined;
-}
-
-function parseResponse(data: unknown): { id: string; accepted: boolean; code: number; message: string } | undefined {
-	if (!Array.isArray(data) || data.length !== 3) return undefined;
-	const id = field(data[0], "str");
-	const code = field(data[1], "int");
-	const message = field(data[2], "str");
-	return typeof id === "string" && id !== "" && typeof code === "number" && typeof message === "string"
-		? { id, accepted: code >= 200 && code < 300, code, message }
-		: undefined;
-}
-
-function parseLog(raw: string): { timestampMicros: string; tag: string; message: string; severity: "debug" | "info" | "warning" | "error" | "critical" | "unknown" } | undefined {
-	const match = /^\s*(\d+)µs[ \t]+\[([A-Z]+)\][ \t]+<([^>\r\n]+)>[ \t]+([\s\S]*?)\r?\n?$/.exec(raw);
-	if (!match) return undefined;
-	const severity = ({ DBG: "debug", INF: "info", WRN: "warning", ERR: "error", CRT: "critical" } as const)[match[2] as "DBG"] ?? "unknown";
-	return { severity, timestampMicros: match[1], tag: match[3], message: match[4] };
 }
 
 /** Records live wire traffic and connection transitions for the session log. */
@@ -52,20 +31,20 @@ export function createCommunicationLog(
 		const request = sample(table, COMMAND_TOPIC);
 		if (request?.sample && seen.get(COMMAND_TOPIC) !== request.sample) {
 			seen.set(COMMAND_TOPIC, request.sample);
-			const parsed = parseCommandRequest(request.sample.data);
+			const parsed = parseCommandRequest(request.sample.data, request.info.declaration);
 			if (parsed && !log.hasCommandEvent("REQUEST", parsed.id)) log.record("REQUEST", parsed.label, "info", parsed.id, receiptTime(request));
 		}
 		const response = sample(table, RESPONSE_TOPIC);
 		if (response?.sample && seen.get(RESPONSE_TOPIC) !== response.sample) {
 			seen.set(RESPONSE_TOPIC, response.sample);
-			const parsed = parseResponse(response.sample.data);
+			const parsed = parseCommandResponse(response.sample.data);
 			if (parsed && !log.hasCommandEvent("RESPONSE", parsed.id)) log.record("RESPONSE", `${parsed.code}: ${parsed.message}`, parsed.accepted ? "info" : "error", parsed.id, receiptTime(response));
 		}
 		const message = sample(table, LOG_TOPIC);
 		if (message?.sample && seen.get(LOG_TOPIC) !== message.sample) {
 			seen.set(LOG_TOPIC, message.sample);
 			const raw = messageString(message.sample.data);
-			const parsed = raw ? parseLog(raw) : undefined;
+			const parsed = raw ? parseNileLog(raw) : undefined;
 			if (raw) log.record("LOG", parsed ? `${parsed.timestampMicros}µs <${parsed.tag}> ${parsed.message}` : raw, parsed?.severity ?? "unknown", undefined, receiptTime(message));
 		}
 	}

@@ -5,7 +5,7 @@ reserved bar space, while the menu overlays the canvas inward from the dock.
 When the bar is hidden, there is no floating icon or reserved space; Shift+M
 still opens the menu from the top-right corner.
 
-## Operator interactions
+## Dashboard interactions
 
 - Click the menu icon or press **Shift+M** to open/close the menu.
 - Press **Escape** or click outside to close it. Escape is not prevented, so
@@ -24,7 +24,8 @@ still opens the menu from the top-right corner.
 `App.tsx` supplies layout, fullscreen, and account callbacks. The menu does
 not import authentication or controller code.
 
-- `accessRole` controls visibility of layout editing and account management.
+- `accessRole` identifies the session role; both roles can edit their layouts.
+- `onOpenConnection` exposes stand configuration only to operators.
 - `onManageAccounts` exposes viewer management to operators.
 - `onSignOut` and `signingOut` control the sign-out action when available.
 - `statusLabel` accepts an optional authoritative, noninteractive label.

@@ -9,8 +9,9 @@ async function openDashboard(
 		route.fulfill({ json: { role } }),
 	);
 	await page.route("**/api/configs", (route) => route.fulfill({ json: [] }));
+	await page.routeWebSocket("ws://127.0.0.1:9090/stream/ws", () => {});
 	await page.goto("/");
-	await page.getByRole("button", { name: "Open live dashboard" }).click();
+	if (role === "operator") await page.getByRole("button", { name: "Open live dashboard" }).click();
 	await expect(page.getByRole("region", { name: "Status bar" })).toBeVisible();
 }
 

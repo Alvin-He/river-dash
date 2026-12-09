@@ -26,8 +26,7 @@ full log message.
 | Live updates unavailable | Live declarations are absent or invalid; previously observed outstanding requests are retained. |
 | No error/critical log received | No qualifying log has been received during this browser session. |
 
-The expanded view separates simulation and live command IDs. Live declaration
-availability is not a transport liveness check or proof of stand connectivity.
+The pending list reflects the selected provider. Live declaration availability is not a transport liveness check or proof of stand connectivity.
 The warning tint indicates a reported disconnection. The error tint indicates
 that an error or critical log has been received; it does not establish an
 active alarm. A hidden bar cannot display critical alerts. A persistent alarm
@@ -42,14 +41,10 @@ surface is not yet implemented.
 | `nile_stand_command` | Group / RW | Live command requests |
 | `nile_stand_command_response` | Group / R | Live command responses |
 | `nile_messages` | Message / RWM | Stand log strings |
-| `UIController.subscribeToCommandActivity()` | Controller subscription | Simulated command activity |
+| `UIController.subscribeToCommandActivity()` | Read-only controller subscription | Locally submitted live requests before an echo; uncertain outcomes |
 
 The live sources use GDT's `get_remote_topic()` accessor, which provides named
-remote samples without opening a writer. The telemetry-only
-`get_remote_read_topics()` excludes writable and RWM topics. Live observation
-requires the existing experimental stream opt-in; it does not enable live
-command sending or change transport authorization. The status and pending
-sources subscribe for the lifetime of the page, independently of bar visibility.
+remote samples without opening a writer. `get_remote_read_topics()` excludes writable topics. The pending source uses the shared topic subscription in both providers. The status and pending sources remain subscribed while the bar is hidden. Browser stream loss or replacement retires remote topics and leaves pending IDs in history with unavailable live updates; local demo data is unaffected.
 
 ### Stand connection contract
 
@@ -67,8 +62,7 @@ real stand connectivity.
 These topics currently publish only when the respective backend client
 processes an address update, not periodically. No fixed freshness timeout is
 applied. The indicator represents the last reported connection result, not a
-continuous health check. The backend bootstrap sends declarations only, so a
-new or reconnected console may remain unknown until new reports arrive.
+continuous health check. The backend bootstrap includes retained values when present. A new or reconnected console remains unknown until it receives compatible declarations and samples.
 The backend does not yet publish all runtime disconnects. A complete liveness
 contract requires initial/replayed state and updates on actual connection loss.
 
@@ -77,8 +71,10 @@ contract requires initial/replayed state and updates on actual connection loss.
 `data/pendingCommandTracker.ts` tracks requests from the shared GDT command and
 response topics by unique command ID. It handles remote live samples and local
 Demo topics, so the status bar does not receive a separate simulator pending
-source.
-The wire Group payloads defined by `backend/src/intake/nile_commands.rs` are:
+source. Live operators also see locally submitted, unacknowledged requests
+before the backend echoes them; matching IDs are deduplicated. Failed local
+sends leave the list, and an interrupted request without a response is marked
+uncertain. The wire Group payloads defined by `backend/src/intake/nile_commands.rs` are:
 
 ```json
 [{"str":"id"},{"variant":0,"value":{"int":0}}]
@@ -91,7 +87,7 @@ The wire Group payloads defined by `backend/src/intake/nile_commands.rs` are:
 A valid request adds an ID; a matching terminal response (HTTP-style status
 200–599) removes it. Informational or malformed replies do not resolve a
 request. Completed IDs are retained to suppress duplicate echoes and requests
-observed after their responses. IDs must be unique within a session. Neither
+observed after their responses. Live IDs use a random session prefix to avoid collisions across consoles. Neither
 elapsed time nor connection changes clear outstanding requests.
 
 The list is session-scoped. GDT exposes current samples, not a durable
@@ -99,22 +95,14 @@ request history or authoritative pending queue. Events before page load or
 during disconnects may be missed. Complete cross-console tracking would require
 a backend queue snapshot or event replay.
 
-**Known backend schema defect:** `nile_commands.rs` registers discriminant 2
-for both pressure valves and omits discriminant 6 from the wire declaration.
-Variant 2 is labeled ambiguous; variant 6 cannot be decoded against that
-declaration. Correcting the backend schema is outside the status bar.
-
-The current `Topic::network_deserialize_update` in `backend/src/topics/mod.rs`
-decodes an incoming update into a temporary value but does not publish it to
-local subscribers. Its Group/ADT initialization also does not populate child
-values from the declaration. Consequently, observed network requests are not
-proof that the command controller received them. This also affects address
-updates. Backend command delivery is outside this read-only component.
+Command and action labels use received declaration names, not fixed numeric
+discriminants. Missing or ambiguous declarations use a generic label. The
+current backend declaration assigns distinct discriminants to the pressure valves. A replicated request is not proof that the stand received or executed it. Retained request and response samples may be replayed during bootstrap; this is not a complete command history. Backend command delivery and authorization are outside this read-only component.
 
 The Demo simulator panel still owns its manual accept/reject queue. The status
 bar observes its request and response updates through the same GDT topics used
-by live. Operator mode changes apply locally and are not acknowledged as
-commands. Accepted and rejected responses end response-pending status. A
+by live. Ordinary operator mode changes apply locally. SAFE also issues a
+command and awaits a response. Accepted and rejected responses end response-pending status. A
 separate state report may still be outstanding; that report is not a command
 response. Unrelated state reports cannot clear a request, and failed sends are
 removed by the controller.
@@ -130,9 +118,9 @@ Entries use this format:
           123457µs [CRT] <Stand> Communication failure
 ```
 
-`statusModel.ts` parses the header severity, monotonic source timestamp, tag,
+`data/nileMessages.ts` parses the header severity, monotonic source timestamp, tag,
 and body. Only ERR and CRT headers qualify; markers in the body do not affect
-severity. `statusSource.ts` retains the last qualifying message in arrival
+severity. `data/statusSource.ts` retains the last qualifying message in arrival
 order, since source clocks can restart. Routine logs never clear it. The source
 timestamp is not a wall-clock date. Backend warnings and informational logs are
 not sent to the status topic. The updated `command_log.rs` writes command and

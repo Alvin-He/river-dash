@@ -1,19 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { authEvents, getAccess, SESSION_EXPIRED_EVENT, signInViewer, signOut, type AccessRole, type Credentials } from "./auth/authApi";
-import { createGdtStandController } from "./controller/gdtStandController";
-import { GdtDemoStand } from "./controller/GdtDemoStand";
-import { OperatorEventLog } from "./controller/OperatorEventLog";
-import type { UIController } from "./controller/UIController";
-import type { StandSimulator } from "./controller/MockStand";
-import { createDashboardDataSource } from "./data/dashboardDataSource";
-import { createDemoGdtProvider } from "./data/demoGdtProvider";
-import { createCommunicationLog } from "./data/communicationLogSource";
-import type { DashboardDataSource } from "./data/types";
-import { consumeProviderAfterReload, requestProviderAfterReload, type DashboardProviderKind } from "./data/providerReload";
-import { GDT, setGlobalTransport, createDefaultTransport } from "@river-dash/global-data-source";
-import { TransportNothing } from "@river-dash/global-data-source/network_stream";
+import { createStandProvider, type StandProvider } from "./controller/standProvider";
+import { consumeProviderAfterReload, requestProviderAfterReload, resolveStartupProvider, type DashboardProviderKind } from "./data/providerReload";
 import { StandConnectionPage } from "./pages/StandConnectionPage/StandConnectionPage";
-import { statusSource } from "./components/StatusBar/statusSource";
+import { statusSource } from "./data/statusSource";
 import { StatusBar } from "./components/StatusBar/StatusBar";
 import { ConsoleMenu } from "./components/ConsoleHeader/ConsoleMenu";
 import { matchesShiftShortcut } from "./components/ConsoleHeader/keyboardShortcuts";
@@ -38,17 +28,9 @@ import { ViewerAccounts } from "./components/ViewerAccounts/ViewerAccounts";
 import { MODULE_CATALOG, type ModuleKind } from "./layout/dashboardLayout";
 import "./App.css";
 
-type ProviderSelection = {
-	kind: "live" | "demo";
-	dataSource: DashboardDataSource;
-	controller: UIController;
-	simulator?: StandSimulator;
-	eventLog: OperatorEventLog;
-	dispose?: () => void;
-};
-
-function DashboardPage({ role, provider, onSignOut, onOpenConnection, signingOut, signOutError }: { role: AccessRole; provider: ProviderSelection; onSignOut: () => void; onOpenConnection: () => void; signingOut: boolean; signOutError: string }) {
+function DashboardPage({ provider, onSignOut, onOpenConnection, signingOut, signOutError }: { provider: StandProvider; onSignOut: () => void; onOpenConnection: () => void; signingOut: boolean; signOutError: string }) {
 	const [isLocked, setLayoutLocked] = useState(false);
+	const role = provider.role;
 	const isOperator = role === "operator";
 	const [resetSequence, setResetSequence] = useState(0);
 	const consoleRef = useRef<HTMLElement>(null);
@@ -272,6 +254,7 @@ function DashboardPage({ role, provider, onSignOut, onOpenConnection, signingOut
 				position={statusBarPosition}
 				visible={statusBarVisible}
 				provider={provider.kind}
+				controller={provider.controller}
 				menu={
 					<ConsoleMenu
 						statusBarVisible={statusBarVisible}
@@ -331,8 +314,6 @@ function App() {
 	const [authNotice, setAuthNotice] = useState("");
 	const [signingOut, setSigningOut] = useState(false);
 	const [signOutError, setSignOutError] = useState("");
-	const [provider, setProvider] = useState<ProviderSelection>();
-	useEffect(() => () => provider?.dispose?.(), [provider]);
 	const refreshAccess = useCallback(async (expired = false) => {
 		try { const role = await getAccess(); setAuthStatus(role ?? "unauthenticated"); setAuthNotice(role ? "" : expired ? "Your viewer session expired. Sign in again." : ""); }
 		catch (error) { setAuthNotice(error instanceof Error ? error.message : "Could not verify console access."); setAuthStatus("unavailable"); }
@@ -357,57 +338,65 @@ function App() {
 	}, [refreshAccess]);
 	async function handleSignIn(credentials: Credentials) { await signInViewer(credentials); setAuthNotice(""); setAuthStatus("viewer"); }
 	async function handleRetryAccess() { setAuthStatus("checking"); await refreshAccess(); }
-	async function handleSignOut() { if (signingOut || authStatus !== "viewer") return; setSigningOut(true); setSignOutError(""); try { await signOut(); setProvider(undefined); setAuthStatus("unauthenticated"); } catch (error) { setSignOutError(error instanceof Error ? error.message : "Sign out failed. Please try again."); } finally { setSigningOut(false); } }
-	const initializeProvider = useCallback((kind: DashboardProviderKind) => {
-		provider?.dispose?.();
-		if (kind === "live") {
-			setGlobalTransport(createDefaultTransport());
-			const eventLog = new OperatorEventLog();
-			const controller = createGdtStandController(GDT, eventLog);
-			const communicationLog = createCommunicationLog(GDT, eventLog, statusSource);
-			setProvider({ kind, dataSource: createDashboardDataSource(GDT), controller, simulator: undefined, eventLog, dispose: () => { communicationLog.dispose(); controller.dispose(); } });
-		} else {
-			setGlobalTransport(new TransportNothing());
-			const demo = createDemoGdtProvider(GDT);
-			const eventLog = new OperatorEventLog();
-			const controller = createGdtStandController(GDT, eventLog, "demo");
-			const simulator = new GdtDemoStand(GDT);
-			setProvider({
-				kind,
-				dataSource: demo.dataSource,
-				controller,
-				simulator,
-				eventLog,
-				dispose: () => { controller.dispose(); simulator.dispose(); demo.dispose(); },
-			});
-		}
-	}, [provider]);
-	function reloadIntoProvider(kind: DashboardProviderKind) {
-		requestProviderAfterReload(kind);
-		const url = new URL(window.location.href);
-		if (kind === "demo") url.searchParams.set("experimentalStream", "0");
-		else url.searchParams.delete("experimentalStream");
-		window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
-		window.location.reload();
-	}
-	useEffect(() => {
-		if (authStatus !== "viewer" && authStatus !== "operator") return;
-		const requested = consumeProviderAfterReload();
-		if (!requested) return;
-		const url = new URL(window.location.href);
-		url.searchParams.delete("experimentalStream");
-		window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
-		window.setTimeout(() => initializeProvider(requested), 0);
-	}, [authStatus, initializeProvider]);
+	async function handleSignOut() { if (signingOut || authStatus !== "viewer") return; setSigningOut(true); setSignOutError(""); try { await signOut(); setAuthStatus("unauthenticated"); } catch (error) { setSignOutError(error instanceof Error ? error.message : "Sign out failed. Please try again."); } finally { setSigningOut(false); } }
 	if (authStatus === "checking") return <main className="auth-checking" role="status">Checking dashboard access…</main>;
 	if (authStatus === "unavailable") return <main className="auth-unavailable"><section className="auth-unavailable-panel" role="alert"><h1>Cannot verify dashboard access</h1><p>{authNotice}</p><button type="button" onClick={() => void handleRetryAccess()}>Retry connection</button></section></main>;
 	if (authStatus === "unauthenticated") return <LoginPage onSignIn={handleSignIn} notice={authNotice} />;
-	if (!provider) return <StandConnectionPage
+	return <AuthenticatedConsole key={authStatus} role={authStatus} onSignOut={handleSignOut} signingOut={signingOut} signOutError={signOutError} />;
+}
+
+function reloadIntoProvider(kind: DashboardProviderKind) {
+	requestProviderAfterReload(kind);
+	const url = new URL(window.location.href);
+	if (kind === "demo") url.searchParams.set("experimentalStream", "0");
+	else url.searchParams.delete("experimentalStream");
+	window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+	window.location.reload();
+}
+
+/** Owns one provider for the lifetime of the authenticated role. */
+function AuthenticatedConsole({ role, onSignOut, signingOut, signOutError }: {
+	role: AccessRole;
+	onSignOut: () => void;
+	signingOut: boolean;
+	signOutError: string;
+}) {
+	const [startup, setStartup] = useState<{ provider?: StandProvider; error?: string }>();
+	useEffect(() => {
+		let provider: StandProvider | undefined;
+		// Defer consuming the one-time selection until StrictMode's effect replay is complete.
+		const timer = window.setTimeout(() => {
+			try {
+				const selection = resolveStartupProvider(role, consumeProviderAfterReload());
+				if (selection) {
+					provider = createStandProvider(selection);
+					if (selection.kind === "demo") {
+						// The running demo uses an offline transport; a later reload opens live setup.
+						const url = new URL(window.location.href);
+						url.searchParams.delete("experimentalStream");
+						window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+					}
+				}
+				setStartup({ provider });
+			} catch (error) {
+				setStartup({ error: error instanceof Error ? error.message : "Could not initialize the dashboard." });
+			}
+		}, 0);
+		return () => {
+			window.clearTimeout(timer);
+			provider?.dispose();
+		};
+	}, [role]);
+
+	if (!startup) return <main className="auth-checking" role="status">Opening dashboard…</main>;
+	if (startup.error) return <main className="auth-unavailable"><section className="auth-unavailable-panel" role="alert"><h1>Cannot open dashboard</h1><p>{startup.error}</p><button type="button" onClick={() => window.location.reload()}>Retry</button></section></main>;
+	if (startup.provider) return <DashboardPage provider={startup.provider} onSignOut={onSignOut} onOpenConnection={() => window.location.reload()} signingOut={signingOut} signOutError={signOutError} />;
+	if (role === "operator") return <StandConnectionPage
 		source={statusSource}
 		onOpenDashboard={() => reloadIntoProvider("live")}
 		onOpenDemo={() => reloadIntoProvider("demo")}
 	/>;
-	return <DashboardPage key={`${authStatus}-${provider.kind}`} role={authStatus} provider={provider} onSignOut={handleSignOut} onOpenConnection={() => window.location.reload()} signingOut={signingOut} signOutError={signOutError} />;
+	return <main className="auth-unavailable" role="alert">Viewer dashboard is unavailable.</main>;
 }
 
 export default App;

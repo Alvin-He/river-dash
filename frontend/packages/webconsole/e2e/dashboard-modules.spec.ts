@@ -3,9 +3,10 @@ import { expect, test, type Page } from "@playwright/test";
 async function openDashboard(page: Page, role = "operator", url = "/?experimentalStream=0") {
     await page.route("**/api/client-role", route => route.fulfill({ json: { role } }));
     await page.route("**/api/configs", route => route.fulfill({ json: [] }));
+    await page.routeWebSocket("ws://127.0.0.1:9090/stream/ws", () => {});
     await page.goto(url);
     const demo = new URL(url, "http://localhost").searchParams.get("telemetrySource") === "demo";
-    await page.getByRole("button", { name: demo ? "Open demo mode" : "Open live dashboard" }).click();
+    if (role === "operator") await page.getByRole("button", { name: demo ? "Open demo mode" : "Open live dashboard" }).click();
     await expect(page.getByRole("region", { name: "Status bar" })).toBeVisible();
 }
 
@@ -91,6 +92,7 @@ test("viewer layouts are saved locally without changing operator layouts", async
     let role = "operator";
     await page.route("**/api/client-role", route => route.fulfill({ json: { role } }));
     await page.route("**/api/configs", route => route.fulfill({ json: [] }));
+    await page.routeWebSocket("ws://127.0.0.1:9090/stream/ws", () => {});
     await page.goto("/");
     await page.getByRole("button", { name: "Open demo mode" }).click();
     await openMenu(page);
@@ -100,7 +102,7 @@ test("viewer layouts are saved locally without changing operator layouts", async
 
     role = "viewer";
     await page.reload();
-    await page.getByRole("button", { name: "Open live dashboard" }).click();
+    await expect(page.getByRole("region", { name: "Status bar" })).toBeVisible();
     const bar = page.getByRole("region", { name: "Status bar" });
     await expect(bar).toHaveAttribute("data-position", "bottom");
     const graph = page.getByRole("heading", { name: "Time series graph 1", exact: true });
@@ -114,7 +116,7 @@ test("viewer layouts are saved locally without changing operator layouts", async
     await expect(graph).toBeVisible();
     await page.getByRole("button", { name: "Remove Time series graph 1", exact: true }).click();
     await page.reload();
-    await page.getByRole("button", { name: "Open live dashboard" }).click();
+    await expect(page.getByRole("region", { name: "Status bar" })).toBeVisible();
     await expect(graph).toHaveCount(0);
     await openMenu(page);
     await expect(page.getByRole("button", { name: /Lock layout/ })).toBeVisible();

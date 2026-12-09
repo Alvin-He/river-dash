@@ -1,8 +1,6 @@
 import { useState, useSyncExternalStore } from "react";
-import { GDT } from "@river-dash/global-data-source";
-import { TopicOpenMode } from "@river-dash/global-data-source/literals";
-import { Message } from "@river-dash/global-data-source/types";
-import { COMMAND_ADDRESS_TOPIC, STREAM_ADDRESS_TOPIC } from "../../components/StatusBar/statusSource";
+import { COMMAND_ADDRESS_TOPIC, STREAM_ADDRESS_TOPIC } from "../../data/standConnectionTopics";
+import { requestStandConnection } from "../../data/standConnectionRequests";
 import { EntryScreen } from "../EntryScreen/EntryScreen";
 import entryStyles from "../EntryScreen/EntryScreen.module.css";
 import styles from "./StandConnectionPage.module.css";
@@ -48,7 +46,7 @@ function connectionLabel(connected: boolean | undefined): string {
 
 function EndpointControl({ label, topic, storageKey, address, connected }: {
 	label: string;
-	topic: string;
+	topic: typeof COMMAND_ADDRESS_TOPIC | typeof STREAM_ADDRESS_TOPIC;
 	storageKey: string;
 	address: string | undefined;
 	connected: boolean | undefined;
@@ -56,28 +54,32 @@ function EndpointControl({ label, topic, storageKey, address, connected }: {
 	const [value, setValue] = useState(() => address || readSavedAddress(storageKey));
 	const [edited, setEdited] = useState(false);
 	const [error, setError] = useState("");
+	const [submitted, setSubmitted] = useState<string>();
+	const [submitting, setSubmitting] = useState(false);
 	const displayedValue = edited ? value : address || value;
 
 	function updateValue(next: string) {
 		setValue(next);
 		setEdited(true);
 		setError("");
-		saveAddress(storageKey, next);
+		setSubmitted(undefined);
 	}
 
-	function connect() {
-		const result = GDT.get_topic(topic, TopicOpenMode.ReadWriteMany);
-		if (result.isErr()) {
-			setError(`Address topic is not ready: ${String(result.error)}`);
-			return;
-		}
+	async function connect() {
+		if (submitting) return;
+		setSubmitting(true);
+		setError("");
+		setSubmitted(undefined);
 		try {
-			result.value.write_data(new Message(displayedValue));
-			setValue(displayedValue);
-			setError("");
-			setEdited(false);
+			const requested = await requestStandConnection(topic, displayedValue);
+			saveAddress(storageKey, requested);
+			setValue(requested);
+			setSubmitted(requested);
+			setEdited(true);
 		} catch (cause) {
 			setError(cause instanceof Error ? cause.message : "Could not publish the address.");
+		} finally {
+			setSubmitting(false);
 		}
 	}
 
@@ -85,11 +87,12 @@ function EndpointControl({ label, topic, storageKey, address, connected }: {
 		<section className={styles.endpoint} aria-label={`${label} connection`}>
 			<div className={styles.endpointHeading}>
 				<h2>{label}</h2>
-				<p className={styles.connection} data-connected={connected === undefined ? "unknown" : String(connected)}>
+				<p className={styles.connection} title="Last backend connection report; not confirmation of the entered address" data-connected={connected === undefined ? "unknown" : String(connected)}>
 					<span className={styles.dot} aria-hidden="true" />
-					{connectionLabel(connected)}
+					<span>Last report:</span> <span>{connectionLabel(connected)}</span>
 				</p>
 			</div>
+			<p className={styles.report}>Reported address: {address || "Not reported"}</p>
 			<div className={styles.addressRow}>
 				<input
 					id={`${topic}-address`}
@@ -97,11 +100,13 @@ function EndpointControl({ label, topic, storageKey, address, connected }: {
 					aria-label={`${label} address`}
 					value={displayedValue}
 					onChange={(event) => updateValue(event.currentTarget.value)}
+					disabled={submitting}
 					autoComplete="off"
 					spellCheck={false}
 				/>
-				<button type="button" className={styles.connectButton} onClick={connect}>Connect</button>
+				<button type="button" className={styles.connectButton} disabled={submitting} onClick={() => void connect()}>{submitting ? "Sending…" : "Connect"}</button>
 			</div>
+			{submitted && <p className={styles.report} role="status">Address submitted. Connection status is reported separately by the backend.</p>}
 			{error && <p className={styles.error} role="alert">{error}</p>}
 		</section>
 	);
@@ -134,7 +139,7 @@ export function StandConnectionPage({ source, onOpenDashboard, onOpenDemo }: Sta
 					connected={status.commandConnected}
 				/>
 			</div>
-			<p className={styles.hint}>Connection status updates when the backend reports a pulse. You can open the live dashboard while either connection is unknown or disconnected.</p>
+			<p className={styles.hint}>The indicators show the last backend reports, not confirmation of an edited or submitted address. You can open the live dashboard while either connection is unknown or disconnected.</p>
 			<button type="button" className={entryStyles.submit} onClick={onOpenDashboard}>
 				Open live dashboard <span aria-hidden="true">→</span>
 			</button>

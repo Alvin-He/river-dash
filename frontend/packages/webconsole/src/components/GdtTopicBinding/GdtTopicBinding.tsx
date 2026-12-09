@@ -145,11 +145,13 @@ export function GdtTopicBinding({
 	onChange,
 	numericOnly = false,
 	label = "Topic",
+	includeTopic,
 }: {
 	binding?: Binding;
 	onChange: (binding: Binding | undefined) => void;
 	numericOnly?: boolean;
 	label?: string;
+	includeTopic?: (name: string) => boolean;
 }) {
 	const [open, setOpen] = useState(false);
 	const [topics, setTopics] = useState<readonly TopicInfo[]>(() => getGdtTopicCatalog());
@@ -165,6 +167,7 @@ export function GdtTopicBinding({
 		return subscribeToGdtTopicCatalog(setTopics);
 	}, [open]);
 
+	const selectableTopics = includeTopic ? topics.filter(({ name }) => includeTopic(name)) : topics;
 	const selectedTopic = topics.find((topic) => topic.name === topicName);
 	const activeSchema = selectedTopic && !manual
 		? schemaFromDeclaration(selectedTopic.declaration)
@@ -230,11 +233,11 @@ export function GdtTopicBinding({
 						<label className={styles.topicName}>
 							Topic name
 							<input value={topicName} onChange={(event) => { setTopicName(event.target.value); setManual(true); setPathKey(""); }} placeholder="Exact topic name" list="gdt-topic-options" />
-							<datalist id="gdt-topic-options">{topics.map((topic) => <option key={topic.name} value={topic.name} />)}</datalist>
+							<datalist id="gdt-topic-options">{selectableTopics.map((topic) => <option key={topic.name} value={topic.name} />)}</datalist>
 						</label>
 						<div className={styles.topicList} aria-label="Available topics">
 							<strong>Declared topics</strong>
-							{topics.length ? topics.map((topic) => (
+							{selectableTopics.length ? selectableTopics.map((topic) => (
 								<button className={topic.name === topicName && !manual ? styles.topicSelected : ""} type="button" key={topic.name} onClick={() => chooseTopic(topic)}>
 									<span>{topic.name}</span><small>{topic.type} · {topic.mode}</small>
 								</button>

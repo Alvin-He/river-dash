@@ -1,6 +1,6 @@
 import type { Ref } from "react";
 import {
-  RiverDashViewer,
+  PIDViewer,
   parseDiagram,
   type Diagram,
   type PIDViewerHandle
@@ -8,7 +8,7 @@ import {
 
 import config from "./team-diagram.json";
 import "@de-nile/pid-viewer/style.css";
-import { GDT } from "@river-dash/global-data-source";
+import { diagramDataSource } from "./diagramDataSource";
 
 // Demo bindings only. Copy config to a local JSON file and replace the bindings
 // after the telemetry topic names, units and state values are agreed.
@@ -34,12 +34,11 @@ export function DiagramPanel({
         minHeight: 0,
         flex: 1
       }}>
-      <RiverDashViewer
+      <PIDViewer
         ref={ref}
         diagram={diagram}
         presentation="symbols"
-        table={GDT}
-        staleAfterMs={5000}
+        dataSource={diagramDataSource}
         theme={theme}
         showControls={showControls}
       />

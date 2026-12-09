@@ -12,7 +12,7 @@ import { ModuleWindow } from "../ModuleWindow/ModuleWindow";
 import { FloatingModule } from "../FloatingModule";
 import type { UIController } from "../../controller/UIController";
 import type { StandSimulator } from "../../controller/MockStand";
-import type { OperatorEventLog } from "../../controller/OperatorEventLog";
+import type { OperatorEventReader } from "../../controller/OperatorEventLog";
 import { MockStandModule } from "../../modules/mock-stand/MockStandModule";
 import { ModeControlsModule } from "../../modules/mode-controls/ModeControlsModule";
 import { OperatorEventsModule } from "../../modules/operator-events/OperatorEventsModule";
@@ -45,9 +45,9 @@ interface DashboardCanvasProps {
   isLocked: boolean;
   resetSequence: number;
   onModulesChange?: (modules: ManagedModule[]) => void;
-  controller: UIController;
+  controller?: UIController;
 	simulator?: StandSimulator;
-  eventLog: OperatorEventLog;
+  eventLog: OperatorEventReader;
   dataSource: DashboardDataSource;
   layoutScope: LayoutScope;
   readOnly?: boolean;
@@ -164,11 +164,11 @@ export const DashboardCanvas = forwardRef<DashboardCanvasHandle, DashboardCanvas
         case "pressure":
           return readOnly || provider === "live"
             ? <PlaceholderModule title="Stand simulator" message={provider === "live" ? "The stand simulator is only available in Demo mode." : "View-only access — simulator controls are unavailable"} isAffected={isAffected} />
-            : simulator
+            : simulator && controller
               ? <MockStandModule controller={controller} simulator={simulator} isAffected={isAffected} />
               : <PlaceholderModule title="Stand simulator" message="The demo simulator is unavailable." isAffected={isAffected} />;
         case "controls":
-          return readOnly
+          return readOnly || !controller
             ? <PlaceholderModule title="Mode & Valve Control" message="View-only access — operator commands are unavailable" isAffected={isAffected} />
             : <ModeControlsModule controller={controller} isAffected={isAffected} />;
         case "events":
