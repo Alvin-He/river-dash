@@ -349,9 +349,18 @@ impl NileController {
 					TopicOpenMode::Read,
 					DefTypes::Message,
 				);
-				let r = t.subscribe();
+				let p = t.publish();
 				regi.init_network_topic(t, TopicOpenMode::ReadWriteMany);
-				r
+				// Seed the address so clients can open the topic for writing before
+				// an operator has entered an endpoint. Subscribe after seeding so
+				// the empty default is not treated as a connection attempt.
+				_ = p.send(TopicUpdate::new(
+					ImplTypes::Message(String::new()),
+					SystemTime::now(),
+				));
+				regi.get_topic(NILE_COMMAND_CLIENT_ADDR_TOPIC)
+					.expect("Command address topic was just initialized.")
+					.subscribe()
 			};
 
             pulse_sender = if let Some(t) =
@@ -403,18 +412,29 @@ impl NileController {
 	}
 
 	pub fn spawn_cmd_handler(mut self) {
-		tokio::task::spawn_blocking(move || {
+		tokio::spawn(async move {
+			let mut addr_receiver_open = true;
 			loop {
-                self.check_addr();
-
-				match self.command_topic.blocking_recv() {
-					Ok(update) => self.match_update(update),
-					Err(RecvError::Closed) => {
-						error!(LOG_TAG, "NILE Command topic closed.");
-						break;
-					}
-					Err(RecvError::Lagged(n)) => {
-						warning!(LOG_TAG, "NILE Command topic lagged {n}")
+				tokio::select! {
+					update = self.command_topic.recv() => match update {
+						Ok(update) => self.handle_command_update(update),
+						Err(RecvError::Closed) => {
+							error!(LOG_TAG, "NILE Command topic closed.");
+							break;
+						}
+						Err(RecvError::Lagged(n)) => {
+							warning!(LOG_TAG, "NILE Command topic lagged {n}")
+						}
+					},
+					address = self.addr_receiver.recv(), if addr_receiver_open => match address {
+						Ok(address) => self.handle_addr_update(address),
+						Err(RecvError::Closed) => {
+							warning!(LOG_TAG, "NILE Command addr receiver closed.");
+							addr_receiver_open = false;
+						}
+						Err(RecvError::Lagged(n)) => {
+							warning!(LOG_TAG, "NILE Command addr receiver lagged by {n}");
+						}
 					}
 				}
 			}
@@ -474,43 +494,7 @@ impl NileController {
 	#[inline]
 	fn check_addr(&mut self) {
 		match self.addr_receiver.try_recv() {
-			Ok(addr) => {
-				if let ImplTypes::Message(addr) = addr.get_data() {
-					// disconnect(drop) if connected
-					if let Some(_) = self.client {
-						// old client gets dropped here
-						self.client = None;
-					}
-
-					self.client = match CommandClient::connect(addr) {
-						Ok(c) => {
-							info!(
-								LOG_TAG,
-								"Connected to CommandClient at {addr}"
-							);
-							Some(c)
-						}
-						Err(e) => {
-							error!(
-								LOG_TAG,
-								"Unable to connect to client at {addr}: {e}"
-							);
-							None
-						}
-					}
-				} else {
-					warning!(
-						LOG_TAG,
-						"NILE Command addr receiver got incorrect type."
-					);
-				}
-			
-                if self.client.is_some() {
-					_ = self.pulse_sender.send(TopicUpdate::new(ImplTypes::U32(1), SystemTime::now()));	
-				} else {
-					_ = self.pulse_sender.send(TopicUpdate::new(ImplTypes::U32(0), SystemTime::now()));	
-				}
-            }
+			Ok(address) => self.handle_addr_update(address),
 			Err(TryRecvError::Closed) => {
 				warning!(LOG_TAG, "NILE Command addr receiver closed.");
 				if self.client.is_none() {
@@ -526,6 +510,30 @@ impl NileController {
 				error!(LOG_TAG, "NILE Command addr receiver lagged by {n}");
 			}
 		}
+	}
+
+	fn handle_addr_update(&mut self, update: TopicUpdate) {
+		if let ImplTypes::Message(addr) = update.get_data() {
+			// Replacing the option drops any previous client connection.
+			self.client = match CommandClient::connect(addr) {
+				Ok(client) => {
+					info!(LOG_TAG, "Connected to CommandClient at {addr}");
+					Some(client)
+				}
+				Err(e) => {
+					error!(LOG_TAG, "Unable to connect to client at {addr}: {e}");
+					None
+				}
+			};
+		} else {
+			warning!(LOG_TAG, "NILE Command addr receiver got incorrect type.");
+		}
+
+		let pulse = if self.client.is_some() { 1 } else { 0 };
+		_ = self.pulse_sender.send(TopicUpdate::new(
+			ImplTypes::U32(pulse),
+			SystemTime::now(),
+		));
 	}
 
 	#[inline]
@@ -747,7 +755,7 @@ impl NileController {
 	}
 
 	#[inline]
-	fn match_update(&mut self, update: TopicUpdate) {
+	fn handle_command_update(&mut self, update: TopicUpdate) {
 		match update.get_data() {
 			ImplTypes::Group(g) => match g.as_slice() {
 				[ImplTypes::Message(id), adt] => {

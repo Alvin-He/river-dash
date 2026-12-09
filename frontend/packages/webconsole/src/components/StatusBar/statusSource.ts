@@ -10,8 +10,12 @@ import { messageString, parseBackendLog, parseConnectionReport, type BackendLog 
 export const LOG_TOPIC = "nile_messages";
 export const STREAM_ALIVE_TOPIC = "nile_stand_stream_alive";
 export const COMMAND_ALIVE_TOPIC = "nile_stand_command_alive";
+export const STREAM_ADDRESS_TOPIC = "nile_stand_stream_addr";
+export const COMMAND_ADDRESS_TOPIC = "nile_stand_command_addr";
 
 export interface StatusSnapshot {
+	readonly streamAddress?: string;
+	readonly commandAddress?: string;
 	readonly streamConnected?: boolean;
 	readonly commandConnected?: boolean;
 	readonly latestLog?: BackendLog;
@@ -25,6 +29,8 @@ interface StatusTopicReader {
 export function createStatusSource(reader: StatusTopicReader) {
 	let snapshot: StatusSnapshot = {};
 	let logSample: RemoteTopicSample | undefined;
+	let streamAddressSample: RemoteTopicSample | undefined;
+	let commandAddressSample: RemoteTopicSample | undefined;
 	let streamSample: RemoteTopicSample | undefined;
 	let commandSample: RemoteTopicSample | undefined;
 	const listeners = new Set<() => void>();
@@ -32,6 +38,8 @@ export function createStatusSource(reader: StatusTopicReader) {
 	function publish(next: StatusSnapshot) {
 		if (next.streamConnected === snapshot.streamConnected &&
 			next.commandConnected === snapshot.commandConnected &&
+			next.streamAddress === snapshot.streamAddress &&
+			next.commandAddress === snapshot.commandAddress &&
 			next.latestLog === snapshot.latestLog) return;
 		snapshot = next;
 		for (const listener of listeners) listener();
@@ -43,10 +51,18 @@ export function createStatusSource(reader: StatusTopicReader) {
 			? topic.sample : undefined;
 	}
 
+	function addressSample(name: string): RemoteTopicSample | undefined {
+		const topic = reader.read(name);
+		return topic?.info.mode === "RWM" && topic.info.type === "Message"
+			? topic.sample : undefined;
+	}
+
 	function refresh() {
 		const log = reader.read(LOG_TOPIC);
 		const nextLog = log?.info.type === "Message" && log.info.mode === "RWM"
 			? log.sample : undefined;
+		const nextStreamAddress = addressSample(STREAM_ADDRESS_TOPIC);
+		const nextCommandAddress = addressSample(COMMAND_ADDRESS_TOPIC);
 		const nextStream = connectionSample(STREAM_ALIVE_TOPIC);
 		const nextCommand = connectionSample(COMMAND_ALIVE_TOPIC);
 		let next = snapshot;
@@ -56,6 +72,14 @@ export function createStatusSource(reader: StatusTopicReader) {
 			const raw = messageString(logSample?.data);
 			const parsed = raw === undefined ? undefined : parseBackendLog(raw);
 			if (parsed) next = { ...next, latestLog: parsed };
+		}
+		if (nextStreamAddress !== streamAddressSample) {
+			streamAddressSample = nextStreamAddress;
+			next = { ...next, streamAddress: messageString(streamAddressSample?.data) || undefined };
+		}
+		if (nextCommandAddress !== commandAddressSample) {
+			commandAddressSample = nextCommandAddress;
+			next = { ...next, commandAddress: messageString(commandAddressSample?.data) || undefined };
 		}
 		if (nextStream !== streamSample) {
 			streamSample = nextStream;

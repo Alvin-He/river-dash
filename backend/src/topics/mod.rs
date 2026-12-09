@@ -372,7 +372,7 @@ impl ImplTypes {
 				})
 			}
 			ImplTypes::Message(s) => {
-				serde_json::value::to_raw_value(&MessageU { str: s.as_ref() })
+				serde_json::value::to_raw_value(&MessageU { str: s.clone() })
 			}
 			ImplTypes::Enumeration(i) => {
 				serde_json::value::to_raw_value(&EnumU { variant: *i })
@@ -439,8 +439,7 @@ impl ImplTypes {
 			}
 			ImplTypes::Message(s) => {
 				let temp = serde_json::from_str::<MessageU>(value.get())?.str;
-				s.clear();
-				s.push_str(temp);
+				s.clone_from(&temp);
 			}
 			ImplTypes::Enumeration(i) => {
 				*i = serde_json::from_str::<EnumU>(value.get())?.variant

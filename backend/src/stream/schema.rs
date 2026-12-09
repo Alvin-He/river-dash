@@ -117,9 +117,8 @@ pub struct NumberDecimalU {
 pub struct MessageD {}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct MessageU<'a> {
-	#[serde(borrow)]
-	pub str: &'a str,
+pub struct MessageU {
+	pub str: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

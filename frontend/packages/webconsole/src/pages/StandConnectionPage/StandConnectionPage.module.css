@@ -1,47 +1,86 @@
 .endpoints {
 	margin: 0 0 18px;
 	display: grid;
-	gap: 18px;
+	gap: 12px;
 }
 
 .endpoint {
+	min-width: 0;
+	padding: 13px;
+	border: 1px solid var(--color-border);
+	border-radius: 6px;
+	background: var(--color-canvas);
+}
+
+.endpointHeading {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 10px;
+}
+
+.endpointHeading h2 {
+	margin: 0;
+	font-size: 13px;
+	font-weight: 650;
+	color: var(--color-text-primary);
+}
+
+.addressRow {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) auto;
-	align-items: center;
 	gap: 8px;
-	font-size: 12px;
-}
-
-.endpoint dt {
-	font-weight: 600;
-}
-
-.endpoint dd {
-	margin: 0;
 }
 
 .address {
-	grid-row: 2;
-	grid-column: 1 / -1;
+	box-sizing: border-box;
+	width: 100%;
+	min-width: 0;
 	min-height: 44px;
-	display: flex;
-	align-items: center;
-	padding: 10px 13px;
+	padding: 10px 11px;
 	border: 1px solid var(--color-border);
 	border-radius: 5px;
-	background: var(--color-canvas);
+	background: var(--color-panel);
 	color: var(--color-text-primary);
-	font-size: 13px;
-	overflow-wrap: anywhere;
+	font: inherit;
+	font-size: 12px;
+}
+
+.address:focus-visible {
+	outline: 2px solid var(--color-accent);
+	outline-offset: 2px;
+}
+
+.connectButton {
+	min-width: 88px;
+	height: 44px;
+	padding: 0 12px;
+	border: 1px solid transparent;
+	border-radius: 5px;
+	background: var(--color-accent);
+	color: var(--color-canvas);
+	font-size: 12px;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.connectButton:hover {
+	filter: brightness(1.1);
+}
+
+.connectButton:focus-visible {
+	outline: 2px solid var(--color-text-primary);
+	outline-offset: 3px;
 }
 
 .connection {
-	grid-row: 1;
-	grid-column: 2;
+	margin: 0;
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
 	color: var(--color-text-muted);
+	font-size: 11px;
 }
 
 .connection[data-connected="true"] {
@@ -57,6 +96,12 @@
 	height: 7px;
 	border-radius: 50%;
 	background: currentColor;
+}
+
+.error {
+	margin: 8px 0 0;
+	color: var(--color-error, #c62828);
+	font-size: 11px;
 }
 
 .hint {

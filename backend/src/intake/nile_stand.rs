@@ -81,10 +81,20 @@ impl NileClient {
 						TopicOpenMode::Read,
 						DefTypes::Message,
 					);
-					let r = t.subscribe();
+					let p = t.publish();
 					register
 						.init_network_topic(t, TopicOpenMode::ReadWriteMany);
-					r
+					// Seed the address so clients can open the topic for writing before
+					// an operator has entered an endpoint. Subscribe after seeding so
+					// the empty default is not treated as a connection attempt.
+					_ = p.send(TopicUpdate::new(
+						ImplTypes::Message(String::new()),
+						SystemTime::now(),
+					));
+					register
+						.get_topic(NILE_STREAM_CLIENT_ADDR_TOPIC)
+						.expect("Stream address topic was just initialized.")
+						.subscribe()
 				};
 
 				pulse_sender = if let Some(t) =
