@@ -1,5 +1,5 @@
 import {
-  forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState,
+  forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState,
 } from "react";
 import type { LayoutSnapshot } from "../../layout/layoutConfigurations";
 import { layoutStorageKey, type LayoutScope } from "../../layout/layoutStorage";
@@ -27,10 +27,9 @@ import {
 } from "../../modules/time-series-graph";
 import { GRAPH_SETTINGS_KEY, type GraphSettings } from "../../modules/time-series-graph/graphSettings";
 import type { TelemetrySettings } from "../../modules/telemetry/telemetrySettings";
+import type { GdtTopicBinding as GdtTopicBindingConfig } from "../../data/gdtBinding";
 import type { DashboardDataSource } from "../../data/types";
 import { useDataSnapshot } from "../../data/useDataSnapshot";
-import { toTelemetryReadings } from "../../modules/telemetry/toTelemetryReadings";
-import { toGraphSeries } from "../../modules/time-series-graph/toGraphSeries";
 import styles from "./DashboardCanvas.module.css";
 
 export type { ManagedModule } from "../../layout/dashboardLayout";
@@ -64,15 +63,13 @@ function settingsKey(id: string, kind: RepeatableModuleKind, scope: LayoutScope)
 export const DashboardCanvas = forwardRef<DashboardCanvasHandle, DashboardCanvasProps>(
   function DashboardCanvas({ isLocked, resetSequence, onModulesChange, controller, simulator, eventLog, dataSource, layoutScope, readOnly = false, provider = "demo" }, ref) {
     const snapshot = useDataSnapshot(dataSource);
-    const readings = useMemo(() => toTelemetryReadings(snapshot), [snapshot]);
-    const series = useMemo(() => toGraphSeries(snapshot), [snapshot]);
     const canvasRef = useRef<HTMLElement>(null);
     const graphRefs = useRef(new Map<string, TimeSeriesGraphHandle>());
     const telemetryRefs = useRef(new Map<string, TelemetryModuleHandle>());
     const pendingSettings = useRef<LayoutSnapshot | null>(null);
     const [settingsApplySequence, setSettingsApplySequence] = useState(0);
     const [viewport, setViewport] = useState(DEFAULT_SURFACE);
-    const [draggedChannel, setDraggedChannel] = useState<string | null>(null);
+    const [draggedBinding, setDraggedBinding] = useState<GdtTopicBindingConfig | null>(null);
 
     useEffect(() => {
       const element = canvasRef.current;
@@ -211,7 +208,6 @@ export const DashboardCanvas = forwardRef<DashboardCanvasHandle, DashboardCanvas
               >
                 {kind === "graphs" ? (
                   <TimeSeriesGraphModule
-                    series={series}
                     origin={snapshot.origin}
                     ref={handle => {
                       if (handle) graphRefs.current.set(id, handle);
@@ -220,8 +216,8 @@ export const DashboardCanvas = forwardRef<DashboardCanvasHandle, DashboardCanvas
                     storageKey={settingsKey(id, kind, layoutScope)}
                     title={label}
                     isAffected={affectedModuleIds.has(id)}
-                    draggedChannel={draggedChannel}
-                    onChannelDragEnd={() => setDraggedChannel(null)}
+                    draggedGdtBinding={draggedBinding}
+                    onGdtBindingDragEnd={() => setDraggedBinding(null)}
                   />
                 ) : kind === "telemetry" ? (
                   <TelemetryModule
@@ -229,13 +225,12 @@ export const DashboardCanvas = forwardRef<DashboardCanvasHandle, DashboardCanvas
                       if (handle) telemetryRefs.current.set(id, handle);
                       else telemetryRefs.current.delete(id);
                     }}
-                    readings={readings}
                     origin={snapshot.origin}
                     storageKey={settingsKey(id, kind, layoutScope)}
                     title={label}
                     isAffected={affectedModuleIds.has(id)}
-                    onChannelDragStart={setDraggedChannel}
-                    onChannelDragEnd={() => setDraggedChannel(null)}
+                    onBindingDragStart={setDraggedBinding}
+                    onBindingDragEnd={() => setDraggedBinding(null)}
                   />
                 ) : renderOperationalPanel(kind)}
               </ModuleWindow>

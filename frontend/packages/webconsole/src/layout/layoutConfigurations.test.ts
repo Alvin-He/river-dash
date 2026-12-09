@@ -166,13 +166,22 @@ describe("layout configurations", () => {
 		).toBeNull();
 	});
 
-	it("preserves Telemetry Overview selections in named layouts and accepts older layout files", () => {
+	it("preserves configured telemetry rows in named layouts and accepts older layout files", () => {
 		const older = snapshot();
 		expect(parseLayoutSnapshot(older)).toEqual(older);
 		const withTelemetry = {
 			...older,
 			telemetrySettings: {
-				channels: { ox_pressure: false, stand_load: false },
+				rows: [{
+					id: "pressure-row",
+					visible: true,
+					binding: {
+						topicName: "stand/pressure",
+						fieldPath: [],
+						manualSchema: { kind: "number-sized" },
+						unit: "kPa",
+					},
+				}],
 			},
 		};
 		const [saved] = addLayoutConfiguration(
@@ -192,9 +201,9 @@ describe("layout configurations", () => {
 		expect(
 			parseLayoutSnapshot({
 				...older,
-				telemetrySettings: { channels: { a: "no" } },
+				telemetrySettings: { rows: [{ id: "bad", binding: { topicName: "" } }] },
 			})?.telemetrySettings,
-		).toEqual({ channels: {} });
+		).toEqual({ rows: [] });
 	});
 
 	it("round-trips an intentionally empty dashboard", () => {

@@ -6,10 +6,11 @@ implementing drag/resize behavior or duplicating the standard visual shell.
 
 ## Current modules
 
-- `telemetry/TelemetryModule.tsx` — raw telemetry display with an internal
-  scrollable table, a **Channels** popover (per-channel show/hide, Show all,
-  Hide all), browser-local persistence, and source-independent reading props.
-  Selections also travel with newly saved named layouts. See
+- `telemetry/TelemetryModule.tsx` — configurable GDT field display with an
+  internal scrollable table, a **Channels** popover for adding topics and
+  showing or hiding configured fields, browser-local persistence, and named
+  layout support. Adding a topic includes its scalar fields; up to five are
+  visible by default. Numeric fields can be dragged into a graph. See
   [Telemetry controls](../../../../../TELEMETRY_CHANNELS.md) for details.
 - `time-series-graph/TimeSeriesGraphModule.tsx` — container-responsive graph
   with manual X/Y ranges, vertical wheel/drag panning, zoom, measurement

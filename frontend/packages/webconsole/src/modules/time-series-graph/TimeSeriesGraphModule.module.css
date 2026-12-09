@@ -291,6 +291,33 @@
 	padding-bottom: 6px;
 }
 
+.gdtMeasurementRow {
+	grid-template-columns: 18px minmax(0, 1fr) 50px 82px 26px;
+	align-items: center;
+}
+
+.gdtTopicCell {
+	display: grid;
+	gap: 3px;
+	min-width: 0;
+}
+
+.gdtTopicCell > button {
+	width: 100%;
+	min-width: 0;
+	padding: 3px 5px;
+	font-size: 0.62rem;
+}
+
+.gdtTopicCell small {
+	color: var(--color-text-muted);
+	font: 0.55rem monospace;
+}
+
+.gdtMeasurementRow > button {
+	padding-inline: 4px;
+}
+
 .measurementRow .channelToggle {
 	display: flex;
 	align-items: center;

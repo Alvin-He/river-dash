@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { TopicOpenMode } from "@river-dash/global-data-source/literals";
 import { F32, I64, Record } from "@river-dash/global-data-source/types";
 import {
+	gdtChannelIdForBinding,
 	flattenGdtTopicValue,
 	listSchemaFields,
 	parseGdtSchema,
@@ -53,5 +54,21 @@ describe("GDT binding schema", () => {
 		expect(binding?.topicName).toBe("test/topic");
 		expect(binding?.manualSchema.kind).toBe("record");
 		expect(parseGdtSchema({ kind: "made-up" })).toEqual({ kind: "number-sized" });
+	});
+
+	test("resolves a selected GDT field to its shared flattened channel ID", () => {
+		const schema = {
+			kind: "group" as const,
+			fields: [
+				{ name: "Pressure", schema: { kind: "number-sized" as const } },
+				{ name: "Pressure", schema: { kind: "number-sized" as const } },
+			],
+		};
+		expect(gdtChannelIdForBinding({
+			topicName: "stand/telemetry",
+			fieldPath: [{ kind: "field", index: 1 }],
+			manualSchema: schema,
+			unit: "kPa",
+		})).toBe("gdt/stand~1telemetry/Pressure~21");
 	});
 });

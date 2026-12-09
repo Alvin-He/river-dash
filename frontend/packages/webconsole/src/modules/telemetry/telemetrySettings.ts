@@ -1,111 +1,94 @@
-/** Per-channel table visibility; absent channels remain visible by default. */
-export const TELEMETRY_SETTINGS_KEY = "river-dash-telemetry-overview-v1";
-const MAX_SAVED_CHANNELS = 512;
-const MAX_CHANNEL_NAME_LENGTH = 240;
+import {
+	listSchemaFields,
+	parseGdtTopicBinding,
+	type GdtTopicBinding,
+} from "../../data/gdtBinding";
 
-export interface TelemetrySettings {
-	channels: Record<string, boolean>;
+/** Per-display GDT field selection and visibility, saved as JSON. */
+export const TELEMETRY_SETTINGS_KEY = "river-dash-telemetry-overview-v2";
+const MAX_SAVED_ROWS = 512;
+
+export interface TelemetryDisplayRow {
+	id: string;
+	binding: GdtTopicBinding;
+	visible: boolean;
 }
 
-export const DEFAULT_TELEMETRY_SETTINGS: TelemetrySettings = { channels: {} };
+export interface TelemetrySettings {
+	rows: TelemetryDisplayRow[];
+}
+
+export const DEFAULT_TELEMETRY_SETTINGS: TelemetrySettings = { rows: [] };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function isChannelName(name: string): boolean {
-	return (
-		name.length > 0 &&
-		name.length <= MAX_CHANNEL_NAME_LENGTH &&
-		!Array.from(name).some((character) => {
-			const code = character.codePointAt(0) ?? 0;
-			return code < 32 || code === 127;
-		})
-	);
-}
-
-/** Sanitize local storage and imported layout JSON before using channel keys. */
+/** Validate local storage and imported layout JSON before using it. */
 export function parseTelemetrySettings(value: unknown): TelemetrySettings {
-	if (!isRecord(value) || !isRecord(value.channels)) {
-		return { channels: {} };
-	}
-	const channels = Object.fromEntries(
-		Object.entries(value.channels)
-			.filter(
-				([channel, visible]) =>
-					isChannelName(channel) && typeof visible === "boolean",
-			)
-			.slice(0, MAX_SAVED_CHANNELS),
-	) as Record<string, boolean>;
-	return { channels };
+	if (!isRecord(value) || !Array.isArray(value.rows)) return { rows: [] };
+	const seen = new Set<string>();
+	const rows = value.rows.flatMap((item, index): TelemetryDisplayRow[] => {
+		if (!isRecord(item)) return [];
+		const binding = parseGdtTopicBinding(item.binding);
+		if (!binding) return [];
+		const id = typeof item.id === "string" && item.id.length > 0 && item.id.length <= 128
+			? item.id
+			: `telemetry-row-${index}`;
+		if (seen.has(id)) return [];
+		seen.add(id);
+		return [{ id, binding, visible: item.visible !== false }];
+	}).slice(0, MAX_SAVED_ROWS);
+	return { rows };
 }
 
-export function isTelemetryChannelVisible(
+export function setTelemetryRowVisibility(
 	settings: TelemetrySettings,
-	channel: string,
-): boolean {
-	return settings.channels[channel] !== false;
-}
-
-export function setTelemetryChannelVisibility(
-	settings: TelemetrySettings,
-	channel: string,
+	id: string,
 	visible: boolean,
 ): TelemetrySettings {
-	if (!isChannelName(channel)) return settings;
-	const channels = Object.fromEntries(
-		Object.entries(settings.channels),
-	) as Record<string, boolean>;
-	if (visible) {
-		delete channels[channel]; // Visible is the default for new channels.
-	} else {
-		Object.defineProperty(channels, channel, {
-			value: false,
-			enumerable: true,
-			configurable: true,
-			writable: true,
-		});
-	}
-	return { channels };
+	return {
+		rows: settings.rows.map((row) => row.id === id ? { ...row, visible } : row),
+	};
 }
 
-export function setAllTelemetryChannelsVisible(
+/** Expand one selected topic into its scalar fields, showing at most five by default. */
+export function addTelemetryTopic(
 	settings: TelemetrySettings,
-	channelNames: string[],
-	visible: boolean,
+	binding: GdtTopicBinding,
+	createId: () => string,
 ): TelemetrySettings {
-	if (visible) return { channels: {} }; // Clear stale hidden-channel overrides too.
-	const channels = Object.fromEntries(
-		Object.entries(settings.channels),
-	) as Record<string, boolean>;
-	for (const channel of channelNames) {
-		if (isChannelName(channel))
-			Object.defineProperty(channels, channel, {
-				value: false,
-				enumerable: true,
-				configurable: true,
-				writable: true,
-			});
-	}
-	return { channels };
+	const existing = new Set(settings.rows.map((row) =>
+		`${row.binding.topicName}:${JSON.stringify(row.binding.fieldPath)}`,
+	));
+	const additions = listSchemaFields(binding.manualSchema).flatMap((field): TelemetryDisplayRow[] => {
+		const key = `${binding.topicName}:${JSON.stringify(field.path)}`;
+		if (existing.has(key)) return [];
+		existing.add(key);
+		return [{
+			id: createId(),
+			binding: { ...binding, fieldPath: field.path },
+			visible: true,
+		}];
+	});
+	return { rows: [...settings.rows, ...additions].slice(0, MAX_SAVED_ROWS) };
+}
+
+export function removeTelemetryRow(settings: TelemetrySettings, id: string): TelemetrySettings {
+	return { rows: settings.rows.filter((row) => row.id !== id) };
 }
 
 export function readTelemetrySettings(key = TELEMETRY_SETTINGS_KEY): TelemetrySettings {
 	try {
-		return parseTelemetrySettings(
-			JSON.parse(localStorage.getItem(key) ?? "null"),
-		);
+		return parseTelemetrySettings(JSON.parse(localStorage.getItem(key) ?? "null"));
 	} catch {
-		return { channels: {} };
+		return { rows: [] };
 	}
 }
 
 export function writeTelemetrySettings(settings: TelemetrySettings, key = TELEMETRY_SETTINGS_KEY): void {
 	try {
-		localStorage.setItem(
-			key,
-			JSON.stringify(parseTelemetrySettings(settings)),
-		);
+		localStorage.setItem(key, JSON.stringify(parseTelemetrySettings(settings)));
 	} catch {
 		// Browsers may block localStorage; keep the controls usable in memory.
 	}

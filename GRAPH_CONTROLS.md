@@ -35,7 +35,7 @@ Scroll behavior only captures gestures over the **plot surface**. The module rem
 
 ## Measurements and trace appearance
 
-Every numeric channel from the shared dashboard data source is shown in **Measurements & traces**. Toggle a channel's checkbox, choose a color with the color picker, and select **Solid**, **Dashed**, **Dotted**, or **Dash-dot**. The legend displays each channel's name and unit, with a matching colored and styled swatch.
+Numeric channels from the shared dashboard data source are shown in **Measurements & traces**. Use **Add GDT topic** to add a topic and field directly; its picker, visibility checkbox, color, and line style are all on the same row. If the selected GDT field is also present as a discovered dashboard channel, the duplicate row is suppressed. Toggle visibility, choose a color, and select **Solid**, **Dashed**, **Dotted**, or **Dash-dot**. The legend displays each channel's name and unit, with a matching colored and styled swatch.
 
 Selected channels currently share a **single Y-axis**. A `MIXED UNITS` warning appears when the selection spans incompatible measurement units, such as psi and kg. Hide unwanted units to get a meaningful shared scale; independent multi-unit axes are not implemented.
 

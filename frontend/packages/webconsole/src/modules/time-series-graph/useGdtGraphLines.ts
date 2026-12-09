@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { subscribeToGdtTopic } from "@river-dash/global-data-source/topic_subscription";
-import { getGdtFieldValue, gdtSchemasMatch } from "../../data/gdtBinding";
+import { getGdtFieldValue, gdtSchemasMatch, listSchemaFields } from "../../data/gdtBinding";
 import type { GraphPoint, GraphSeries } from "./types";
 import { GRAPH_PALETTE, type GdtGraphLine } from "./graphSettings";
 
@@ -63,9 +63,11 @@ export function useGdtGraphLines(lines: readonly GdtGraphLine[]): {
 
 	const series = lines.flatMap((line, index) => {
 		if (!line.binding) return [];
+		const fieldLabel = listSchemaFields(line.binding.manualSchema)
+			.find((field) => JSON.stringify(field.path) === JSON.stringify(line.binding?.fieldPath))?.label ?? "Value";
 		return [{
 			channel: `gdt-line:${line.id}`,
-			displayName: line.binding.topicName,
+			displayName: `${line.binding.topicName} · ${fieldLabel}`,
 			unit: line.binding.unit,
 			color: GRAPH_PALETTE[index % GRAPH_PALETTE.length],
 			points: [...(currentState?.series[line.id] ?? [])],

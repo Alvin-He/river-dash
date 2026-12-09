@@ -1,110 +1,109 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	TELEMETRY_SETTINGS_KEY,
-	isTelemetryChannelVisible,
+	addTelemetryTopic,
 	parseTelemetrySettings,
 	readTelemetrySettings,
-	setAllTelemetryChannelsVisible,
-	setTelemetryChannelVisibility,
+	removeTelemetryRow,
+	setTelemetryRowVisibility,
 	writeTelemetrySettings,
 } from "./telemetrySettings";
 
+function topicBinding(fieldCount: number, topicName = "stand/telemetry") {
+	return {
+		topicName,
+		fieldPath: [],
+		manualSchema: {
+			kind: "group" as const,
+			fields: Array.from({ length: fieldCount }, (_, index) => ({
+				name: `Field ${index + 1}`,
+				schema: { kind: "number-sized" as const },
+			})),
+		},
+		unit: "kPa",
+	};
+}
+
 afterEach(() => vi.unstubAllGlobals());
 
-describe("Telemetry Overview channel selections", () => {
-	it("shows all channels by default, including newly introduced channels", () => {
-		const settings = parseTelemetrySettings(null);
-		expect(isTelemetryChannelVisible(settings, "fuel_pressure")).toBe(true);
-		expect(isTelemetryChannelVisible(settings, "future_sensor")).toBe(true);
+describe("Telemetry display topic selections", () => {
+	it("shows every scalar field by default", () => {
+		const settings = addTelemetryTopic({ rows: [] }, topicBinding(7), (() => {
+			let nextId = 0;
+			return () => `row-${++nextId}`;
+		})());
+		expect(settings.rows).toHaveLength(7);
+		expect(settings.rows.map(({ visible }) => visible)).toEqual(Array(7).fill(true));
 	});
 
-	it("only hides the selected channel, without mutating the original state", () => {
-		const original = parseTelemetrySettings(null);
-		const next = setTelemetryChannelVisibility(
-			original,
-			"fuel_pressure",
-			false,
-		);
-		expect(isTelemetryChannelVisible(next, "fuel_pressure")).toBe(false);
-		expect(isTelemetryChannelVisible(next, "ox_pressure")).toBe(true);
-		expect(isTelemetryChannelVisible(original, "fuel_pressure")).toBe(true);
-		expect(setTelemetryChannelVisibility(next, "fuel_pressure", true)).toEqual(
-			original,
-		);
+	it("shows every field across multiple topics by default", () => {
+		const createId = (() => {
+			let nextId = 0;
+			return () => `row-${++nextId}`;
+		})();
+		const firstTopic = addTelemetryTopic({ rows: [] }, topicBinding(4, "topic-a"), createId);
+		const secondTopic = addTelemetryTopic(firstTopic, topicBinding(3, "topic-b"), createId);
+		expect(secondTopic.rows.map(({ visible }) => visible)).toEqual(Array(7).fill(true));
 	});
 
-	it("can hide all current channels and reveal everything without losing the stream", () => {
-		const names = ["fuel_pressure", "ox_pressure", "stand_load"];
-		const hidden = setAllTelemetryChannelsVisible(
-			parseTelemetrySettings(null),
-			names,
-			false,
-		);
-		expect(
-			names.every((name) => !isTelemetryChannelVisible(hidden, name)),
-		).toBe(true);
-		expect(isTelemetryChannelVisible(hidden, "new_channel")).toBe(true);
-		const shown = setAllTelemetryChannelsVisible(hidden, names, true);
-		expect(shown.channels).toEqual({});
+	it("keeps explicitly hidden rows hidden and can show them without re-adding", () => {
+		const original = addTelemetryTopic({ rows: [] }, topicBinding(2), () => "row");
+		const hidden = setTelemetryRowVisibility(original, "row", false);
+		expect(hidden.rows[0]?.visible).toBe(false);
+		expect(setTelemetryRowVisibility(hidden, "row", true).rows[0]?.visible).toBe(true);
+		expect(original.rows[0]?.visible).toBe(true);
 	});
 
-	it("treats special property names as ordinary channel IDs", () => {
-		const hidden = setTelemetryChannelVisibility(
-			parseTelemetrySettings(null),
-			"__proto__",
-			false,
-		);
-		expect(isTelemetryChannelVisible(hidden, "__proto__")).toBe(false);
-		expect(Object.getPrototypeOf(hidden.channels)).toBe(Object.prototype);
-		expect(parseTelemetrySettings(JSON.parse(JSON.stringify(hidden)))).toEqual(
-			hidden,
-		);
+	it("avoids duplicate fields when the same topic is added again", () => {
+		const first = addTelemetryTopic({ rows: [] }, topicBinding(2), (() => {
+			let nextId = 0;
+			return () => `row-${++nextId}`;
+		})());
+		const second = addTelemetryTopic(first, topicBinding(2), () => "unexpected");
+		expect(second.rows).toHaveLength(2);
 	});
 
-	it("sanitizes imported and corrupted browser settings", () => {
+	it("removes an individual field", () => {
+		const settings = addTelemetryTopic({ rows: [] }, topicBinding(2), (() => {
+			let nextId = 0;
+			return () => `row-${++nextId}`;
+		})());
+		expect(removeTelemetryRow(settings, "row-1").rows.map(({ id }) => id)).toEqual(["row-2"]);
+	});
+
+	it("sanitizes stored rows and defaults missing visibility to shown", () => {
 		const parsed = parseTelemetrySettings({
-			channels: {
-				good: false,
-				ignored: "false",
-				["x".repeat(241)]: false,
-			},
+			rows: [
+				{ id: "valid", binding: topicBinding(1) },
+				{ id: "bad", visible: false, binding: { topicName: "" } },
+			],
 		});
-		expect(parsed.channels).toEqual({ good: false });
-		expect(parseTelemetrySettings({ channels: [] })).toEqual({ channels: {} });
-		expect(parseTelemetrySettings({ channels: 1 })).toEqual({ channels: {} });
+		expect(parsed.rows).toHaveLength(1);
+		expect(parsed.rows[0]?.visible).toBe(true);
+		expect(parseTelemetrySettings({ rows: "bad" })).toEqual({ rows: [] });
 	});
 
-	it("persists independently of layout and graph settings", () => {
+	it("round-trips independent JSON settings in local storage", () => {
 		const memory = new Map<string, string>();
 		vi.stubGlobal("localStorage", {
 			getItem: (key: string) => memory.get(key) ?? null,
-			setItem: (key: string, value: string) => {
-				memory.set(key, value);
-			},
+			setItem: (key: string, value: string) => memory.set(key, value),
 		});
-		const hidden = setTelemetryChannelVisibility(
-			parseTelemetrySettings(null),
-			"ox_pressure",
-			false,
-		);
-		writeTelemetrySettings(hidden);
-		expect(memory.size).toBe(1);
+		const settings = addTelemetryTopic({ rows: [] }, topicBinding(2), (() => {
+			let nextId = 0;
+			return () => `row-${++nextId}`;
+		})());
+		writeTelemetrySettings(settings);
 		expect(memory.has(TELEMETRY_SETTINGS_KEY)).toBe(true);
-		expect(readTelemetrySettings()).toEqual(hidden);
+		expect(readTelemetrySettings()).toEqual(settings);
 	});
 
 	it("continues to work if localStorage is blocked", () => {
 		vi.stubGlobal("localStorage", {
-			getItem: () => {
-				throw new Error("blocked");
-			},
-			setItem: () => {
-				throw new Error("blocked");
-			},
+			getItem: () => { throw new Error("blocked"); },
+			setItem: () => { throw new Error("blocked"); },
 		});
-		expect(readTelemetrySettings()).toEqual({ channels: {} });
-		expect(() =>
-			writeTelemetrySettings({ channels: { ox_pressure: false } }),
-		).not.toThrow();
+		expect(readTelemetrySettings()).toEqual({ rows: [] });
+		expect(() => writeTelemetrySettings({ rows: [] })).not.toThrow();
 	});
 });

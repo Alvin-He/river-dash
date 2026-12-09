@@ -62,6 +62,36 @@ export function gdtPathKey(path: readonly GdtPathSegment[]): string {
 	return JSON.stringify(path);
 }
 
+function escapeGdtName(name: string): string {
+	return name.replace(/~/g, "~0").replace(/\//g, "~1");
+}
+
+/** Resolve a binding to the same stable channel ID used by the GDT flattener. */
+export function gdtChannelIdForBinding(binding: GdtTopicBinding): string | undefined {
+	let schema = binding.manualSchema;
+	let id = `gdt/${escapeGdtName(binding.topicName)}`;
+	for (const segment of binding.fieldPath) {
+		if (segment.kind === "field" && (schema.kind === "group" || schema.kind === "record")) {
+			const field = schema.fields[segment.index];
+			if (!field) return undefined;
+			const duplicateCount = schema.fields.filter((entry) => entry.name === field.name).length;
+			const duplicateSuffix = duplicateCount > 1 ? `~2${segment.index}` : "";
+			id += `/${escapeGdtName(field.name)}${duplicateSuffix}`;
+			schema = field.schema;
+			continue;
+		}
+		if (segment.kind === "variant" && schema.kind === "adt") {
+			const variant = schema.variants.find((entry) => entry.discriminant === segment.discriminant);
+			if (!variant) return undefined;
+			id += `/${escapeGdtName(variant.name)}~4${variant.discriminant}`;
+			schema = variant.schema;
+			continue;
+		}
+		return undefined;
+	}
+	return id;
+}
+
 function isNumber(value: Any): value is NumberDecimal | NumberNorInteger | NumberBigInteger {
 	return value instanceof NumberDecimal || value instanceof NumberNorInteger || value instanceof NumberBigInteger;
 }
