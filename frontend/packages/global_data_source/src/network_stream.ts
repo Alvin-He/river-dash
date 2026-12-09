@@ -108,6 +108,8 @@ export class TransportWebsocket implements Transport {
 		socket.onclose = () => {
 			if (this.socket !== socket) return;
 			this.socket = undefined;
+			// Queued messages belong to this socket session and must not cross a reconnect.
+			this.queued = [];
 			// Report a close even when no receive call is waiting.
 			this.disconnected = this.pending.length === 0;
 			for (const resolve of this.pending.splice(0)) {
@@ -233,7 +235,9 @@ export class NetworkTopicStream<T extends Transport> {
 			// Each received batch is processed once. Never replay the last batch
 			// after a transport error or after a previous successful read.
 			msgs = [];
-			(await this.m_transport.receive_data()).match(
+			const result = await this.m_transport.receive_data();
+			if (abort_controller.signal.aborted) return;
+			result.match(
 				(m) => { msgs = m; },
 				(e) => {
 					console.error(`Failed to receive topic messages: ${e}`);

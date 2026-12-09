@@ -26,6 +26,9 @@ test("status bar docks horizontally, disappears and restores with either shortcu
 	await menu.click();
 	await page.getByRole("button", { name: /Dock at top/ }).click();
 	await expect(bar).toHaveAttribute("data-position", "top");
+	await page.reload();
+	await expect(page.getByRole("region", { name: "Status bar" })).toHaveAttribute("data-position", "top");
+	await expect(page.getByRole("region", { name: "Status bar" })).toBeVisible();
 	const top = await bar.boundingBox();
 	expect(top!.y).toBeLessThan(bottom!.y);
 	expect(top!.width).toBe(bottom!.width);

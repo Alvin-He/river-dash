@@ -1,14 +1,25 @@
 import { useSyncExternalStore } from "react";
-import type { StandProvider } from "../../controller/standProvider";
-import { connectionLabel } from "../../data/standConnectionTopics";
 import { EntryScreen } from "../EntryScreen/EntryScreen";
 import entryStyles from "../EntryScreen/EntryScreen.module.css";
 import styles from "./StandConnectionPage.module.css";
 
 interface StandConnectionPageProps {
-	source: StandProvider["status"];
+	source: {
+		subscribe: (callback: () => void) => () => void;
+		getSnapshot: () => {
+			streamAddress?: string;
+			commandAddress?: string;
+			streamConnected?: boolean;
+			commandConnected?: boolean;
+		};
+	};
 	onOpenDashboard: () => void;
 	onOpenDemo: () => void;
+}
+
+function connectionLabel(connected: boolean | undefined): string {
+	if (connected === undefined) return "Unknown";
+	return connected ? "Connected" : "Not Connected";
 }
 
 function EndpointReport({ label, address, connected }: {

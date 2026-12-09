@@ -281,6 +281,7 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 		});
 
 		topic_stream.set_on_receive_error(() => {
+			this.clear_remote_samples();
 			this.dispatchEvent(new Event(REMOTE_STREAM_DISCONNECTED));
 		});
 		topic_stream.start();
@@ -512,6 +513,17 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 	public get_remote_topic(name: string): RemoteTopicState | undefined {
 		const topic = this.m_topic_registry.get(name);
 		return topic?.is_remote ? { info: topic.info, sample: topic.remote_sample } : undefined;
+	}
+
+	/** Clear cached live values on transport loss while preserving declarations and graph history. */
+	private clear_remote_samples(): void {
+		let changed = false;
+		for (const topic of this.m_topic_registry.values()) {
+			if (!topic.is_remote || topic.remote_sample === undefined) continue;
+			topic.remote_sample = undefined;
+			changed = true;
+		}
+		if (changed) this.dispatchEvent(new Event(REMOTE_TOPIC_CHANGED));
 	}
 
 	// create a callback that sets a topic's data

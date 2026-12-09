@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { isTextEditingTarget } from "./keyboardShortcuts";
+import { matchesShiftShortcut } from "./keyboardShortcuts";
 import styles from "./ConsoleMenu.module.css";
 import type { LayoutConfiguration, StatusBarPosition } from "../../layout/layoutConfigurations";
 import { MODULE_CATALOG, type ModuleKind, type ManagedModule } from "../../layout/dashboardLayout";

@@ -2,9 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { authEvents, getAccess, SESSION_EXPIRED_EVENT, signInViewer, signOut, type AccessRole, type Credentials } from "./auth/authApi";
 import { uiController, standSimulator, operatorEvents } from "./controller/demoController";
 import { dashboardDataSource } from "./data/dashboardDataSource";
-import { StatusBar, type StatusBarPosition } from "./components/StatusBar/StatusBar";
+import { StatusBar } from "./components/StatusBar/StatusBar";
 import { ConsoleMenu } from "./components/ConsoleHeader/ConsoleMenu";
-import { isTextEditingTarget } from "./components/ConsoleHeader/keyboardShortcuts";
+import { matchesShiftShortcut } from "./components/ConsoleHeader/keyboardShortcuts";
 import {
 	DashboardCanvas,
 	type DashboardCanvasHandle,
@@ -21,14 +21,13 @@ import {
 	writeStatusBarPosition,
 	type StatusBarPosition,
 } from "./layout/layoutConfigurations";
-import { StandConnectionPage } from "./pages/StandConnectionPage/StandConnectionPage";
 import { LoginPage } from "./pages/LoginPage/LoginPage";
 import { ViewerAccounts } from "./components/ViewerAccounts/ViewerAccounts";
 import { MODULE_CATALOG, type ModuleKind } from "./layout/dashboardLayout";
 import "./App.css";
 
 function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: AccessRole; onSignOut: () => void; signingOut: boolean; signOutError: string }) {
-	const [layoutLocked, setLayoutLocked] = useState(true);
+	const [isLocked, setLayoutLocked] = useState(true);
 	const isOperator = role === "operator";
 	const [resetSequence, setResetSequence] = useState(0);
 	const consoleRef = useRef<HTMLElement>(null);
@@ -256,11 +255,9 @@ function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: Ac
 						statusBarVisible={statusBarVisible}
 						statusBarPosition={statusBarPosition}
 						onToggleStatusBar={toggleStatusBar}
-						onSetStatusBarPosition={setStatusBarPosition}
+						onSetStatusBarPosition={changeStatusBarPosition}
 						accessRole={role}
-						providerKind={standProvider.kind}
-						onSwitchProvider={switchProvider}
-						onOpenConnection={isOperator && standProvider.kind === "live" ? onOpenConnection : undefined}
+						statusLabel="Demo"
 						isLocked={isLocked}
 						isFullscreen={isFullscreen}
 						fullscreenSupported={fullscreenSupported}
@@ -294,6 +291,7 @@ function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: Ac
 				simulator={standSimulator}
 				eventLog={operatorEvents}
 				dataSource={dashboardDataSource}
+				layoutScope={role}
 				readOnly={!isOperator}
 			/>
 			{fullscreenError && <p className="auth-sign-out-error" role="alert">{fullscreenError}</p>}
@@ -305,7 +303,6 @@ function DashboardPage({ role, onSignOut, signingOut, signOutError }: { role: Ac
 
 type AuthStatus = "checking" | "unavailable" | "unauthenticated" | AccessRole;
 function App() {
-	const [dashboardOpened, setDashboardOpened] = useState(false);
 	const [authStatus, setAuthStatus] = useState<AuthStatus>("checking");
 	const [authNotice, setAuthNotice] = useState("");
 	const [signingOut, setSigningOut] = useState(false);
@@ -338,14 +335,7 @@ function App() {
 	if (authStatus === "checking") return <main className="auth-checking" role="status">Checking dashboard access…</main>;
 	if (authStatus === "unavailable") return <main className="auth-unavailable"><section className="auth-unavailable-panel" role="alert"><h1>Cannot verify dashboard access</h1><p>{authNotice}</p><button type="button" onClick={() => void handleRetryAccess()}>Retry connection</button></section></main>;
 	if (authStatus === "unauthenticated") return <LoginPage onSignIn={handleSignIn} notice={authNotice} />;
-	if (authStatus === "operator" && standProvider.kind === "live" && !dashboardOpened) {
-		return <StandConnectionPage
-			source={standProvider.status}
-			onOpenDashboard={() => setDashboardOpened(true)}
-			onOpenDemo={switchProvider}
-		/>;
-	}
-	return <DashboardPage key={authStatus} role={authStatus} onSignOut={handleSignOut} signingOut={signingOut} signOutError={signOutError} onOpenConnection={() => setDashboardOpened(false)} />;
+	return <DashboardPage key={authStatus} role={authStatus} onSignOut={handleSignOut} signingOut={signingOut} signOutError={signOutError} />;
 }
 
 export default App;

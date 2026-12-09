@@ -13,6 +13,7 @@ import {
 import type { PendingCommand } from "../../data/pendingCommandTracker";
 import { standConnection, pendingSummary } from "./statusModel";
 import { statusSource } from "./statusSource";
+import type { StatusBarPosition } from "../../layout/layoutConfigurations";
 import styles from "./StatusBar.module.css";
 
 interface Props {

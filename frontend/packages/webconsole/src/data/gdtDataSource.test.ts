@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { ok, type Result } from "neverthrow";
+import { err, ok, type Result } from "neverthrow";
 import {
 	GlobalDataTable,
 	REMOTE_TOPIC_CHANGED,
@@ -302,6 +302,11 @@ class FixtureTransport implements Transport {
 			resolve(ok(this.queue.splice(0)));
 		}
 	}
+	disconnect() {
+		const resolve = this.receive;
+		this.receive = undefined;
+		resolve?.(err("WebSocket disconnected"));
+	}
 }
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
@@ -362,6 +367,14 @@ test("GDT integration filters local/writable topics and records only accepted re
 		await settle();
 		assert.deepEqual(
 			toGraphSeries(provider.getSnapshot())[0].points.map((point) => point.value),
+			[0, 7],
+		);
+		transport.disconnect();
+		await settle();
+		const disconnected = provider.getSnapshot();
+		assert.equal(disconnected.channels[0].freshness?.availability, "not-received");
+		assert.deepEqual(
+			toGraphSeries(disconnected)[0].points.map((point) => point.value),
 			[0, 7],
 		);
 		assert.equal(transport.writes, 0);
