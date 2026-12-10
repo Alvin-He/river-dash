@@ -5,6 +5,7 @@ import type {
 } from "./network_serialize.ts";
 import {
 	NetworkStreamMessage_s,
+	SCHEMA_PROTO,
 	zod_parse,
 	type NetworkStreamMessage_st,
 } from "./network_schema.ts";
@@ -52,6 +53,7 @@ NetworkStreamMessage satisfies NetworkDeDeclare<NetworkStreamMessage>;
 export interface Transport {
 	send_data(data: string): Promise<Result<void, string>>;
 	receive_data(): Promise<Result<string[], string>>;
+	dispose?(): void;
 }
 
 export class TransportNothing implements Transport {
@@ -65,10 +67,103 @@ export class TransportNothing implements Transport {
 			setTimeout(() => r(ok([])), 100);
 		});
 	}
+	public dispose(): void {
+		return;
+	}
+}
+
+/** A reconnection-capable transport for the local Rust pub/sub endpoint. */
+export class TransportWebsocket implements Transport {
+	public static readonly PROTOS = [SCHEMA_PROTO];
+	private socket: WebSocket | undefined;
+	private pending: ((value: Result<string[], string>) => void)[] = [];
+	private queued: string[] = [];
+	private disconnected = false;
+	private reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+
+	constructor(private readonly endpoint: URL) {
+		this.connect();
+	}
+
+	private connect(): void {
+		if (this.reconnectTimer !== undefined) {
+			clearTimeout(this.reconnectTimer);
+			this.reconnectTimer = undefined;
+		}
+		let socket: WebSocket;
+		try {
+			socket = new WebSocket(this.endpoint, TransportWebsocket.PROTOS);
+		} catch (error) {
+			console.error(`WebSocket connection failed: ${String(error)}`);
+			this.scheduleReconnect();
+			return;
+		}
+		this.socket = socket;
+		socket.onmessage = (event) => {
+			if (this.socket !== socket || typeof event.data !== "string") return;
+			const next = this.pending.shift();
+			if (next) next(ok([event.data]));
+			else this.queued.push(event.data);
+		};
+		socket.onerror = () => {
+			// The close event is the single reconnection trigger.
+			socket.close();
+		};
+		socket.onclose = () => {
+			if (this.socket !== socket) return;
+			this.socket = undefined;
+			// Queued messages belong to this socket session and must not cross a reconnect.
+			this.queued = [];
+			// Report a close even when no receive call is waiting.
+			this.disconnected = this.pending.length === 0;
+			for (const resolve of this.pending.splice(0)) {
+				resolve(err("WebSocket disconnected"));
+			}
+			this.scheduleReconnect();
+		};
+	}
+
+	private scheduleReconnect(): void {
+		this.reconnectTimer ??= setTimeout(() => this.connect(), 1000);
+	}
+
+	public send_data(data: string): Promise<Result<void, string>> {
+		if (this.socket?.readyState !== WebSocket.OPEN) {
+			return Promise.resolve(err("WebSocket not connected"));
+		}
+		try {
+			this.socket.send(data);
+			return Promise.resolve(ok());
+		} catch (error) {
+			return Promise.resolve(err(`WebSocket send failed: ${String(error)}`));
+		}
+	}
+
+	public receive_data(): Promise<Result<string[], string>> {
+		if (this.queued.length > 0) {
+			return Promise.resolve(ok(this.queued.splice(0)));
+		}
+		if (this.disconnected) {
+			this.disconnected = false;
+			return Promise.resolve(err("WebSocket disconnected"));
+		}
+		return new Promise((resolve) => this.pending.push(resolve));
+	}
+
+	public dispose(): void {
+		if (this.reconnectTimer !== undefined) clearTimeout(this.reconnectTimer);
+		this.reconnectTimer = undefined;
+		this.disconnected = true;
+		this.queued = [];
+		for (const resolve of this.pending.splice(0)) resolve(err("WebSocket disposed"));
+		this.socket?.close();
+		this.socket = undefined;
+	}
 }
 
 export class NetworkTopicStream<T extends Transport> {
 	declare private m_msg_cb: StreamMsgCallback | undefined;
+	private m_receive_error_cb: (() => void) | undefined;
 	declare private m_transport: T;
 	declare private m_receiving: AbortController;
 	declare private m_receive_task: Promise<void> | undefined;
@@ -89,35 +184,41 @@ export class NetworkTopicStream<T extends Transport> {
 			return err(`Serialize: ${String(error)}`);
 		}
 
-		console.log("Stream message", msg);
-		console.log("Serialized: ", serialized);
-
 		this.m_transport.send_data(serialized).then(
 			(r) => {
 				if (r)
 					r.match(
 						() => undefined,
 						(e) => {
-							console.log(`Send msg error. Reason ${e}`);
+							console.error(`Failed to send topic message: ${e}`);
 						},
 					);
 			},
 			(e) => {
-				console.log(`Failed to send msg. Reason ${e}`);
+				console.error(`Failed to send topic message: ${e}`);
 			},
 		);
 
 		return ok(null);
 	}
 
+	/** Resolve when the transport accepts the message, not when the peer acknowledges it. */
+	public async send_message_checked(msg: NetworkStreamMessage): Promise<void> {
+		const serialized = JSON.stringify(msg.network_serialize_declare());
+		const result = await this.m_transport.send_data(serialized);
+		if (result.isErr()) throw new globalThis.Error(result.error);
+	}
+
 	public set_on_msg(cb: StreamMsgCallback | undefined) {
 		this.m_msg_cb = cb;
 	}
 
+	public set_on_receive_error(cb: (() => void) | undefined) {
+		this.m_receive_error_cb = cb;
+	}
+
 	public start() {
 		this.stop();
-		console.log("Start Receive");
-
 		this.m_receiving = new AbortController();
 		void this.get_new_msgs();
 	}
@@ -126,17 +227,30 @@ export class NetworkTopicStream<T extends Transport> {
 		this.m_receiving.abort();
 	}
 
+	public dispose(): void {
+		this.stop();
+		this.m_transport.dispose?.();
+	}
+
+	/** Change the transport without replacing this stream or its owning GDT. */
+	public replace_transport(transport: T): void {
+		this.stop();
+		this.m_transport.dispose?.();
+		this.m_transport = transport;
+		this.start();
+	}
+
 	private async get_new_msgs() {
 		const abort_controller = this.m_receiving;
 		let msgs: string[] = [];
 		while (!abort_controller.signal.aborted) {
-			console.log("Receive task run");
 			for (const msg of msgs) {
+				if (abort_controller.signal.aborted) return;
 				let deserialized: unknown;
 				try {
 					deserialized = JSON.parse(msg) as unknown;
 				} catch (error: unknown) {
-					console.log(`Deserialize: ${String(error)}`);
+					console.error(`Invalid topic message JSON: ${String(error)}`);
 					continue;
 				}
 
@@ -149,16 +263,21 @@ export class NetworkTopicStream<T extends Transport> {
 							if (this.m_msg_cb) this.m_msg_cb(msg);
 						},
 						(e) =>
-							console.log(
-								`PARSE: Error occurred whiling parsing new message: ${e}`,
-							),
+							console.error(`Invalid topic message: ${e}`),
 					);
 			}
 
-			// this is here so that if aborted the new data is discarded
-			(await this.m_transport.receive_data()).match(
-				(m) => (msgs = m),
-				(e) => console.log(`Error while receiving. Reason: ${e}`),
+			// Each received batch is processed once. Never replay the last batch
+			// after a transport error or after a previous successful read.
+			msgs = [];
+			const result = await this.m_transport.receive_data();
+			if (abort_controller.signal.aborted) return;
+			result.match(
+				(m) => { msgs = m; },
+				(e) => {
+					console.error(`Failed to receive topic messages: ${e}`);
+					this.m_receive_error_cb?.();
+				},
 			);
 		}
 	}

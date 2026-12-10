@@ -1,0 +1,178 @@
+import type { GlobalDataTable, RemoteTopicState } from "@river-dash/global-data-source";
+import type { Transport } from "@river-dash/global-data-source/network_stream";
+import { TopicOpenMode, DataTypes } from "@river-dash/global-data-source/literals";
+import { EventTopicUpdate, TopicRead } from "@river-dash/global-data-source/topic";
+import { ADT, Enum, F32, Group, I64, Message, U32, U64 } from "@river-dash/global-data-source/types";
+import { Temporal } from "temporal-polyfill";
+import { createGdtDataSource } from "./gdtDataSource";
+import { GDT_STAND_TOPICS, GDT_VALVE_REPORTS } from "../controller/gdtStandTopicNames";
+import { OPERATING_MODES } from "../controller/topics";
+
+/** Stable demo sequence seed. Change explicitly when a different demo is desired. */
+export const DEMO_TELEMETRY_SEED = 238271;
+export const DEMO_TELEMETRY_PERIOD_MS = 500;
+
+const FEEDS = [
+	{ name: "Demo/ChamberPressure", label: "Chamber Pressure", base: 1.2, range: 0.08 },
+	{ name: "Demo/FuelPressure", label: "Fuel Pressure", base: 2.4, range: 0.12 },
+	{ name: "Demo/OxidizerPressure", label: "Oxidizer Pressure", base: 2.1, range: 0.1 },
+	{ name: "Demo/Temperature", label: "Temperature", base: 293, range: 1.5 },
+] as const;
+
+function seededRandom(seed: number): () => number {
+	let state = seed >>> 0;
+	return () => {
+		state = (state + 0x6d2b79f5) | 0;
+		let value = Math.imul(state ^ (state >>> 15), 1 | state);
+		value = (value + Math.imul(value ^ (value >>> 7), 61 | value)) ^ value;
+		return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+	};
+}
+
+function modeValue(mode: string): Enum {
+	const value = new Enum();
+	OPERATING_MODES.forEach((item, index) => value.associate(index, item, undefined, undefined));
+	value.set_active(OPERATING_MODES.indexOf(mode as typeof OPERATING_MODES[number]))._unsafeUnwrap();
+	return value;
+}
+
+function valveValue(state: "Open" | "Closed" | "Unknown"): Enum {
+	const value = new Enum();
+	value.associate(0, "Open", undefined, undefined);
+	value.associate(1, "Closed", undefined, undefined);
+	value.associate(2, "Unknown", undefined, undefined);
+	value.set_active(state === "Open" ? 0 : state === "Closed" ? 1 : 2)._unsafeUnwrap();
+	return value;
+}
+
+function demoCommandSeed(): Group {
+	const valve = valveValue("Unknown");
+	const fire = new Group()
+		.add_value(U64.from(1n)._unsafeUnwrap(), "burn_time_micros", DataTypes.U64)
+		.add_value(I64.from(0n)._unsafeUnwrap(), "ignition_offset_micros", DataTypes.I64)
+		.add_value(I64.from(0n)._unsafeUnwrap(), "propellants_offset_micros", DataTypes.I64);
+	const command = new ADT();
+	command.associate(0, "Safe", U32.from(0)._unsafeUnwrap(), DataTypes.U32);
+	command.associate(1, "Fire", fire, DataTypes.Group);
+	command.associate(2, "Valve_Fuel_Pressure", valve, DataTypes.Enum);
+	command.associate(3, "Valve_Fuel_Run", valve, DataTypes.Enum);
+	command.associate(4, "Valve_Fuel_Vent", valve, DataTypes.Enum);
+	command.associate(5, "Valve_Ox_Fill", valve, DataTypes.Enum);
+	command.associate(6, "Valve_Ox_Pressure", valve, DataTypes.Enum);
+	command.associate(7, "Valve_Ox_Run", valve, DataTypes.Enum);
+	command.associate(8, "Valve_Ox_Vent", valve, DataTypes.Enum);
+	command.associate(9, "Ping", new Message("seed"), DataTypes.Message);
+	command.set_active(9)._unsafeUnwrap();
+	return new Group()
+		.add_value(new Message(""), "id", DataTypes.Message)
+		.add_value(command, "command", DataTypes.ADT);
+}
+
+function initializeDemoStandTopics(table: GlobalDataTable<Transport>): void {
+	const now = Temporal.Now.instant();
+	if (!table.get_all_topics().has(GDT_STAND_TOPICS.operatorMode)) {
+		table.initialize_topic(GDT_STAND_TOPICS.operatorMode, TopicOpenMode.ReadWriteMany, DataTypes.Enum, modeValue("SAFE"), now);
+	}
+	if (!table.get_all_topics().has(GDT_STAND_TOPICS.command)) {
+		table.initialize_topic(GDT_STAND_TOPICS.command, TopicOpenMode.ReadWriteMany, DataTypes.Group, demoCommandSeed(), now);
+	}
+	if (!table.get_all_topics().has(GDT_STAND_TOPICS.commandResponse)) {
+		const response = new Group()
+			.add_value(new Message(""), "id", DataTypes.Message)
+			.add_value(U32.from(200)._unsafeUnwrap(), "status_code", DataTypes.U32)
+			.add_value(new Message("Demo ready"), "message", DataTypes.Message);
+		table.initialize_topic(GDT_STAND_TOPICS.commandResponse, TopicOpenMode.ReadWriteMany, DataTypes.Group, response, now);
+	}
+	for (const name of Object.values(GDT_VALVE_REPORTS)) {
+		if (!table.get_all_topics().has(name)) {
+			table.initialize_topic(name, TopicOpenMode.ReadWriteMany, DataTypes.Enum, valveValue("Unknown"), now);
+		}
+	}
+}
+
+/**
+ * Demo telemetry is ordinary local GDT data. Its values come from a seeded
+ * sequence, so a given seed produces the same progression on every run.
+ */
+export function createDemoGdtProvider(table: GlobalDataTable<Transport>) {
+	initializeDemoStandTopics(table);
+	const random = seededRandom(DEMO_TELEMETRY_SEED);
+	const writers = FEEDS.map((feed) => {
+		const existing = table.get_topic(feed.name, TopicOpenMode.ReadWriteMany);
+		if (existing.isOk()) return existing._unsafeUnwrap();
+		const initial = F32.from(feed.base)._unsafeUnwrap();
+		return table.initialize_topic(
+			feed.name,
+			TopicOpenMode.ReadWriteMany,
+			DataTypes.F32,
+			initial,
+			Temporal.Instant.fromEpochMilliseconds(Date.now()),
+			TopicOpenMode.Read,
+		);
+	});
+	const readers = FEEDS.map((feed) =>
+		table.get_topic(feed.name, TopicOpenMode.Read)._unsafeUnwrap() as TopicRead<F32>,
+	);
+	const topicStates: Array<RemoteTopicState | undefined> = readers.map((topic, index) => {
+		const feed = FEEDS[index];
+		const info = table.get_all_topics().get(feed.name);
+		if (!info) return undefined;
+		const value = topic.read_data();
+		const timestamp = topic.get_last_update_time();
+		return {
+			info,
+			sample: {
+				data: value.network_serialize_update(),
+				sourceTimestampMs: timestamp.epochMilliseconds,
+				sourceTimestampNs: timestamp.epochNanoseconds.toString(),
+				receivedAtMs: Date.now(),
+			},
+		};
+	});
+	const updateTopicState = (index: number) => {
+		const feed = FEEDS[index];
+		const info = table.get_all_topics().get(feed.name);
+		if (!info) return;
+		const topic = readers[index];
+		const value = topic.read_data();
+		const timestamp = topic.get_last_update_time();
+		topicStates[index] = {
+			info,
+			sample: {
+				data: value.network_serialize_update(),
+				sourceTimestampMs: timestamp.epochMilliseconds,
+				sourceTimestampNs: timestamp.epochNanoseconds.toString(),
+				receivedAtMs: Date.now(),
+			},
+		};
+	};
+
+	const reader = {
+		getTopics: (): readonly RemoteTopicState[] => topicStates.flatMap((topic) => topic ? [topic] : []),
+		subscribe: (onChange: () => void) => {
+			const handlers = readers.map((topic, index) => {
+				const handler = () => { updateTopicState(index); onChange(); };
+				topic.addEventListener(EventTopicUpdate.TYPE, handler);
+				return () => topic.removeEventListener(EventTopicUpdate.TYPE, handler);
+			});
+			return () => {
+				handlers.forEach((unsubscribe) => unsubscribe());
+			};
+		},
+	};
+	const dataSource = createGdtDataSource(reader, "unix", new Map(), "demo");
+	const timer = globalThis.setInterval(() => {
+		for (const [index, feed] of FEEDS.entries()) {
+			const value = F32.from(feed.base + (random() * 2 - 1) * feed.range)._unsafeUnwrap();
+			writers[index].write_data(value);
+		}
+	}, DEMO_TELEMETRY_PERIOD_MS);
+
+	return {
+		table,
+		dataSource,
+		dispose() {
+			globalThis.clearInterval(timer);
+		},
+	};
+}

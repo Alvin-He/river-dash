@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
+import { ModuleWindowContext } from "../ModuleWindow/moduleWindowContext";
 import styles from "./ModuleFrame.module.css";
 import "./ModuleFrame.effects.css";
 
@@ -27,9 +28,15 @@ export function ModuleFrame({
 	actions,
 	className = "",
 }: ModuleFrameProps) {
+	const windowActions = useContext(ModuleWindowContext);
 	return (
 		<section className={`${styles.module} ${className}`}>
-			<header className={`${styles.header} drag-handle`}>
+			<header
+				className={`${styles.header} drag-handle`}
+				hidden={windowActions?.headerHidden}
+				onMouseDown={windowActions?.poppedOut ? event => event.stopPropagation() : undefined}
+				onTouchStart={windowActions?.poppedOut ? event => event.stopPropagation() : undefined}
+			>
 				<span className={styles.grip} aria-hidden="true">⠿</span>
 				<h2>{title}</h2>
 				{statusLabel && (
@@ -37,7 +44,25 @@ export function ModuleFrame({
 						{statusLabel}
 					</span>
 				)}
-				{actions && <div className={styles.actions}>{actions}</div>}
+                {(actions || windowActions?.onToggleWindow || windowActions?.showRemove) && (
+                    <div className={styles.actions}>
+                        {actions}
+                        {windowActions?.onToggleWindow && (
+                            <button type="button" className={styles.windowAction}
+                                title={windowActions.poppedOut ? `Dock ${title}` : `Pop out ${title}`}
+                                aria-label={windowActions.poppedOut ? `Dock ${title}` : `Pop out ${title}`}
+                                onClick={windowActions.onToggleWindow}>
+                                {windowActions.poppedOut ? "↙" : "↗"}
+                            </button>
+                        )}
+                        {windowActions?.showRemove && (
+                            <button type="button" className={styles.removeAction}
+                                title={windowActions.onRemove ? `Remove ${title}` : "Unlock layout editing to remove modules"}
+                                aria-label={`Remove ${title}`} disabled={!windowActions.onRemove}
+                                onClick={windowActions.onRemove}>×</button>
+                        )}
+                    </div>
+                )}
 			</header>
 			<div className={styles.content}>{children}</div>
 		</section>

@@ -1,12 +1,18 @@
-import type { ModulePosition } from "../components/FloatingModule";
+/** Pixel geometry relative to the dashboard module surface. */
+export interface ModulePosition {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 
 /** Geometry is in CSS pixels relative to the actual scrollable module surface. */
 export const MODULE_GAP = 16;
 export const MIN_WIDTH = 260;
 export const MIN_SURFACE_WIDTH = 420;
 const MIN_WIDTH_BY_MODULE: Record<string, number> = { telemetry: 300, controls: 300, pid: 300, graphs: 300, pressure: 300, events: 300 };
-/** Content region of a 1920 x 1080 (16:9) dashboard, after the 48px header and 16px padding. */
-export const DEFAULT_SURFACE = { width: 1888, height: 999 };
+/** Content region of a 1920 x 1080 (16:9) dashboard, after 16px canvas padding on each side. */
+export const DEFAULT_SURFACE = { width: 1888, height: 1048 };
 const MIN_HEIGHT = 150;
 const MIN_HEIGHT_BY_MODULE: Record<string, number> = { telemetry: 190, graphs: 280 };
 const SNAP_DISTANCE = 32;
@@ -25,9 +31,82 @@ const defaults: DashboardLayout = {
   graphs: { x: 1088, y: 0, width: 560, height: 420 },
 };
 
-export const moduleIds = Object.keys(defaults);
-export function minHeightFor(id: string): number { return MIN_HEIGHT_BY_MODULE[id] ?? MIN_HEIGHT; }
-export function minWidthFor(id: string): number { return MIN_WIDTH_BY_MODULE[id] ?? MIN_WIDTH; }
+export const MAX_MODULES_PER_KIND = 8;
+
+/** Each operational panel has one instance; graph and telemetry panels may repeat. */
+export const MODULE_CATALOG = [
+  { kind: "pressure", label: "Stand simulator", limit: 1 },
+  { kind: "telemetry", label: "Telemetry overview", limit: MAX_MODULES_PER_KIND },
+  { kind: "pid", label: "P&ID", limit: 1 },
+  { kind: "controls", label: "Stand controls / monitoring", limit: 1 },
+  { kind: "events", label: "Communication log", limit: 1 },
+  { kind: "graphs", label: "Time series graph", limit: MAX_MODULES_PER_KIND },
+] as const;
+export type ModuleKind = typeof MODULE_CATALOG[number]["kind"];
+export type RepeatableModuleKind = "graphs" | "telemetry";
+export const moduleIds = MODULE_CATALOG.map(({ kind }) => kind);
+export type ManagedModule = { id: string; kind: ModuleKind; label: string };
+
+export function repeatableModuleKind(id: string): RepeatableModuleKind | null {
+  if (/^graphs(?:-[1-9][0-9]{0,2})?$/.test(id)) return "graphs";
+  if (/^telemetry(?:-[1-9][0-9]{0,2})?$/.test(id)) return "telemetry";
+  return null;
+}
+
+export function moduleKind(id: string): ModuleKind | null {
+  return repeatableModuleKind(id) ?? MODULE_CATALOG.find(item => item.kind === id)?.kind ?? null;
+}
+
+export function listModules(layout: DashboardLayout): ManagedModule[] {
+  return Object.keys(layout).flatMap(id => {
+    const kind = moduleKind(id);
+    const entry = MODULE_CATALOG.find(item => item.kind === kind);
+    if (!entry) return [];
+    const suffix = id.slice(entry.kind.length);
+    const number = suffix ? Number(suffix.slice(1)) + 1 : 1;
+    const label = entry.limit > 1 ? `${entry.label} ${number}` : entry.label;
+    return [{ id, kind: entry.kind, label }];
+  });
+}
+
+/** Place new modules in the first non-overlapping opening; extend the scroll area when full. */
+export function addDashboardModule(layout: DashboardLayout, kind: ModuleKind, width: number): { layout: DashboardLayout; id: string } {
+  const entry = MODULE_CATALOG.find(item => item.kind === kind);
+  if (!entry) throw new Error("Unknown module type.");
+  const count = Object.keys(layout).filter(id => moduleKind(id) === kind).length;
+  if (count >= entry.limit) throw new Error(`${entry.label}: maximum ${entry.limit} instance(s).`);
+  let id: string = kind;
+  for (let number = 1; Object.hasOwn(layout, id); number++) id = `${kind}-${number}`;
+  const availableWidth = Math.max(MIN_SURFACE_WIDTH, Math.floor(width));
+  const { width: defaultWidth, height } = defaults[kind];
+  const size = { width: defaultWidth, height };
+  size.width = Math.min(size.width, availableWidth);
+  const entries = Object.values(layout);
+  const xs = [...new Set([0, ...entries.flatMap(p => [p.x, p.x + p.width + MODULE_GAP])])].sort((a, b) => a - b);
+  const ys = [...new Set([0, ...entries.flatMap(p => [p.y, p.y + p.height + MODULE_GAP])])].sort((a, b) => a - b);
+  let candidate: ModulePosition | undefined;
+  for (const y of ys) {
+    for (const x of xs) {
+      const proposed = { x, y, ...size };
+      if (x + size.width > availableWidth || entries.some(p => overlapsWithGap(proposed, p))) continue;
+      candidate = proposed;
+      break;
+    }
+    if (candidate) break;
+  }
+  // The canvas scrolls vertically and therefore doesn't need a fixed bottom bound.
+  candidate ??= { x: 0, y: Math.max(0, ...entries.map(p => p.y + p.height + MODULE_GAP)), ...size };
+  return { id, layout: { ...layout, [id]: candidate } };
+}
+
+export function removeDashboardModule(layout: DashboardLayout, id: string): DashboardLayout {
+  if (!moduleKind(id) || !Object.hasOwn(layout, id)) throw new Error("Module is not present in the layout.");
+  const next = { ...layout };
+  delete next[id];
+  return next;
+}
+export function minHeightFor(id: string): number { return MIN_HEIGHT_BY_MODULE[repeatableModuleKind(id) ?? id] ?? MIN_HEIGHT; }
+export function minWidthFor(id: string): number { return MIN_WIDTH_BY_MODULE[repeatableModuleKind(id) ?? id] ?? MIN_WIDTH; }
 const copy = (layout: DashboardLayout): DashboardLayout =>
   Object.fromEntries(Object.entries(layout).map(([id, geometry]) => [id, { ...geometry }]));
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), Math.max(min, max));
@@ -276,7 +355,7 @@ export function findMoveAffectedModules(id: string, requested: ModulePosition, c
 /** Keep the desktop arrangement as windows shrink; only reflow if minima prevent it. */
 export function fitLayoutToWidth(layout: DashboardLayout, width: number, savedWidth = DEFAULT_SURFACE.width): DashboardLayout {
   const safeWidth = Math.max(MIN_SURFACE_WIDTH, Math.floor(width));
-  const ordered = moduleIds.map(id => [id, layout[id] ?? defaults[id]] as const);
+  const ordered = Object.entries(layout);
   const candidate = Object.fromEntries(ordered.map(([id, p]) => [id, { ...p }])) as DashboardLayout;
   const tallest = Math.max(DEFAULT_SURFACE.height, ...ordered.map(([, p]) => p.y + p.height + MODULE_GAP));
   const referenceWidth = Math.max(savedWidth, ...ordered.map(([, p]) => p.x + p.width));
@@ -298,14 +377,14 @@ export function fitLayoutToWidth(layout: DashboardLayout, width: number, savedWi
   for (const [id, original] of visualOrder) {
     const p = { ...scaled[id] };
     for (const [otherId, other] of Object.entries(fitted)) {
-      if (original.x === (layout[otherId] ?? defaults[otherId]).x) p.x = other.x;
-      if (original.y === (layout[otherId] ?? defaults[otherId]).y) p.y = other.y;
+      if (original.x === layout[otherId].x) p.x = other.x;
+      if (original.y === layout[otherId].y) p.y = other.y;
     }
-    for (let attempts = 0; attempts < moduleIds.length; attempts++) {
+    for (let attempts = 0; attempts < ordered.length; attempts++) {
       const conflict = Object.entries(fitted).find(([, other]) => overlapsWithGap(p, other));
       if (!conflict) break;
       const [otherId, other] = conflict;
-      const before = layout[otherId] ?? defaults[otherId];
+      const before = layout[otherId];
       const rightOf = original.x >= before.x + before.width + MODULE_GAP;
       const below = original.y >= before.y + before.height + MODULE_GAP;
       const dx = other.x + other.width + MODULE_GAP - p.x;
@@ -344,7 +423,10 @@ export function parseSavedLayout(raw: unknown): DashboardLayout | null {
   const value = raw as { version?: number; layout?: Record<string, ModulePosition> };
   if (value.version !== 1 || !value.layout || typeof value.layout !== "object") return null;
   const next: DashboardLayout = {};
-  for (const id of moduleIds) {
+  const ids = Object.keys(value.layout);
+  if (Array.isArray(value.layout) || ids.some(id => !moduleKind(id)) ||
+    MODULE_CATALOG.some(({ kind, limit }) => ids.filter(id => moduleKind(id) === kind).length > limit)) return null;
+  for (const id of ids) {
     const p = value.layout[id];
     if (!p || ![p.x, p.y, p.width, p.height].every(Number.isFinite) || p.width < minWidthFor(id) || p.height < minHeightFor(id) || p.x < 0 || p.y < 0) return null;
     next[id] = { x: p.x, y: p.y, width: p.width, height: p.height };

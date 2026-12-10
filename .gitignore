@@ -8,3 +8,13 @@ package-lock.json
 # RUST/CARGO/BACKEND
 backend/target
 
+# River Dash local application state
+.river-dash-state/
+*.db
+
+# logs
+*.log
+*.csv
+
+# distribution
+dist

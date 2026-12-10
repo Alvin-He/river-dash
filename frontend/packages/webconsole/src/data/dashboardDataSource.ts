@@ -1,0 +1,26 @@
+import { GDT, REMOTE_TOPIC_CHANGED, type GlobalDataTable } from "@river-dash/global-data-source";
+import type { Transport } from "@river-dash/global-data-source/network_stream";
+import { isStandTelemetryTopic } from "./nileTelemetryTopics";
+import { createGdtDataSource } from "./gdtDataSource";
+import type { DashboardDataSource } from "./types";
+
+// Verified maximum receipt intervals (milliseconds), keyed by topic.
+// An empty map leaves stream freshness thresholds unspecified.
+const streamSilenceLimits = new Map<string, number>();
+
+/** Dashboard telemetry comes from GDT; an empty catalog stays empty. */
+export function createDashboardDataSource(table: GlobalDataTable<Transport> = GDT): DashboardDataSource {
+	return createGdtDataSource(
+	{
+		getTopics: () => table.get_remote_read_topics().filter(({ info }) => isStandTelemetryTopic(info.name)),
+		subscribe(onChange) {
+			table.addEventListener(REMOTE_TOPIC_CHANGED, onChange);
+			return () => table.removeEventListener(REMOTE_TOPIC_CHANGED, onChange);
+		},
+	},
+	"unix",
+	streamSilenceLimits,
+	);
+}
+
+export const dashboardDataSource: DashboardDataSource = createDashboardDataSource();

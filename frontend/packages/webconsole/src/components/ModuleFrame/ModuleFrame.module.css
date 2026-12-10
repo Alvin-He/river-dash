@@ -31,6 +31,11 @@
 	margin: 0;
 	font-size: 0.75rem;
 	font-weight: 500;
+	color: var(--color-text-primary);
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .grip {
@@ -62,8 +67,14 @@
 
 .actions {
 	display: flex;
+	margin-left: auto;
+	flex-shrink: 0;
 	align-items: center;
 	gap: 4px;
+}
+
+.status + .actions {
+	margin-left: 0;
 }
 
 .content {
@@ -72,4 +83,53 @@
 	min-height: 0;
 	overflow: hidden;
 	padding: 8px;
+}
+
+.windowAction {
+    display: grid;
+    place-items: center;
+    width: 23px;
+    height: 23px;
+    padding: 0;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    font-size: 1rem;
+    line-height: 1;
+}
+
+.windowAction:hover,
+.windowAction:focus-visible {
+    color: var(--color-text-primary);
+    background: var(--color-panel);
+}
+
+.header[hidden] {
+    display: none;
+}
+
+.removeAction {
+    border: 1px solid var(--color-border);
+    border-radius: 3px;
+    padding: 3px 6px;
+    background: var(--color-raised);
+    color: var(--color-text-primary);
+    font: 0.66rem sans-serif;
+    cursor: pointer;
+}
+
+.removeAction:not(:disabled):hover {
+    border-color: var(--color-text-secondary);
+}
+
+.removeAction:focus-visible {
+    outline: 2px solid #ed9236;
+    outline-offset: -2px;
+}
+
+.removeAction:disabled {
+    color: var(--color-text-muted);
+    cursor: not-allowed;
 }

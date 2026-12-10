@@ -90,6 +90,8 @@ export function network_deserialize_any_declare(
 			return ADT.network_deserialize_declare(data);
 		case DataTypes.Group:
 			return Group.network_deserialize_declare(data);
+		case DataTypes.Record:
+			return Record.network_deserialize_declare(data);
 		default:
 			return err(`PARSE: Unknown type: ${type}\n`);
 	}
@@ -643,6 +645,11 @@ export class TaggedUnion<T, TIdent>
 		return this.m_active;
 	}
 
+	/** Enumerate declared variants without selecting an active value. */
+	public get_variants(): readonly TUVariant<T, TIdent>[] {
+		return Array.from(this.m_variants.values());
+	}
+
 	/**
 	 * Find a variant associated with a discriminant
 	 *
@@ -660,7 +667,7 @@ export class TaggedUnion<T, TIdent>
 	}
 	public network_deserialize_update(data: object): Result<void, string> {
 		return zod_parse(TaggedUnion_us, data).andThen((v) => {
-			if (v.variant) {
+			if (v.variant !== undefined) {
 				return this.set_active(v.variant) as Result<unknown, string> as Result<
 					void,
 					string

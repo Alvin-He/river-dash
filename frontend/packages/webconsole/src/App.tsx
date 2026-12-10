@@ -1,17 +1,67 @@
-import { useEffect, useRef, useState } from "react";
-import { canOpenDashboard, signOutOfMockSession } from "./auth/mockAuth";
-import { ConsoleHeader } from "./components/ConsoleHeader/ConsoleHeader";
-import { DashboardCanvas } from "./components/DashboardCanvas/DashboardCanvas";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { authEvents, getAccess, SESSION_EXPIRED_EVENT, signInViewer, signOut, type AccessRole, type Credentials } from "./auth/authApi";
+import { createStandProvider, type StandProvider } from "./controller/standProvider";
+import { consumeProviderAfterReload, requestProviderAfterReload, resolveStartupProvider, type DashboardProviderKind } from "./data/providerReload";
+import { StandConnectionPage } from "./pages/StandConnectionPage/StandConnectionPage";
+import { statusSource } from "./data/statusSource";
+import { StatusBar } from "./components/StatusBar/StatusBar";
+import { ConsoleMenu } from "./components/ConsoleHeader/ConsoleMenu";
+import { matchesShiftShortcut } from "./components/ConsoleHeader/keyboardShortcuts";
+import {
+	DashboardCanvas,
+	type DashboardCanvasHandle,
+	type ManagedModule,
+} from "./components/DashboardCanvas/DashboardCanvas";
+import {
+	MAX_LAYOUT_IMPORT_BYTES,
+	addLayoutConfiguration,
+	parseImportedLayoutConfiguration,
+	readLayoutConfigurations,
+	readStatusBarPosition,
+	serializeLayoutConfiguration,
+	writeLayoutConfigurations,
+	writeStatusBarPosition,
+	type StatusBarPosition,
+} from "./layout/layoutConfigurations";
 import { LoginPage } from "./pages/LoginPage/LoginPage";
+import { ViewerAccounts } from "./components/ViewerAccounts/ViewerAccounts";
+import { MODULE_CATALOG, type ModuleKind } from "./layout/dashboardLayout";
 import "./App.css";
 
-/** Existing dashboard, now available at /dashboard. */
-function DashboardPage() {
-	const [isLocked, setIsLocked] = useState(false);
+function DashboardPage({ provider, onSignOut, onOpenConnection, signingOut, signOutError }: { provider: StandProvider; onSignOut: () => void; onOpenConnection: () => void; signingOut: boolean; signOutError: string }) {
+	const [isLocked, setLayoutLocked] = useState(false);
+	const role = provider.role;
+	const isOperator = role === "operator";
 	const [resetSequence, setResetSequence] = useState(0);
 	const consoleRef = useRef<HTMLElement>(null);
+	const canvasRef = useRef<DashboardCanvasHandle>(null);
+	const [managedModules, setManagedModules] = useState<ManagedModule[]>([]);
+	const [layoutConfigurations, setLayoutConfigurations] = useState(
+		() => readLayoutConfigurations(role),
+	);
+	const [layoutMessage, setLayoutMessage] = useState<{
+		type: "success" | "error";
+		text: string;
+	} | null>(null);
 	const [isFullscreen, setIsFullscreen] = useState(false);
 	const [fullscreenError, setFullscreenError] = useState("");
+	const [managingAccounts, setManagingAccounts] = useState(false);
+	const [statusBarVisible, setStatusBarVisible] = useState(true);
+	const [statusBarPosition, setStatusBarPosition] = useState<StatusBarPosition>(() => readStatusBarPosition(role));
+	function changeStatusBarPosition(position: StatusBarPosition) {
+		setStatusBarPosition(position);
+		writeStatusBarPosition(position, role);
+	}
+	const toggleStatusBar = useCallback(() => setStatusBarVisible((visible) => !visible), []);
+	useEffect(() => {
+		function onKeyDown(event: KeyboardEvent) {
+			if (managingAccounts || !matchesShiftShortcut(event, "s")) return;
+			event.preventDefault();
+			toggleStatusBar();
+		}
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, [managingAccounts, toggleStatusBar]);
 	const fullscreenSupported =
 		typeof document.documentElement.requestFullscreen === "function" &&
 		typeof document.exitFullscreen === "function";
@@ -24,7 +74,8 @@ function DashboardPage() {
 		};
 		document.addEventListener("fullscreenchange", syncFullscreen);
 		syncFullscreen();
-		return () => document.removeEventListener("fullscreenchange", syncFullscreen);
+		return () =>
+			document.removeEventListener("fullscreenchange", syncFullscreen);
 	}, []);
 
 	async function handleToggleFullscreen() {
@@ -41,51 +92,311 @@ function DashboardPage() {
 				setFullscreenError("Another element is already in fullscreen mode.");
 			}
 		} catch {
-			setFullscreenError("Fullscreen is unavailable. Check your browser permissions.");
+			setFullscreenError(
+				"Fullscreen is unavailable. Check your browser permissions.",
+			);
 		}
 	}
 
-	function handleSignOut() {
-		signOutOfMockSession();
-		window.location.assign("/login");
+	function reportLayoutError(error: unknown) {
+		setLayoutMessage({
+			type: "error",
+			text: error instanceof Error ? error.message : "Layout operation failed.",
+		});
+	}
+
+	function handleSaveConfiguration(name: string): boolean {
+		try {
+			const snapshot = canvasRef.current?.getLayoutSnapshot();
+			if (!snapshot)
+				throw new Error("The dashboard isn't ready to save a layout yet.");
+			const updated = addLayoutConfiguration(
+				readLayoutConfigurations(role),
+				name,
+				{ ...snapshot, statusBarPosition },
+			);
+			writeLayoutConfigurations(updated, role);
+			setLayoutConfigurations(updated);
+			setLayoutMessage({
+				type: "success",
+				text: `Saved “${updated[updated.length - 1].name}”.`,
+			});
+			return true;
+		} catch (error) {
+			reportLayoutError(error);
+			return false;
+		}
+	}
+
+	function handleLoadConfiguration(id: string): boolean {
+		try {
+			if (isLocked)
+				throw new Error(
+					"Unlock layout editing before loading a configuration.",
+				);
+			const configuration = readLayoutConfigurations(role).find(
+				(item) => item.id === id,
+			);
+			if (!configuration)
+				throw new Error("That saved layout could not be found.");
+			if (!canvasRef.current)
+				throw new Error("The dashboard isn't ready to load a layout yet.");
+			canvasRef.current.applyLayoutSnapshot(configuration.snapshot);
+			if (configuration.snapshot.statusBarPosition !== undefined) {
+				changeStatusBarPosition(configuration.snapshot.statusBarPosition);
+			}
+			setLayoutMessage({
+				type: "success",
+				text: `Loaded “${configuration.name}”.`,
+			});
+			return true;
+		} catch (error) {
+			reportLayoutError(error);
+			return false;
+		}
+	}
+
+	function handleDeleteConfiguration(id: string): void {
+		const current = readLayoutConfigurations(role);
+		const configuration = current.find((item) => item.id === id);
+		if (
+			!configuration ||
+			!window.confirm(`Delete saved layout “${configuration.name}”?`)
+		)
+			return;
+		try {
+			const updated = current.filter((item) => item.id !== id);
+			writeLayoutConfigurations(updated, role);
+			setLayoutConfigurations(updated);
+			setLayoutMessage({
+				type: "success",
+				text: `Deleted “${configuration.name}”.`,
+			});
+		} catch (error) {
+			reportLayoutError(error);
+		}
+	}
+
+	function handleExportConfiguration(id: string): void {
+		const configuration = layoutConfigurations.find((item) => item.id === id);
+		if (!configuration) {
+			reportLayoutError(new Error("That saved layout could not be found."));
+			return;
+		}
+		const data = new Blob([serializeLayoutConfiguration(configuration)], {
+			type: "application/json",
+		});
+		const url = URL.createObjectURL(data);
+		const link = document.createElement("a");
+		link.href = url;
+		link.download = `river-dash-layout-${
+			configuration.name
+				.toLowerCase()
+				.replace(/[^a-z0-9]+/g, "-")
+				.replace(/^-|-$/g, "") || "saved"
+		}.json`;
+		link.click();
+		window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+	}
+
+	async function handleImportConfiguration(file: File): Promise<void> {
+		try {
+			if (file.size > MAX_LAYOUT_IMPORT_BYTES)
+				throw new Error("Layout file exceeds 128 KB.");
+			const { name, snapshot } = parseImportedLayoutConfiguration(
+				await file.text(),
+			);
+			const updated = addLayoutConfiguration(
+				readLayoutConfigurations(role),
+				name,
+				snapshot,
+			);
+			writeLayoutConfigurations(updated, role);
+			setLayoutConfigurations(updated);
+			setLayoutMessage({
+				type: "success",
+				text: `Imported “${name}”. Select Load to use it.`,
+			});
+		} catch (error) {
+			reportLayoutError(error);
+		}
+	}
+
+	function handleAddModule(kind: ModuleKind): boolean {
+		try {
+			if (isLocked) throw new Error("Unlock layout editing before adding modules.");
+			const id = canvasRef.current?.addModule(kind);
+			if (!id) throw new Error("The dashboard isn't ready to add modules yet.");
+			setLayoutMessage({ type: "success", text: `Added ${MODULE_CATALOG.find(item => item.kind === kind)?.label ?? kind}.` });
+			return true;
+		} catch (error) {
+			reportLayoutError(error);
+			return false;
+		}
+	}
+
+	function handleRemoveModule(id: string): boolean {
+		try {
+			if (isLocked) throw new Error("Unlock layout editing before removing modules.");
+			if (!canvasRef.current) throw new Error("The dashboard isn't ready to remove modules yet.");
+			canvasRef.current.removeModule(id);
+			setLayoutMessage({ type: "success", text: "Module removed. Use Add module to restore it." });
+			return true;
+		} catch (error) {
+			reportLayoutError(error);
+			return false;
+		}
 	}
 
 	return (
 		<main ref={consoleRef} className="console">
-			<ConsoleHeader
-				isLocked={isLocked}
-				isFullscreen={isFullscreen}
-				fullscreenSupported={fullscreenSupported}
-				fullscreenError={fullscreenError}
-				onToggleFullscreen={handleToggleFullscreen}
-				onToggleLock={() => setIsLocked((locked) => !locked)}
-				onResetLayout={() => setResetSequence((value) => value + 1)}
-				onSignOut={handleSignOut}
+			<StatusBar
+				position={statusBarPosition}
+				visible={statusBarVisible}
+				provider={provider.kind}
+				controller={provider.controller}
+				menu={
+					<ConsoleMenu
+						statusBarVisible={statusBarVisible}
+						statusBarPosition={statusBarPosition}
+						onToggleStatusBar={toggleStatusBar}
+						onSetStatusBarPosition={changeStatusBarPosition}
+						accessRole={role}
+						statusLabel={provider.kind === "live" ? "Live" : "Demo"}
+						isLocked={isLocked}
+						isFullscreen={isFullscreen}
+						fullscreenSupported={fullscreenSupported}
+						fullscreenError={fullscreenError}
+						onToggleFullscreen={handleToggleFullscreen}
+						onToggleLock={() => setLayoutLocked((locked) => !locked)}
+						onResetLayout={() => setResetSequence((value) => value + 1)}
+						onManageAccounts={isOperator ? () => setManagingAccounts(true) : undefined}
+						onOpenConnection={isOperator ? onOpenConnection : undefined}
+						onSignOut={!isOperator ? onSignOut : undefined}
+						signingOut={signingOut}
+						shortcutEnabled={!managingAccounts}
+						managedModules={managedModules}
+						onAddModule={handleAddModule}
+						onRemoveModule={handleRemoveModule}
+						layoutConfigurations={layoutConfigurations}
+						layoutMessage={layoutMessage}
+						onSaveConfiguration={handleSaveConfiguration}
+						onLoadConfiguration={handleLoadConfiguration}
+						onDeleteConfiguration={handleDeleteConfiguration}
+						onExportConfiguration={handleExportConfiguration}
+						onImportConfiguration={handleImportConfiguration}
+					/>
+				}
 			/>
-			<DashboardCanvas isLocked={isLocked} resetSequence={resetSequence} />
+			<DashboardCanvas
+				ref={canvasRef}
+				isLocked={isLocked}
+				resetSequence={resetSequence}
+				onModulesChange={setManagedModules}
+				controller={provider.controller}
+				simulator={provider.simulator}
+				eventLog={provider.eventLog}
+				dataSource={provider.dataSource}
+				layoutScope={role}
+				readOnly={!isOperator}
+				provider={provider.kind}
+			/>
+			{fullscreenError && <p className="auth-sign-out-error" role="alert">{fullscreenError}</p>}
+			{signOutError && <p className="auth-sign-out-error" role="alert">{signOutError}</p>}
+			{isOperator && managingAccounts && <ViewerAccounts role={role} onClose={() => setManagingAccounts(false)} />}
 		</main>
 	);
 }
 
-function RedirectToLogin() {
-	useEffect(() => {
-		window.location.replace("/login");
+type AuthStatus = "checking" | "unavailable" | "unauthenticated" | AccessRole;
+function App() {
+	const [authStatus, setAuthStatus] = useState<AuthStatus>("checking");
+	const [authNotice, setAuthNotice] = useState("");
+	const [signingOut, setSigningOut] = useState(false);
+	const [signOutError, setSignOutError] = useState("");
+	const refreshAccess = useCallback(async (expired = false) => {
+		try { const role = await getAccess(); setAuthStatus(role ?? "unauthenticated"); setAuthNotice(role ? "" : expired ? "Your viewer session expired. Sign in again." : ""); }
+		catch (error) { setAuthNotice(error instanceof Error ? error.message : "Could not verify console access."); setAuthStatus("unavailable"); }
 	}, []);
-
-	return null;
+	useEffect(() => {
+		let active = true;
+		getAccess().then((role) => {
+			if (!active) return;
+			setAuthStatus(role ?? "unauthenticated");
+			setAuthNotice("");
+		}).catch((error: unknown) => {
+			if (!active) return;
+			setAuthNotice(error instanceof Error ? error.message : "Could not verify console access.");
+			setAuthStatus("unavailable");
+		});
+		return () => { active = false; };
+	}, []);
+	useEffect(() => {
+		const onExpired = () => { setAuthStatus("checking"); void refreshAccess(true); };
+		authEvents.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+		return () => authEvents.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+	}, [refreshAccess]);
+	async function handleSignIn(credentials: Credentials) { await signInViewer(credentials); setAuthNotice(""); setAuthStatus("viewer"); }
+	async function handleRetryAccess() { setAuthStatus("checking"); await refreshAccess(); }
+	async function handleSignOut() { if (signingOut || authStatus !== "viewer") return; setSigningOut(true); setSignOutError(""); try { await signOut(); setAuthStatus("unauthenticated"); } catch (error) { setSignOutError(error instanceof Error ? error.message : "Sign out failed. Please try again."); } finally { setSigningOut(false); } }
+	if (authStatus === "checking") return <main className="auth-checking" role="status">Checking dashboard access…</main>;
+	if (authStatus === "unavailable") return <main className="auth-unavailable"><section className="auth-unavailable-panel" role="alert"><h1>Cannot verify dashboard access</h1><p>{authNotice}</p><button type="button" onClick={() => void handleRetryAccess()}>Retry connection</button></section></main>;
+	if (authStatus === "unauthenticated") return <LoginPage onSignIn={handleSignIn} notice={authNotice} />;
+	return <AuthenticatedConsole key={authStatus} role={authStatus} onSignOut={handleSignOut} signingOut={signingOut} signOutError={signOutError} />;
 }
 
-function App() {
-	if (window.location.pathname === "/dashboard") {
-		return canOpenDashboard() ? <DashboardPage /> : <RedirectToLogin />;
-	}
+function reloadIntoProvider(kind: DashboardProviderKind) {
+	requestProviderAfterReload(kind);
+	const url = new URL(window.location.href);
+	if (kind === "demo") url.searchParams.set("experimentalStream", "0");
+	else url.searchParams.delete("experimentalStream");
+	window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+	window.location.reload();
+}
 
-	if (window.location.pathname === "/login") {
-		return <LoginPage />;
-	}
+/** Owns one provider for the lifetime of the authenticated role. */
+function AuthenticatedConsole({ role, onSignOut, signingOut, signOutError }: {
+	role: AccessRole;
+	onSignOut: () => void;
+	signingOut: boolean;
+	signOutError: string;
+}) {
+	const [startup, setStartup] = useState<{ provider?: StandProvider; error?: string }>();
+	useEffect(() => {
+		let provider: StandProvider | undefined;
+		// Defer consuming the one-time selection until StrictMode's effect replay is complete.
+		const timer = window.setTimeout(() => {
+			try {
+				const selection = resolveStartupProvider(role, consumeProviderAfterReload());
+				if (selection) {
+					provider = createStandProvider(selection);
+					if (selection.kind === "demo") {
+						// The running demo uses an offline transport; a later reload opens live setup.
+						const url = new URL(window.location.href);
+						url.searchParams.delete("experimentalStream");
+						window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+					}
+				}
+				setStartup({ provider });
+			} catch (error) {
+				setStartup({ error: error instanceof Error ? error.message : "Could not initialize the dashboard." });
+			}
+		}, 0);
+		return () => {
+			window.clearTimeout(timer);
+			provider?.dispose();
+		};
+	}, [role]);
 
-	// The root and unknown paths start at the login page.
-	return <RedirectToLogin />;
+	if (!startup) return <main className="auth-checking" role="status">Opening dashboard…</main>;
+	if (startup.error) return <main className="auth-unavailable"><section className="auth-unavailable-panel" role="alert"><h1>Cannot open dashboard</h1><p>{startup.error}</p><button type="button" onClick={() => window.location.reload()}>Retry</button></section></main>;
+	if (startup.provider) return <DashboardPage provider={startup.provider} onSignOut={onSignOut} onOpenConnection={() => window.location.reload()} signingOut={signingOut} signOutError={signOutError} />;
+	if (role === "operator") return <StandConnectionPage
+		source={statusSource}
+		onOpenDashboard={() => reloadIntoProvider("live")}
+		onOpenDemo={() => reloadIntoProvider("demo")}
+	/>;
+	return <main className="auth-unavailable" role="alert">Viewer dashboard is unavailable.</main>;
 }
 
 export default App;

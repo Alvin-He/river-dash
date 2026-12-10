@@ -1,2 +1,2 @@
 export { FloatingModule } from "./FloatingModule";
-export type { ModulePosition } from "./FloatingModule";
+export type { ModulePosition } from "../../layout/dashboardLayout";

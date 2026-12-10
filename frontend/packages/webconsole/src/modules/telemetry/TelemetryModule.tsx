@@ -1,79 +1,219 @@
-import { useEffect, useState } from "react";
+import { forwardRef, useEffect, useId, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { GdtTopicBinding } from "../../components/GdtTopicBinding/GdtTopicBinding";
 import { ModuleFrame } from "../../components/ModuleFrame";
-import { defaultReadings } from "./demoTelemetryStream";
+import { getGdtTopicCatalog, subscribeToGdtTopicCatalog } from "@river-dash/global-data-source/topic_subscription";
+import type { TopicInfo } from "@river-dash/global-data-source/global_data_table";
+import type { DataOrigin } from "../../data/types";
+import { isStandTelemetryTopic } from "../../data/nileTelemetryTopics";
+import { originLabel } from "../../data/originLabel";
+import { listSchemaFields, schemaFromDeclaration } from "../../data/gdtBinding";
+import type { GdtTopicBinding as GdtTopicBindingConfig } from "../../data/gdtBinding";
+import { formatReceiptAge } from "./toTelemetryReadings";
+import {
+	addTelemetryTopic,
+	parseTelemetrySettings,
+	readTelemetrySettings,
+	removeTelemetryRow,
+	setTelemetryRowVisibility,
+	writeTelemetrySettings,
+	type TelemetrySettings,
+} from "./telemetrySettings";
+import { useGdtTelemetryRows } from "./useGdtTelemetryRows";
 import styles from "./TelemetryModule.module.css";
-
-export interface TelemetryReading {
-	name: string;
-	value: string;
-	age: string;
-}
-
-/** Adapter shape for the eventual NILE Stand stream client. */
-export interface TelemetryStream {
-	subscribe: (onReadings: (readings: TelemetryReading[]) => void) => () => void;
-}
+import { TELEMETRY_GDT_FIELD_MIME } from "./channelDrag";
 
 interface TelemetryModuleProps {
-	readings?: TelemetryReading[];
-	stream?: TelemetryStream;
+	origin: DataOrigin;
 	isAffected?: boolean;
+	storageKey?: string;
+	title?: string;
+	onBindingDragStart?: (binding: GdtTopicBindingConfig) => void;
+	onBindingDragEnd?: () => void;
 }
 
-export function TelemetryModule({
-	readings,
-	stream,
-	isAffected = false,
-}: TelemetryModuleProps) {
-	const [streamReadings, setStreamReadings] = useState<TelemetryReading[]>(
-		readings ?? defaultReadings,
-	);
+export interface TelemetryModuleHandle {
+	getSettings: () => TelemetrySettings;
+	applySettings: (settings: TelemetrySettings) => void;
+}
 
-	useEffect(() => {
-		if (!stream) return;
-		return stream.subscribe(setStreamReadings);
-	}, [stream]);
+/** Displays user-configured GDT fields and saves them per telemetry display. */
+export const TelemetryModule = forwardRef<TelemetryModuleHandle, TelemetryModuleProps>(
+	function TelemetryModule({ origin, isAffected = false, storageKey, title = "Telemetry overview", onBindingDragStart, onBindingDragEnd }, ref) {
+		const [settings, setSettings] = useState<TelemetrySettings>(() => readTelemetrySettings(storageKey));
+		const [topics, setTopics] = useState<readonly TopicInfo[]>(() => getGdtTopicCatalog());
+		const [channelsOpen, setChannelsOpen] = useState(false);
+		const [now, setNow] = useState(Date.now);
+		const channelsId = useId();
+		const channelsButtonRef = useRef<HTMLButtonElement>(null);
+		const channelsPanelRef = useRef<HTMLElement>(null);
+		const values = useGdtTelemetryRows(settings.rows);
 
-	const activeReadings = stream ? streamReadings : readings ?? defaultReadings;
-	const sortedReadings = [...activeReadings].sort((first, second) =>
-		first.name.localeCompare(second.name),
-	);
+		useEffect(() => {
+			if (settings.autoDiscover === false) return;
+			return subscribeToGdtTopicCatalog(setTopics);
+		}, [settings.autoDiscover]);
+		useEffect(() => {
+			if (settings.autoDiscover === false) return;
+			setSettings((current) => topics.filter(({ name }) => isStandTelemetryTopic(name)).reduce((next, topic) => addTelemetryTopic(next, {
+				topicName: topic.name,
+				fieldPath: [],
+				manualSchema: schemaFromDeclaration(topic.declaration),
+				unit: "",
+			}, createId), current));
+		}, [topics, settings.autoDiscover]);
 
-	return (
-		<ModuleFrame
-			title="Telemetry overview"
-			status="live"
-			statusLabel="Live"
-			className={isAffected ? "affected-module" : ""}
-		>
-			<div className={styles.telemetry}>
-				<div className={styles.summary}>
-					<span>STAND / TELEMETRY</span>
-					<strong>{sortedReadings.length} CHANNELS</strong>
-				</div>
+		useEffect(() => {
+			const timer = setInterval(() => setNow(Date.now()), 1000);
+			return () => clearInterval(timer);
+		}, []);
 
-				<div className={styles.table} role="table" aria-label="Live telemetry values">
-					<div className={`${styles.row} ${styles.tableHead}`} role="row">
-						<span role="columnheader">CHANNEL</span>
-						<span role="columnheader">VALUE</span>
-						<span role="columnheader">AGE</span>
+		useImperativeHandle(ref, () => ({
+			getSettings: () => settings,
+			applySettings: (next) => {
+				setSettings(parseTelemetrySettings(next));
+				setChannelsOpen(false);
+			},
+		}), [settings]);
+
+		useEffect(() => writeTelemetrySettings(settings, storageKey), [settings, storageKey]);
+		useEffect(() => {
+			if (channelsOpen) channelsPanelRef.current?.focus();
+		}, [channelsOpen]);
+
+		const visibleRows = useMemo(() => settings.rows.filter((row) => row.visible), [settings.rows]);
+
+		function createId() {
+			return typeof crypto !== "undefined" && "randomUUID" in crypto
+				? crypto.randomUUID()
+				: `telemetry-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+		}
+
+		return (
+			<ModuleFrame
+				title={title}
+				status="idle"
+				statusLabel={originLabel(origin)}
+				actions={
+					<button
+						ref={channelsButtonRef}
+						className={styles.channelsTrigger}
+						type="button"
+						aria-expanded={channelsOpen}
+						aria-controls={channelsId}
+						onClick={() => setChannelsOpen((open) => !open)}
+					>
+						{channelsOpen ? "Close" : "Channels"}
+					</button>
+				}
+				className={isAffected ? "affected-module" : ""}
+			>
+				<div className={styles.telemetry}>
+					<div className={styles.table} role="table" aria-label="Telemetry values">
+						<div className={`${styles.row} ${styles.tableHead}`} role="row">
+							<span role="columnheader">CHANNEL</span>
+							<span role="columnheader">VALUE</span>
+							<span role="columnheader" title="Time since this browser received the latest reading">AGE</span>
+						</div>
+						{visibleRows.map((row) => {
+							const field = values[row.id];
+							const selectedField = listSchemaFields(row.binding.manualSchema)
+								.find((candidate) => JSON.stringify(candidate.path) === JSON.stringify(row.binding.fieldPath));
+							const fieldLabel = selectedField?.label ?? "Value";
+							const value = field?.status !== "schema-mismatch" && field?.value !== undefined
+								? `${field.value}${row.binding.unit ? ` ${row.binding.unit}` : ""}`
+								: field?.status === "schema-mismatch" ? "Schema mismatch" : "—";
+							return (
+								<div
+									className={`${styles.row} ${selectedField?.kind === "number" ? styles.draggableRow : ""}`}
+									role="row"
+									key={row.id}
+									title={selectedField?.kind === "number" ? `Drag ${row.binding.topicName} · ${fieldLabel} to a graph` : `${row.binding.topicName} · ${fieldLabel}`}
+									data-no-drag
+									draggable={selectedField?.kind === "number"}
+									onDragStart={(event) => {
+										if (selectedField?.kind !== "number") return;
+										event.dataTransfer.setData(TELEMETRY_GDT_FIELD_MIME, JSON.stringify(row.binding));
+										event.dataTransfer.effectAllowed = "copy";
+										onBindingDragStart?.(row.binding);
+									}}
+									onDragEnd={onBindingDragEnd}
+								>
+									<span className={styles.channel} role="cell">{row.binding.topicName} · {fieldLabel}</span>
+									<span className={styles.value} role="cell">{value}</span>
+									<span role="cell">{field?.receivedAtMs !== undefined ? formatReceiptAge(field.receivedAtMs, now) : "—"}</span>
+								</div>
+							);
+						})}
+						{visibleRows.length === 0 && <div className={styles.empty} role="row"><span role="cell">No telemetry fields selected. Open Channels to add topics.</span></div>}
 					</div>
 
-					{sortedReadings.map((reading) => (
-						<div className={styles.row} role="row" key={reading.name}>
-							<span className={styles.channel} role="cell">
-								{reading.name}
-							</span>
-							<span className={styles.value} role="cell">
-								{reading.value}
-							</span>
-							<span role="cell">{reading.age}</span>
-						</div>
-					))}
+					{channelsOpen && createPortal(
+						<aside
+							ref={channelsPanelRef}
+							tabIndex={-1}
+							id={channelsId}
+							className={styles.channelsPanel}
+							aria-label="Telemetry field selection"
+							onKeyDown={(event) => {
+								if (event.key === "Escape") {
+									event.stopPropagation();
+									setChannelsOpen(false);
+									channelsButtonRef.current?.focus();
+								}
+							}}
+						>
+							<div className={styles.channelsHeading}>
+								<strong>Telemetry fields</strong>
+								<button type="button" aria-label="Close telemetry channel settings" onClick={() => setChannelsOpen(false)}>×</button>
+							</div>
+							<div className={styles.channelsActions}>
+								<GdtTopicBinding
+									includeTopic={isStandTelemetryTopic}
+									label="Add topic"
+									onChange={(binding) => {
+										if (binding) setSettings((current) => addTelemetryTopic(current, binding, createId));
+									}}
+								/>
+								<button type="button" disabled={!settings.rows.length} onClick={() => setSettings((current) => ({ ...current, rows: [] }))}>Clear list</button>
+							</div>
+							<label className={styles.autoDiscoverToggle}>
+								<input
+									type="checkbox"
+									checked={settings.autoDiscover !== false}
+									onChange={(event) => setSettings((current) => ({ ...current, autoDiscover: event.target.checked }))}
+								/>
+								<span>Auto-discover topics</span>
+							</label>
+							<div className={styles.channelsList}>
+								{settings.rows.length === 0 ? <p className={styles.channelsHint}>Choose a declared topic or enter a manual schema. Its scalar fields will be added here.</p> : settings.rows.map((row) => (
+									<div className={styles.channelsOption} key={row.id} role="group" aria-label="Telemetry field">
+										<input
+											type="checkbox"
+											checked={row.visible}
+											onChange={(event) => setSettings((current) => setTelemetryRowVisibility(current, row.id, event.target.checked))}
+										/>
+											<GdtTopicBinding
+									includeTopic={isStandTelemetryTopic}
+												label="GDT field"
+												binding={row.binding}
+												onChange={(binding) => {
+													if (!binding) return;
+								setSettings((current) => ({
+									...current,
+														rows: current.rows.map((item) => item.id === row.id ? { ...item, binding } : item),
+													}));
+												}}
+											/>
+										<button type="button" aria-label={`Remove ${row.binding.topicName} field`} onClick={(event) => { event.preventDefault(); setSettings((current) => removeTelemetryRow(current, row.id)); }}>×</button>
+										</div>
+								))}
+							</div>
+						</aside>,
+						document.body,
+					)}
 				</div>
-
-				<p className={styles.footer}>Incoming values are ordered by declaration name</p>
-			</div>
-		</ModuleFrame>
-	);
-}
+			</ModuleFrame>
+		);
+	},
+);

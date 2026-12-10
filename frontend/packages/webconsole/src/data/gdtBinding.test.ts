@@ -1,0 +1,98 @@
+import { describe, expect, test } from "vitest";
+import { TopicOpenMode } from "@river-dash/global-data-source/literals";
+import { Enum, F32, F64, I16, I32, I64, Message, Record, U16, U32, U64 } from "@river-dash/global-data-source/types";
+import {
+	gdtChannelIdForBinding,
+	flattenGdtTopicValue,
+	listNumericGdtFields,
+	listSchemaFields,
+	parseGdtSchema,
+	parseGdtTopicBinding,
+	schemaFromDeclaration,
+} from "./gdtBinding";
+
+describe("GDT binding schema", () => {
+	test("classifies only the eight concrete numeric GDT declarations as numeric", () => {
+		const numericDeclarations = [
+			I16.from(0)._unsafeUnwrap(), I32.from(0)._unsafeUnwrap(), I64.from(0n)._unsafeUnwrap(),
+			U16.from(0)._unsafeUnwrap(), U32.from(0)._unsafeUnwrap(), U64.from(0n)._unsafeUnwrap(),
+			F32.from(0)._unsafeUnwrap(), F64.from(0)._unsafeUnwrap(),
+		];
+
+		expect(numericDeclarations.map((value) => schemaFromDeclaration(value).kind)).toEqual(
+			numericDeclarations.map(() => "number-sized"),
+		);
+		expect(schemaFromDeclaration(new Enum().associate(0, "Off")).kind).toBe("enum");
+		expect(schemaFromDeclaration(new Message()).kind).toBe("message");
+	});
+
+	test("auto-discovery field enumeration skips enum and message declarations", () => {
+		const declaration = new Record()
+			.add_value(U16.from(0)._unsafeUnwrap(), "Count", U16.TYPE)
+			.add_value(new Enum().associate(0, "Off"), "State", Enum.TYPE)
+			.add_value(new Message(), "Note", Message.TYPE);
+
+		expect(listNumericGdtFields(declaration).map((field) => field.label)).toEqual(["Count"]);
+	});
+
+	test("describes and reads nested record numeric fields", () => {
+		const declaration = new Record()
+			.add_value(F32.from(0)._unsafeUnwrap(), "Pressure", F32.TYPE)
+			.add_value(
+				new Record().add_value(F32.from(0)._unsafeUnwrap(), "Inner", F32.TYPE),
+				"Nested",
+				Record.TYPE,
+			);
+		const value = new Record()
+			.add_value(F32.from(101.25)._unsafeUnwrap(), "Pressure", F32.TYPE)
+			.add_value(
+				new Record().add_value(F32.from(2.5)._unsafeUnwrap(), "Inner", F32.TYPE),
+				"Nested",
+				Record.TYPE,
+			);
+		const info = { name: "sensors", mode: TopicOpenMode.Read, type: Record.TYPE, declaration };
+		const schema = schemaFromDeclaration(declaration);
+		const fields = listSchemaFields(schema);
+		const values = flattenGdtTopicValue(info, value);
+
+		expect(fields.map((field) => field.label)).toEqual(["Pressure", "Nested / Inner"]);
+		expect(values.map((field) => field.value)).toEqual([101.25, 2.5]);
+	});
+
+	test("keeps large integer leaves as text when they exceed safe number range", () => {
+		const value = I64.from(9_007_199_254_740_993n)._unsafeUnwrap();
+		const info = { name: "counter", mode: TopicOpenMode.Read, type: I64.TYPE, declaration: value };
+		expect(flattenGdtTopicValue(info, value)[0]?.value).toBe("9007199254740993");
+	});
+
+	test("parses bounded nested schemas and topic bindings from JSON", () => {
+		const binding = parseGdtTopicBinding({
+			topicName: "test/topic",
+			fieldPath: [{ kind: "field", index: 0 }],
+			manualSchema: {
+				kind: "record",
+				fields: [{ name: "Pressure", schema: { kind: "number-sized" } }],
+			},
+			unit: "kPa",
+		});
+		expect(binding?.topicName).toBe("test/topic");
+		expect(binding?.manualSchema.kind).toBe("record");
+		expect(parseGdtSchema({ kind: "made-up" })).toEqual({ kind: "number-sized" });
+	});
+
+	test("resolves a selected GDT field to its shared flattened channel ID", () => {
+		const schema = {
+			kind: "group" as const,
+			fields: [
+				{ name: "Pressure", schema: { kind: "number-sized" as const } },
+				{ name: "Pressure", schema: { kind: "number-sized" as const } },
+			],
+		};
+		expect(gdtChannelIdForBinding({
+			topicName: "stand/telemetry",
+			fieldPath: [{ kind: "field", index: 1 }],
+			manualSchema: schema,
+			unit: "kPa",
+		})).toBe("gdt/stand~1telemetry/Pressure~21");
+	});
+});

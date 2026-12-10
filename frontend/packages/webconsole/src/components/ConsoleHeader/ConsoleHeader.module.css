@@ -86,7 +86,7 @@
 }
 
 .resetLayout:disabled {
-	opacity: 0.45;
+	color: var(--color-text-muted);
 	cursor: not-allowed;
 }
 
@@ -134,7 +134,7 @@
 }
 
 .fullscreen:disabled {
-	opacity: 0.45;
+	color: var(--color-text-muted);
 	cursor: not-allowed;
 }
 

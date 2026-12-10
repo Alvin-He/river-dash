@@ -1,17 +1,36 @@
 # Operator controls and event history
 
-These modules follow the current River Dash dark, modular dashboard styling. The early Figma design guides the hierarchy (mode selector, valve buttons, event messages); the later engineering feedback takes precedence where it changes operational meaning.
+The operator dashboard includes a shared **Mode & Valve Control** module and
+an **Operator event log**. In Live mode, control requests are published through
+GDT to the backend. In Demo mode, the stand simulator handles them locally.
+Viewer sessions do not have access to operator controls.
 
-## Mode & valve control
+## Mode and valve controls
 
-The top section shows the **stand-reported mode**, not the most recently requested mode. The operator chooses a desired non-SAFE mode and clicks **Request**; **Request SAFE** stays separately accessible. SAFE is not defined as "close every valve". The frontend must not represent either a submitted request or an accepted response as proof of physical actuation.
+The control module displays the reported mode and valve states. Available
+requests depend on the reported mode and frontend transition rules. A command
+response confirms acceptance; the reported state changes only when a matching
+stand report arrives.
 
-The valve table is placed immediately below the compact mode section to remain discoverable in a small draggable/resizable module. Each row shows the **reported** valve state and Open / Close **requests**. Disabled controls indicate unavailable actions rather than alarms. Unknown reports are displayed as UNKNOWN. The current valve inventory and permissions are *illustrative mock data*; real stand IDs, command permissions, and backend safety interlocks must be specified before connecting hardware.
+Fire timing inputs are validated before a request is sent. Command acceptance
+does not confirm physical execution. SAFE mode must not be described as closing
+every valve.
 
-## Operator event log
+The **Stand simulator** module is available in Demo mode for controlling demo
+responses and reports. See [the controller documentation](../controller/README.md)
+for provider behavior and operating-mode rules.
 
-The log displays session-local REQUEST, RESPONSE, REPORT, and SYSTEM messages. Filtering and searching are available without exporting. The temporary CSV button was removed from the operator panel because it implied a logging/export workflow that isn't part of the operator's immediate task. Persistent storage, complete command/telemetry logging, and export or replay should be provided by a dedicated backend logging workflow, as required by the project specification.
+## Operator event history
 
-## Integration notes
+The event module displays requests, responses, stand reports, and system
+messages. It supports filtering and searching, but its records exist only for
+the current browser session. Persistent logging and replay require a backend
+data source.
 
-The modules subscribe through `UIController` and `OperatorEventLog`; they never call each other. The mock stand simulator can publish independent mode and valve reports and simulated responses. The UI is simulation-only. The modules were deliberately kept compatible with the existing `ModuleFrame`, movable windows, and current layout dimensions. Automated tests remain out of scope for this iteration as requested.
+## Hardware integration
+
+Frontend restrictions control which requests are offered to the operator. The
+stand remains responsible for hardware interlocks and operational safeguards.
+
+The modules are registered in
+[`DashboardCanvas.tsx`](../components/DashboardCanvas/DashboardCanvas.tsx).

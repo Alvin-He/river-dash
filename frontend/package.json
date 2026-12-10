@@ -7,7 +7,20 @@
 	"type": "commonjs",
 	"main": "index.js",
 	"scripts": {
-		"format": "prettier --write './**/*.{js,jsx,ts,tsx,css,md,json}' --config ./.prettierrc"
+		"format": "prettier --write './**/*.{js,jsx,ts,tsx,css,md,json}' --config ./.prettierrc",
+		"build": "npm run build:gdt && npm run build:web",
+		"build:gdt": "npm run build --workspace=@river-dash/global-data-source",
+		"build:web": "npm run build --workspace=@river-dash/webconsole",
+
+		"test": "npm run test:gdt && npm run test:web",
+		"test:gdt": "npm run test --workspace=@river-dash/global-data-source",
+		"test:web": "npm run test --workspace=@river-dash/webconsole",
+		
+		"lint": "npm run lint:gdt && npm run lint:web",
+		"lint:gdt": "npm run lint --workspace=@river-dash/global-data-source",
+		"lint:web": "npm run lint --workspace=@river-dash/webconsole",
+
+		"start": "npm run build && npm run dev -w @river-dash/webconsole"
 	},
 	"workspaces": [
 		"packages/*"
@@ -20,6 +33,7 @@
 		"eslint-config-prettier": "^10.1.8",
 		"globals": "^17.12.0",
 		"prettier": "^3.9.6",
-		"vitest": "^5.0.5"
+		"typescript": "~6.0.2",
+		"typescript-eslint": "^8.69.0"
 	}
 }

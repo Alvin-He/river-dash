@@ -5,14 +5,24 @@ feature modules in `../modules/` supply domain content and its internal styling.
 
 ## Responsibilities
 
-- `ConsoleHeader` — dashboard-level lock, reset, and sign-out controls.
+- `StatusBar` — horizontal top/bottom status surface with backend stand connection,
+  pending commands, and the latest error/critical log. It reserves space only when visible.
+- `ConsoleMenu` — keyboard-accessible menu inside the status bar; overlays the
+  canvas and provides layout/fullscreen/account controls, named layouts, and
+  module membership, data source selection and status bar visibility/docking.
+  Shift+M recovers it when the bar is hidden.
 - `DashboardCanvas` — viewport measurement, registration of visible panels,
   layout-hook wiring, and scrollable canvas. It does not implement geometry math.
 - `FloatingModule` — `react-rnd` positioning and all eight resize handles;
   forwards preview/commit events to the layout hook. It is the **movable and
-  resizable wrapper**, not the feature content itself.
+  resizable wrapper** for docked rectangles, not an overlapping floating panel
+  or separate window. The geometry type belongs to `layout/dashboardLayout.ts`.
+- `ModuleWindow` — moves one mounted module between the dashboard and a separate
+  browser window; owns the dock placeholder, popup lifecycle and frame actions.
+  Each popup owns its keyboard listener and close watcher, which are removed on
+  docking. Detached header events do not initiate a drag of the dock placeholder.
 - `ModuleFrame` — shared panel appearance, header/drag grip, status label,
-  optional actions and affected-neighbor glow. It **does not** implement
+  optional feature actions, shared module window actions and affected-neighbor glow. It **does not** implement
   dragging, resizing, snapping or persistence.
 
 ## `ModuleFrame` public interface
@@ -49,6 +59,10 @@ remain unlit.
   and `ModuleFrame.effects.css`.
 - Feature-specific layout, data styling and scroll regions: each feature's
   CSS Module. Do not set absolute canvas coordinates inside a feature module.
+
+The menu, status bar and detached headers share the Shift+letter shortcut
+policy in `ConsoleHeader/keyboardShortcuts.ts`. Shortcuts ignore typing,
+composition, repeats, and additional modifiers.
 
 Interactive controls in the header (buttons/inputs) are excluded from drag;
 use `[data-no-drag]` for other areas that must not begin dragging.
