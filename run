@@ -1,0 +1,22 @@
+#! /bin/bash
+
+# This script compiles and runs a frontend and backend
+
+set -e
+
+SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
+SCRIPT_DIR="$(dirname -- "${SCRIPT_PATH}")"
+
+cd "${SCRIPT_DIR}"
+
+echo "Starting Backend"
+cd "${SCRIPT_DIR}/backend"
+cargo +nightly run &
+BG_PID=$!
+# ensure that backend gets killed if frontend terminates
+trap "kill $BG_PID 2>/dev/null" EXIT
+
+cd "${SCRIPT_DIR}/frontend"
+npm run start
+
+
