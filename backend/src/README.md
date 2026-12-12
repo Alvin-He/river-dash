@@ -10,7 +10,10 @@ then serves the Axum API and WebSocket stream on `127.0.0.1:9090`.
   status and command logs.
 - `topics/` owns the backend topic registry and stream-log support.
 - `stream/` defines replicated topic schemas and browser WebSocket delivery.
-- `tasks/` contains asynchronous stand-client receive work.
+- `tasks/nile_client_receive.rs` is a legacy, unreferenced stream-client
+  prototype. The running service receives telemetry through
+  `intake/nile_stand.rs`; the file under `tasks/` is not compiled into the
+  backend binary.
 - `sql/` contains database setup, API handlers, authentication, and account,
   session, and saved-configuration operations.
 - `run_dir.rs` selects the generated per-run log directory.

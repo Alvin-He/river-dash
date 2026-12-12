@@ -220,7 +220,6 @@ backend/src/
 │   └── status_log.rs           # Status log events
 ├── topics/                     # Topic registry and stream_log.rs
 ├── stream/                     # Replication, schema, and WebSocket handling
-├── tasks/nile_client_receive.rs# NILE client receive task
 ├── sql/
 │   ├── mod.rs                  # SQLite, API handlers, auth/session middleware
 │   ├── configs.rs              # Saved dashboard configurations

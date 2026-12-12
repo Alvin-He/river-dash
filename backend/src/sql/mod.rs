@@ -1,6 +1,4 @@
-//! Essential operations for interaction with the data table.
-//! 
-//! Includes a test suite
+//! SQLite persistence, API handlers, and authentication for the backend.
 
 use std::str::FromStr;
 

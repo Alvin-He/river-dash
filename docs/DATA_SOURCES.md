@@ -11,9 +11,11 @@ topic fields. Demo topics are local; Live topics are remote. The dashboard also
 maintains a `DashboardDataSource` snapshot for provider state and shared
 read-only projection APIs, but the current table and graph views bind directly
 to GDT topics so they can select nested fields and manual schemas. Control
-commands use a separate controller/provider path. Experimental query
-parameters described in older revisions of this document are no longer
-supported.
+commands use a separate controller/provider path. Provider selection is made
+on the connection screen and carried across the provider-initializing reload.
+The GDT transport still honors the internal `experimentalStream=0` URL marker
+to explicitly disable its live socket; this is not a supported way to select
+Demo data or configure a stand endpoint.
 
 ```text
 StandProvider (live or demo)

@@ -202,7 +202,7 @@ impl NileClient {
 
 		match client.next_event() {
 			Ok(Some(StreamEvent::MessageLogged(msg))) => {
-				// pass message to nile logger?
+				// Forward the stand message to the shared GDT log topic.
 
 				let severity_note = match msg.severity {
 					nile_common::log::Severity::Debug => "[DBG]",

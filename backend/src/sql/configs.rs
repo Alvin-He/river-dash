@@ -1,5 +1,6 @@
-//! Connects to backend/database/data.db
-//! Structure of Config matches each row in configs
+//! Queries and updates the `configs` table through the backend's SQLite pool.
+//! The database path is selected by `sql::connect` relative to the process
+//! working directory.
 
 
 use serde::{Deserialize, Serialize};
@@ -10,8 +11,8 @@ use sqlx::{
 };
 
 
-/// Struct of a visual configuration of components
-/// These are what we expect to recieve data from
+/// A named dashboard configuration as stored by the backend API.
+/// `components` is an opaque serialized payload; this module does not interpret it.
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
 pub struct Config {
     pub name: String,
@@ -63,7 +64,7 @@ pub async fn delete_config(pool: &SqlitePool, name: &str) -> Result<bool, sqlx::
 }
 
 
-/// Tests of file methods
+/// Tests of the configuration database queries.
 #[cfg(test)]
 mod tests {
     use super::*;
