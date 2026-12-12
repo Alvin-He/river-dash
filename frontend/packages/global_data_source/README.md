@@ -146,7 +146,8 @@ data contained in it is treated as invalid.
 
 The dashboard uses GDT for live and simulated topics. The live WebSocket is
 restricted to local pages; the restriction does not authorize hardware commands.
-See [Dashboard data inputs](../../../DATA_SOURCES.md) for provider and clock details.
+See [Dashboard data inputs](../../../docs/DATA_SOURCES.md) for how the webconsole
+consumes remote read-only topics and interprets timestamps.
 
 `GDT.get_remote_read_topics()` exposes remote read-only schemas and accepted
 wire samples. `get_remote_topic(name)` also exposes named writable schemas and

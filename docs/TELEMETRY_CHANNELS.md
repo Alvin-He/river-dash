@@ -1,34 +1,33 @@
 # Configuring telemetry displays
 
-Each telemetry display keeps its own list of selected GDT fields. In the
-display's **Channels** panel, use **Add topic** to select any declared GDT topic
-or enter its exact name and schema manually. The selector discovers topics
-dynamically; there is no fixed telemetry topic catalog in the frontend.
+Each telemetry display has its own list of selected GDT fields. The **Channels**
+panel can add any declared topic or a manually entered topic/schema. By default,
+automatic discovery is enabled: declared topics accepted by
+`isStandTelemetryTopic` are added as they appear. River Dash operational topics
+such as command and connection reports are excluded from this auto-discovery.
 
-Adding a topic adds each scalar field in its schema to that display. Across
-the entire display, the first five configured rows are checked by default;
-fields beyond that global five-row limit remain in the list unchecked and can
-be shown by checking them. Unchecking a field hides it from the table but
-keeps its selection and GDT subscription, so it can be shown again without
-reconfiguring it. Removing a field deletes the selection. Numeric fields can
-be dragged to a time-series graph.
+Adding a topic creates rows for its scalar fields, initially visible. The list
+supports up to 512 rows. You can hide a row without removing its configuration,
+or remove it from the list. Numeric fields can be dragged to a graph. Automatic
+discovery can be disabled in the Channels panel; manually added topics remain
+available.
 
-Each display's selections and visibility are saved as JSON in browser storage,
-independently of other telemetry displays. Named dashboard layouts also save
-and restore the configured rows. Older visibility-only settings are ignored.
-If browser storage is unavailable, changes remain usable for the current
-session.
+Selections, visibility, and discovery preference are saved as JSON in
+browser-local storage per telemetry module instance. Named dashboard layouts
+also capture and restore these settings. If browser storage is unavailable,
+changes remain usable for the current session.
 
-The table shows the topic and selected field, its latest value, and elapsed
-time since the browser received it. This age is not a sensor-age or health
-indicator. A disconnected topic retains its last value and continues aging.
+The table shows the configured topic/field, its latest accepted value, and
+elapsed browser receipt time. AGE is not sensor age, network latency, or a
+health indicator. A disconnected topic is reported as disconnected; do not
+interpret this as a current reading.
 
 ## Source files
 
 - `frontend/packages/webconsole/src/modules/telemetry/TelemetryModule.tsx`:
   telemetry table, field selection and visibility controls.
 - `frontend/packages/webconsole/src/modules/telemetry/telemetrySettings.ts`:
-  JSON validation, per-display persistence and five-row default visibility.
+  JSON validation, per-display persistence, and the 512-row limit.
 - `frontend/packages/webconsole/src/modules/telemetry/useGdtTelemetryRows.ts`:
   GDT field subscriptions and value extraction.
 - `frontend/packages/webconsole/src/components/GdtTopicBinding/GdtTopicBinding.tsx`:

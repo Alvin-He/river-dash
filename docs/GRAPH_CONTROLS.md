@@ -1,6 +1,6 @@
 # Time-series graph controls
 
-Graphs and telemetry tables share a data source. See [Dashboard data inputs](DATA_SOURCES.md) for source selection and retention limits.
+Graphs and telemetry tables bind directly to GDT topic fields. See [Dashboard data inputs](DATA_SOURCES.md) for Live/Demo source behavior and retention limits.
 
 ## Configure graph axes
 
@@ -35,7 +35,7 @@ Scroll behavior only captures gestures over the **plot surface**. The module rem
 
 ## Measurements and trace appearance
 
-Numeric channels from the shared dashboard data source are shown in **Measurements & traces**. Use **Add GDT topic** to add a topic and field directly; its picker, visibility checkbox, color, and line style are all on the same row. If the selected GDT field is also present as a discovered dashboard channel, the duplicate row is suppressed. Toggle visibility, choose a color, and select **Solid**, **Dashed**, **Dotted**, or **Dash-dot**. The legend displays each channel's name and unit, with a matching colored and styled swatch.
+Graph lines are configured as GDT topic/field bindings in **Measurements & traces**. Use **Add GDT topic** to select a declared field or enter a topic/schema manually; choose a numeric field. Toggle visibility, choose a color, and select **Solid**, **Dashed**, **Dotted**, or **Dash-dot**. The legend displays each line's topic/field name and configured unit, with a matching colored and styled swatch. Dragging a numeric telemetry row onto the graph adds that binding.
 
 Selected channels currently share a **single Y-axis**. A `MIXED UNITS` warning appears when the selection spans incompatible measurement units, such as psi and kg. Hide unwanted units to get a meaningful shared scale; independent multi-unit axes are not implemented.
 
@@ -53,9 +53,9 @@ Selected channels currently share a **single Y-axis**. A `MIXED UNITS` warning a
 - `GraphPlot.tsx` — responsive SVG graph, wheel/drag/keyboard handlers.
 - `graphMath.ts` — viewport filtering, axis ticks, zoom, pan, line types.
 - `graphSettings.ts` — persistence, input validation and channel defaults.
-- `src/data/demoDataSource.ts` — up to one hour of synthetic 1 Hz history.
-- `src/data/gdtDataSource.ts` — opt-in remote GDT readings and bounded numeric history.
-- `toGraphSeries.ts` — numeric channel projection from a shared snapshot. See [data source integration](DATA_SOURCES.md).
+- `src/data/demoDataSource.ts` — 10,000 synthetic 1 Hz samples per channel.
+- `src/data/gdtDataSource.ts` — remote GDT readings and bounded numeric history.
+- `useGdtGraphLines.ts` — configured topic subscriptions, schema checks and bounded graph histories. See [data source integration](DATA_SOURCES.md).
 - `frontend/packages/webconsole/src/layout/layoutConfigurations.ts` — optional graph settings in portable named layouts.
 
 ## Verification instructions

@@ -1,50 +1,57 @@
 # Testing River Dash
 
-All stand-controller tests are **browser-only simulations**. They do not send commands to NILE hardware or prove physical valve positions, even if a simulated request is accepted or marked `REPORTED`.
+All stand-controller tests use local software mocks and simulations. They do not send commands to NILE hardware or prove physical valve positions, even if a simulated request is accepted or marked `REPORTED`.
 
 ## Tools and test levels
 
 | Level | Tool | Location | What it verifies |
 | --- | --- | --- | --- |
 | Unit | Vitest | `frontend/packages/webconsole/src/controller/*.unit.test.ts` and existing `*.test.ts` | Controller validation, mode/valve policy, fire timings, event-log limits, subscription isolation. |
-| Unit | Vitest | `frontend/packages/webconsole/src/data/*.test.ts` and telemetry/graph unit tests | Shared provider snapshots, GDT read-only integration and validation, source projections, timer cleanup, settings and graph math. |
+| Unit | Vitest | `frontend/packages/webconsole/src/data/*.test.ts`, telemetry/graph tests, and status-bar tests | Provider snapshots, GDT read-only integration and validation, source projections, settings, graph math, status reporting, and pending-command tracking. |
 | System | Vitest | `frontend/packages/webconsole/src/controller/UIController.system.test.ts` plus existing controller integration tests | `TopicUIController` + `MockTopicStore` + `MockStand` + event log request/response/report behavior. |
-| UI | Playwright (Chromium) | `frontend/packages/webconsole/e2e/controller.spec.ts` | The visible mode/valve panel with a real browser, operator clicks, mock rejection, reported status, and Fire form validation. |
+| UI | Playwright (Chromium) | `frontend/packages/webconsole/e2e/*.spec.ts` | Controller interactions, stand connection screen, status bar, module membership, roles, layouts, and detached-window behavior using browser fixtures and mocks. |
 | Backend | Rust Test | `backend` | Unit tests on backend SQL and Auth. |
 | Other package | Vitest | `frontend/packages/global_data_source/src/tests/` | Existing global data source tests. |
 
-## Frontend Setup and commands
+## Frontend setup
 
-Use Node.js compatible with Vite 8 (Node 22.12+ or a later supported version) and npm. From the project root:
+Use Node.js supported by Vite 8 (Node 22.12 or newer) and npm. From
+`frontend/`:
 
 ```sh
-cd frontend
 npm install
 npx playwright install chromium
 npm test
 ```
 
-The root frontend `npm test` command executes global data source tests, dashboard data tests, controller unit/system tests, layout tests, Playwright UI tests and LAN access tests. Test scripts are defined in `frontend/package.json` and each workspace's `package.json`. To run a subset from `frontend`:
+The frontend root scripts run GDT package tests, webconsole controller/data/
+layout suites, Playwright browser tests, and LAN-access tests. Focused commands:
 
 ```sh
+npm run test:gdt
 npm run test:controller -w @river-dash/webconsole
 npm run test:data -w @river-dash/webconsole
 npm run test:layout -w @river-dash/webconsole
 npm run test:ui -w @river-dash/webconsole
-npm run test -w @river-dash/global-data-source
+npm run test:lan-access -w @river-dash/webconsole
 ```
 
-Playwright starts a local Vite development server automatically on `127.0.0.1:4173` for the UI fixture at `/controller-test.html`. The port must be free. Its browser installation can need additional system libraries (e.g. `npx playwright install --with-deps chromium` on Linux). CI and a fresh checkout must run `npm install`; do not reuse `node_modules` copied from another OS. No `.env`, database, seed account, live telemetry source, backend server, or networked test stand is required.
+Playwright specs live in `frontend/packages/webconsole/e2e/`. The suite starts
+its configured local test server; its port must be available. On Linux,
+Chromium may require system libraries (Playwright can install them with
+`npx playwright install --with-deps chromium`). Install dependencies on the
+target operating system rather than copying `node_modules` across platforms.
 
-## Backend Setup and commands
-From project root:
+## Backend tests
+
+From `backend/`:
 
 ```sh
-cd backend
 cargo test
 ```
 
-This runs all tests on the backend. Including tests on SQL, Auth, and others systems.
+This runs the backend tests, including SQL and authentication coverage. They do
+not require a connected stand or stand simulator.
 
 ## TDD: Keep reported valve snapshots separate from consumers
 
@@ -58,9 +65,9 @@ The test demonstrates a meaningful safety-of-display property: changing a local 
 
 ## Coverage and test behavior
 
-- **Unit:** the GDT adapter tests cover remote-only discovery, rejected wire frames, nested types, precision, source/receipt timestamps, shared-clock alignment despite receipt jitter, sub-millisecond samples, and zero-time graph anchors; the P&ID wrapper checks that unsupported silence timeouts do not become warnings. Controller tests cover valid/invalid stand commands, reported-mode subscriptions and cleanup, independent valve snapshots, `validateFireTiming` signed/unsigned integer boundaries, and `OperatorEventLog` ordering, bounded retention, and callbacks. Existing mode-policy tests cover transitions and SAFE exceptions.
+- **Unit:** the GDT adapter tests cover remote-only discovery, rejected wire frames, nested types, precision, source/receipt timestamps, shared-clock alignment despite receipt jitter, sub-millisecond samples, and zero-time graph anchors. Controller tests cover valid/invalid stand commands, reported-mode subscriptions and cleanup, independent valve snapshots, `validateFireTiming` signed/unsigned integer boundaries, and `OperatorEventLog` ordering, bounded retention, and callbacks. Existing mode-policy tests cover transitions and SAFE exceptions. Status-bar tests cover message parsing, connection-report aggregation/invalidation, and pending-request tracking.
 - **System:** one test sends a valve request through the controller to the mock stand, checks its acceptance does **not** change the valve report, then checks the separate report and correlated log. Another changes a mode-entry prerequisite after the request but before mock evaluation, requiring rejection. A third confirms SAFE is available with missing telemetry and does **not** imply every valve is closed.
-- **UI:** Playwright uses an explicit, deterministic development fixture containing the real React `ModeControlsModule` and `MockStandModule`, not direct React state manipulation. Tests click an Open button and the simulator's acknowledge/report buttons, verify SAFE hides manual valve controls and rejected requests do not change reported mode, and verify invalid Fire timings prevent submitting.
+- **UI:** Playwright uses explicit development fixtures and mocked endpoints. The controller fixture contains the real React `ModeControlsModule` and `MockStandModule`; tests click visible controls and simulator acknowledge/report buttons, verify SAFE hides manual valve controls, and check rejected requests and invalid Fire timings. Other specs cover stand connection, status bar, module layout/permissions, and separate windows.
 
 ## Limits and future work
 
@@ -77,9 +84,19 @@ layout round-trips (`npm run test:layout` in the webconsole workspace).
 `e2e/dashboard-modules.spec.ts` covers operator and viewer
 permissions, default unlocked layout editing for both roles, role-local layout persistence, pop-out/dock, native window closure, removal of a detached module,
 popup blocking, keyboard-only detached header visibility, detached window lifecycle across dashboard fullscreen,
-shortcut handling in text inputs, detached header drag isolation, and switching providers. The shared shortcut matcher also has unit coverage. Native window stacking and multi-monitor
+detached header drag isolation. The shared shortcut matcher has unit coverage
+for editable targets, modifiers, repeats, and composition. Native window stacking and multi-monitor
 visibility require manual testing on the target browser and OS. Browser tests explicitly disable the
 live socket or select demo mode so they do not contact stand hardware. Run them
 from the webconsole workspace with `npm run test:ui -- dashboard-modules.spec.ts`.
-The GDT `default_transport.test.ts` covers default, demo, offline and restricted
-remote endpoint selection.
+The GDT `default_transport.test.ts` covers default local stream selection,
+legacy URL compatibility, explicit offline mode, and endpoint restrictions.
+The `stand-connection.spec.ts` and `status-bar.spec.ts` browser specs cover the
+connection form and status presentation. LAN-access tests exercise the Vite
+gateway and remote-viewing process helpers with fixtures; they do not certify a
+production deployment.
+
+Use the [controller guide](../frontend/packages/webconsole/src/controller/README.md),
+[data-source guide](DATA_SOURCES.md), and
+[remote-viewing guide](../frontend/packages/webconsole/CLOUDFLARE_TUNNEL.md)
+for behavior-specific limitations.

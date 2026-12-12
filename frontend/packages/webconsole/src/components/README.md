@@ -68,5 +68,5 @@ Interactive controls in the header (buttons/inputs) are excluded from drag;
 use `[data-no-drag]` for other areas that must not begin dragging.
 
 See `../layout/README.md` for the geometry lifecycle and
-[`MODULE_DEVELOPER_GUIDE.md`](../../../../../MODULE_DEVELOPER_GUIDE.md) for
+[`MODULE_DEVELOPER_GUIDE.md`](../../../../../docs/MODULE_DEVELOPER_GUIDE.md) for
 an end-to-end registration example.

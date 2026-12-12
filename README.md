@@ -1,18 +1,35 @@
 # River Dash
 
-This is River Dash, a live test and engineering dashboard.
+This is River Dash, a live test and engineering dashboard. 
+
+This project is originally designed for Cal Poly Space Systems (CPSS) and 
+its NILE test stand. We consolidates telemetry, system state, controls and 
+engineering logs into single configurable and easy to use interface. 
+Compared to other similar dashboards, we aim to provide better ways for 
+engineers to give control inputs, to see what's happening with P&ID diagram
+support, and finally to streamline dashboard creation with something configurable.
 
 River Dash is currently under active development, checkout [CONTRIBUTING.md](./CONTRIBUTING.md) to get started!
 
-Dashboard module integration, geometry registration, and styling responsibilities
-are documented in
-[MODULE_DEVELOPER_GUIDE.md](./MODULE_DEVELOPER_GUIDE.md).
+## Requirements
+
+- Node.js compatible with Vite 8 (Node 22.12 or newer) and npm
+- Rust 2024 toolchain with stable and nightly toolchains for your platform
+- A Unix-like development environment or WSL2 is recommended
+
+To install Node.js follow the instructions at 
+[https://nodejs.org/en/download](https://nodejs.org/en/download)
+
+To install Rust, follow the instructions at 
+[https://rust-lang.org/tools/install/](https://rust-lang.org/tools/install/)        
+To install the nightly toolchain, run `rustup toolchain install nightly`.
 
 ## Using River Dash & Deployment
 
 0. Ensure you are on a Linux/*unix like system or WSL2. Otherwise you might
 not be able to compile and run River Dash. Ensure NodeJS >= 22 and Rust with
-Cargo available 
+Cargo available. If not, see the [Requirements section](#requirements) for 
+installation instructions.
 
 1. Git clone this repository 
 ```bash
@@ -29,52 +46,64 @@ cd ./river-dash
 ./run
 ```
 
-3. If running the live dashboard, on the test stand machine (Raspberry Pi).
-Or your local machine if simulating a test stand. Git clone NILE Stand: 
-```bash
-    git clone https://github.com/cpspacesystems/nile-stand
-```
+The `./run` script starts the backend and frontend development server. Open
+<http://localhost:5173/>. The local operator session opens **Connect to NILE**;
+configure telemetry and command endpoints there, then choose **Open live
+dashboard** or **Open demo mode**. Live mode expects a NILE stand or compatible
+simulation to provide telemetry. Demo mode runs locally without stand hardware.
 
-And follow the instructions at [NILE Stand](https://github.com/cpspacesystems/nile-stand) to run NILE Stand.
+The backend listens on `127.0.0.1:9090`. The default frontend/GDT setup is for
+local development. Do not expose the backend port directly to untrusted
+networks. For remote viewing, follow the
+[Cloudflare Quick Tunnel guide](./frontend/packages/webconsole/CLOUDFLARE_TUNNEL.md)
+and its access limitations.
 
-If running NILE Stand as a simulation, here is a quick command to do so from 
-NILE Stand's repository root:
-```bash
-    cargo +nightly run -F sim
-```
+If you wish to run the actual NILE Stand or simulation for NILE Stand, follow 
+instructions at [NILE Stand](https://github.com/cpspacesystems/nile-stand). Then
+pass the NILE Stand Telemetry Stream and Command Stream addresses into River Dash
+accordingly in the connection screen. 
 
-4. Finally, open [http://localhost:5173/](http://localhost:5173/) to access 
-your newly started dashboard. If accessing over the network, set up proxying 
-or firewall rules to allow bi-direction communication on a public IP with
-port `5173`. Then go to that address to view the dashboard over the network.
+## Developing River Dash
 
-5. Follow instructions on the web UI to proceed. To connect to the a NILE
-Stand. Use `127.0.0.1:8369` as the telemetry stream and `127.0.0.1:8370` to
-connect to the command stream. Unless otherwise specially configured or 
-connecting to remote streams.
+Run through all the steps in [Using River Dash & Deployment](#using-river-dash--deployment).
+Once that is done, you should have the environment setup for River Dash development.  
 
-To create a new user, go to the Settings Panel (opened by clicking the triple
-bar icon on the status bar or `Shift-M`). Then scroll all the way to the 
-bottom to viewer management. There you can configure users for people 
-remotely access the dashboard. 
+Then go explore the code base and follow the [docs](#documentation) if you encounter anything
+you don't understand. If then docs didn't help you, feel free to open an issue with your 
+question. 
 
-## Testing
+For more information on development setup and contribution practices, see
+[CONTRIBUTING.md](./CONTRIBUTING.md). To add a dashboard module, see the
+[module developer guide](./docs/MODULE_DEVELOPER_GUIDE.md).
 
-From the repository root, install frontend dependencies and the Playwright browser, then run the workspace unit and system tests:
+## Documentation
+
+- [Dashboard data inputs](./docs/DATA_SOURCES.md)
+- [Time-series graph controls](./docs/GRAPH_CONTROLS.md)
+- [Telemetry display configuration](./docs/TELEMETRY_CHANNELS.md)
+- [Module developer guide](./docs/MODULE_DEVELOPER_GUIDE.md)
+- [Dashboard movement and resizing](./docs/MOVING_RESIZING_SWEEP.md)
+- [Testing guide](./docs/TESTING.md)
+- [Webconsole README](./frontend/packages/webconsole/README.md)
+- [Global Data Table README](./frontend/packages/global_data_source/README.md)
+
+## Tests
+
+From `frontend/`, install dependencies and the Playwright Chromium browser, then
+run the JavaScript/TypeScript suite:
 
 ```sh
-cd frontend
 npm install
 npx playwright install chromium
 npm test
-# Browser UI tests are separate: npm run test:ui -w @river-dash/webconsole
+```
 
-# backend tests
+The root npm test command runs the GDT package, webconsole unit/system/layout,
+Playwright UI, and LAN-access suites. Run Rust backend tests separately:
+
+```sh
 cd ../backend
 cargo test
 ```
 
-Run controller-only tests with `npm run test:controller -w @river-dash/webconsole`, or browser UI tests with `npm run test:ui -w @river-dash/webconsole` (from `frontend`). The tests use a local simulated stand only; **no hardware commands are sent**.
-
-See [DATA_SOURCES.md](./DATA_SOURCES.md) for the experimental GDT data provider.
-See [TESTING.md](./TESTING.md) for detailed setup, coverage, limitations, and the documented **Red–Green–Refactor** workflow for the valve-state snapshot isolation fix.
+See the [testing guide](./docs/TESTING.md) for suite details and limitations.

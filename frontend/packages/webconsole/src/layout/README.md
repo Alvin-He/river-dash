@@ -125,4 +125,4 @@ glow, crowded pushes, lock mode, window narrowing, scrolling, reload/restore,
 and Reset layout before merging.
 
 For a complete feature example and CSS ownership table, see
-[`MODULE_DEVELOPER_GUIDE.md`](../../../../../MODULE_DEVELOPER_GUIDE.md).
+[`MODULE_DEVELOPER_GUIDE.md`](../../../../../docs/MODULE_DEVELOPER_GUIDE.md).

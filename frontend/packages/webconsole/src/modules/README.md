@@ -9,13 +9,13 @@ implementing drag/resize behavior or duplicating the standard visual shell.
 - `telemetry/TelemetryModule.tsx` — configurable GDT field display with an
   internal scrollable table, a **Channels** popover for adding topics and
   showing or hiding configured fields, browser-local persistence, and named
-  layout support. Adding a topic includes its scalar fields; up to five are
-  visible by default. Numeric fields can be dragged into a graph. See
-  [Telemetry controls](../../../../../TELEMETRY_CHANNELS.md) for details.
+  layout support. Declared stand topics are auto-discovered by default; adding
+  a topic includes its scalar fields. Numeric fields can be dragged into a graph. See
+  [Telemetry controls](../../../../../docs/TELEMETRY_CHANNELS.md) for details.
 - `time-series-graph/TimeSeriesGraphModule.tsx` — container-responsive graph
   with manual X/Y ranges, vertical wheel/drag panning, zoom, measurement
   selection, per-trace colors/styles, and saved-view persistence. See
-  [Graph controls](../../../../../GRAPH_CONTROLS.md) for operator behavior and
+  [Graph controls](../../../../../docs/GRAPH_CONTROLS.md) for operator behavior and
   warnings about the demo stream and mixed units.
 - `placeholder/PlaceholderModule.tsx` — **temporary content**, used where a
   real feature is not implemented yet. It is a minimal `ModuleFrame` example,
@@ -57,4 +57,4 @@ or dynamic-resize API at present.
 
 For exact file paths, a full JSX registration example, API details, styling
 ownership, and saved-layout caveats, see the repository's
-[`MODULE_DEVELOPER_GUIDE.md`](../../../../../MODULE_DEVELOPER_GUIDE.md).
+[`MODULE_DEVELOPER_GUIDE.md`](../../../../../docs/MODULE_DEVELOPER_GUIDE.md).

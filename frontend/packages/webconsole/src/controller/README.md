@@ -6,9 +6,10 @@ schemas locally in GDT, then `GdtDemoStand` simulates responses and reports
 without connecting to hardware. Simulated valve reports are not physical
 feedback.
 
-The external NILE repositories are reference sources, **not dependencies that
-River Dash modifies**. See [NILE protocol compatibility](./NILE_PROTOCOL_COMPATIBILITY.md)
-for the precise mapping and known gaps.
+The live command names and schemas are supplied by the backend/GDT declarations.
+The controller resolves command variants against those declarations before
+sending. River Dash's frontend mode policy is advisory and is not a stand-side
+interlock.
 
 ## Structure
 
@@ -17,7 +18,7 @@ for the precise mapping and known gaps.
 | `topics.ts`           | Typed UI-level request and report values.                                  |
 | `valves.ts`           | NILE's seven two-character valve handles and descriptive groups.           |
 | `modeRules.ts`        | Pure, advisory mode transition checks and manual valve permissions.        |
-| `fireTiming.ts`       | Field definitions and input validation for simulated Fire requests.        |
+| `fireTiming.ts`       | Field definitions and input validation for Fire requests.                   |
 | `UIController.ts`     | Frontend API for reports, requests, lifecycle status, and event recording. |
 | `MockTopicStore.ts`   | In-memory topic snapshots used by controller unit tests.                   |
 | `MockStand.ts`        | Legacy simulator used by isolated controller tests.                        |
@@ -114,5 +115,5 @@ response or report.
 
 The controller's Vitest unit/system tests, separate Playwright browser/UI tests,
 commands, and regression coverage are described in the repository's
-[`TESTING.md`](../../../../../TESTING.md). All tests use a local simulator;
+[`TESTING.md`](../../../../../docs/TESTING.md). All tests use a local simulator;
 none sends hardware commands.
