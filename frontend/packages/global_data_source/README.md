@@ -1,13 +1,16 @@
 # Global Data Table
 
-This is the shared data source and data manager for RiverDash.
+This is the shared typed topic table and network transport for River Dash. In
+this repository it is an npm workspace package at `packages/global_data_source`.
 
 See [#Usage](#usage) for usage instructions. See [#Documentation](#documentation)
 for how to access the docs.
 
 # Installation
 
-Add the following to your `package.json`:
+The root `frontend/package.json` already includes this package through the
+`packages/*` npm workspace. Install dependencies from `frontend/` with
+`npm install`. For a separate consumer, add the package to its `package.json`:
 
 ```
 	"@river-dash/global-data-source": "^1.0.0"
@@ -17,19 +20,18 @@ then run `npm install`
 
 # Compilation
 
-run `npm run build` to compile all files into "./dist".
+run `npm run build -w @river-dash/global-data-source` from `frontend/` (or run
+`npm run build` from this package directory) to compile TypeScript into `dist/`.
 
 You **must** compile the package before importing it. Its `exports` map
 points to generated JavaScript in `dist/`.
 
 # Documentation
 
-To compile documentation, run: `npm run doc`.
+To generate API documentation, run `npm run doc` from this package directory.
 
-Then open "./docs/index.html" in a browser.
-
-Note: Opening the docs on a http server might break links. So stick to opening
-it directly as a file in a browser. It works better than way for some reason.
+TypeDoc writes generated output according to its configuration; generated
+documentation is not checked into this repository.
 
 # Usage:
 

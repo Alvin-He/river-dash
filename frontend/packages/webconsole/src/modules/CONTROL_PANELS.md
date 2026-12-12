@@ -1,7 +1,7 @@
 # Operator controls and event history
 
-The operator dashboard includes a shared **Mode & Valve Control** module and
-an **Operator event log**. In Live mode, control requests are published through
+The dashboard includes **Mode & valve control**, a **Stand simulator** panel,
+and an **Operator event log**. In Live mode, control requests are published through
 GDT to the backend. In Demo mode, the stand simulator handles them locally.
 Viewer sessions do not have access to operator controls.
 
@@ -16,16 +16,17 @@ Fire timing inputs are validated before a request is sent. Command acceptance
 does not confirm physical execution. SAFE mode must not be described as closing
 every valve.
 
-The **Stand simulator** module is available in Demo mode for controlling demo
-responses and reports. See [the controller documentation](../controller/README.md)
+The **Stand simulator** module is available only to operators in Demo mode.
+In Live mode or viewer access, the catalog entry displays an explanatory
+placeholder. See [the controller documentation](../controller/README.md)
 for provider behavior and operating-mode rules.
 
 ## Operator event history
 
-The event module displays requests, responses, stand reports, and system
-messages. It supports filtering and searching, but its records exist only for
-the current browser session. Persistent logging and replay require a backend
-data source.
+The event module displays request, response, report, system, and log events.
+It supports event-kind and severity filters plus message/ID search, but records
+exist only in bounded browser memory for the current session. Persistent
+logging and replay require a backend data source.
 
 ## Hardware integration
 

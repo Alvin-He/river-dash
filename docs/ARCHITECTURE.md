@@ -252,7 +252,7 @@ The backend exposes login/setup/logout routes and protected config and WebSocket
 | Layout and module preferences | [`src/layout/`](../frontend/packages/webconsole/src/layout/) and module settings helpers; stored in browser local storage by role/instance |
 | Branding | [`branding.ts`](../frontend/packages/webconsole/src/config/branding.ts); imported by BrandMark |
 | Frontend proxy/build and dependencies | [Vite config](../frontend/packages/webconsole/vite.config.ts), [webconsole package manifest](../frontend/packages/webconsole/package.json), [workspace manifest](../frontend/package.json), and [lockfile](../frontend/package-lock.json) |
-| Rust dependencies and toolchain | [`backend/Cargo.toml`](../backend/Cargo.toml), [`Cargo.lock`](../backend/Cargo.lock), [`rust-toolchain.toml`](../backend/rust-toolchain.toml), and [`rustfmt.toml`](../backend/rustfmt.toml) |
+| Rust dependencies and toolchain | [`backend/Cargo.toml`](../backend/Cargo.toml), [`rust-toolchain.toml`](../backend/rust-toolchain.toml), and [`rustfmt.toml`](../backend/rustfmt.toml) |
 
 Stand endpoint addresses are entered at runtime in the [connection page](../frontend/packages/webconsole/src/pages/StandConnectionPage/). The Vite proxy bridges browser requests to the loopback backend in development.
 

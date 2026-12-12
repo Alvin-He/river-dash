@@ -9,7 +9,8 @@ feature modules in `../modules/` supply domain content and its internal styling.
   pending commands, and the latest error/critical log. It reserves space only when visible.
 - `ConsoleMenu` — keyboard-accessible menu inside the status bar; overlays the
   canvas and provides layout/fullscreen/account controls, named layouts, and
-  module membership, data source selection and status bar visibility/docking.
+  module membership and status bar visibility/docking. Live or Demo provider
+  selection happens on the operator's connection screen before the dashboard opens.
   Shift+M recovers it when the bar is hidden.
 - `DashboardCanvas` — viewport measurement, registration of visible panels,
   layout-hook wiring, and scrollable canvas. It does not implement geometry math.
