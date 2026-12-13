@@ -1,4 +1,5 @@
 import type { RemoteTopicState } from "@river-dash/global-data-source";
+import { CHANNEL_VALUE_KIND } from "./types";
 import {
 	ADT,
 	Enum,
@@ -11,8 +12,8 @@ import {
 } from "@river-dash/global-data-source/types";
 
 export type ChannelValue =
-	| { readonly kind: "number"; readonly value: number | undefined }
-	| { readonly kind: "text"; readonly value: string | undefined };
+	| { readonly kind: typeof CHANNEL_VALUE_KIND.Number; readonly value: number | undefined }
+	| { readonly kind: typeof CHANNEL_VALUE_KIND.Text; readonly value: string | undefined };
 export type GdtField = ChannelValue & { readonly id: string };
 
 // JSON Pointer-style escaping keeps a topic containing '/' distinct from a
@@ -52,7 +53,7 @@ function flatten(declaration: Any, data: unknown, id: string): GdtField[] {
 				? declaration.get_variant(discriminant)
 				: undefined;
 		return [
-			{ id: `${id}/~3`, kind: "text", value: active?.name },
+			{ id: `${id}/~3`, kind: CHANNEL_VALUE_KIND.Text, value: active?.name },
 			...declaration
 				.get_variants()
 				.flatMap((variant) =>
@@ -69,7 +70,7 @@ function flatten(declaration: Any, data: unknown, id: string): GdtField[] {
 		return [
 			{
 				id,
-				kind: "text",
+				kind: CHANNEL_VALUE_KIND.Text,
 				value:
 					typeof variant === "number"
 						? declaration.get_variant(variant)?.name
@@ -79,7 +80,7 @@ function flatten(declaration: Any, data: unknown, id: string): GdtField[] {
 	}
 	if (declaration instanceof Message) {
 		const value = property(data, "str");
-		return [{ id, kind: "text", value: typeof value === "string" ? value : undefined }];
+		return [{ id, kind: CHANNEL_VALUE_KIND.Text, value: typeof value === "string" ? value : undefined }];
 	}
 	if (declaration instanceof NumberBigInteger) {
 		// Keep all 64-bit integers exact; do not change channel kind as values grow.
@@ -87,7 +88,7 @@ function flatten(declaration: Any, data: unknown, id: string): GdtField[] {
 		return [
 			{
 				id,
-				kind: "text",
+				kind: CHANNEL_VALUE_KIND.Text,
 				value: typeof value === "string" ? BigInt(value).toString() : undefined,
 			},
 		];
@@ -96,7 +97,7 @@ function flatten(declaration: Any, data: unknown, id: string): GdtField[] {
 		return [
 			{
 				id,
-				kind: "number",
+				kind: CHANNEL_VALUE_KIND.Number,
 				value: finite(
 					property(data, declaration instanceof NumberDecimal ? "decimal" : "int"),
 				),

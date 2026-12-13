@@ -1,12 +1,14 @@
 import type { RemoteTopicState } from "@river-dash/global-data-source";
 import { flattenGdtTopic } from "./gdtChannels";
+import { DATA_ORIGIN } from "./types";
+import { CHANNEL_AVAILABILITY, CHANNEL_VALUE_KIND } from "./types";
 import type {
 	ChannelFreshness,
 	DashboardDataSource,
 	DataChannel,
 	DataSnapshot,
 	Sample,
-	SourceClock,
+	SourceClock_t,
 } from "./types";
 
 /** Small read-only port, independent of the transport and command controller. */
@@ -45,7 +47,7 @@ function appendSample(
 function projectTopic(
 	topic: RemoteTopicState,
 	history: TopicHistory,
-	clock: SourceClock,
+	clock: SourceClock_t,
 	sourceNs: bigint | undefined,
 ): DataChannel[] {
 	const frame = topic.sample;
@@ -61,7 +63,7 @@ function projectTopic(
 	return flattenGdtTopic(topic).map((field): DataChannel => {
 		const old = previous.get(field.id);
 		const lastSample =
-			old?.kind === "number" ? old.samples.at(-1) : old?.sample;
+			old?.kind === CHANNEL_VALUE_KIND.Number ? old.samples.at(-1) : old?.sample;
 		// Ignore older updates for this channel, but never invent a fresh sample.
 		if (
 			timestamp !== undefined &&
@@ -72,8 +74,8 @@ function projectTopic(
 			return old;
 		const freshness: ChannelFreshness = {
 			availability: topic.disconnected || (frame && (field.value === undefined || timestamp === undefined))
-				? "unavailable"
-				: frame ? "last-known" : "not-received",
+				? CHANNEL_AVAILABILITY.Unavailable
+				: frame ? CHANNEL_AVAILABILITY.LastKnown : CHANNEL_AVAILABILITY.NotReceived,
 			...(frame ? { lastReceivedAtMs: frame.receivedAtMs } : {}),
 			sourceClock: clock,
 		};
@@ -87,19 +89,19 @@ function projectTopic(
 				: undefined;
 		// Units are not a separate field in the wire declaration. Do not guess.
 		const base = { id: field.id, unit: "", freshness };
-		if (field.kind === "number") {
-			const samples = old?.kind === "number" ? old.samples : [];
+		if (field.kind === CHANNEL_VALUE_KIND.Number) {
+			const samples = old?.kind === CHANNEL_VALUE_KIND.Number ? old.samples : [];
 			const available = metadata !== undefined && field.value !== undefined;
 			return {
 				...base,
-				kind: "number",
+				kind: CHANNEL_VALUE_KIND.Number,
 				available,
 				samples:
 					metadata && field.value !== undefined
 						? appendSample(samples, {
 								...metadata,
 								value: field.value,
-								...(old?.kind === "number" &&
+								...(old?.kind === CHANNEL_VALUE_KIND.Number &&
 								!old.available &&
 								samples.length > 0
 									? { breakBefore: true }
@@ -110,7 +112,7 @@ function projectTopic(
 		}
 		return {
 			...base,
-			kind: "text",
+			kind: CHANNEL_VALUE_KIND.Text,
 			sample:
 				metadata && field.value !== undefined
 					? { ...metadata, value: field.value }
@@ -122,9 +124,9 @@ function projectTopic(
 /** Shared read-only provider for topics using one publisher clock domain. */
 export function createGdtDataSource(
 	reader: RemoteTopicReader,
-	clock: SourceClock,
+	clock: SourceClock_t,
 	maxSilenceByTopic: ReadonlyMap<string, number> = new Map(),
-	origin: DataSnapshot["origin"] = "live",
+	origin: DataSnapshot["origin"] = DATA_ORIGIN.Live,
 ): DashboardDataSource {
 	let snapshot: DataSnapshot = { origin, channels: [] };
 	const histories = new Map<string, TopicHistory>();

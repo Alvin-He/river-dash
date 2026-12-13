@@ -9,6 +9,7 @@ import {
 import config from "./team-diagram.json";
 import "@de-nile/pid-viewer/style.css";
 import { diagramDataSource } from "./diagramDataSource";
+import { PID_THEME, type PidTheme_t } from "./pidTheme";
 
 // Demo bindings only. Copy config to a local JSON file and replace the bindings
 // after the telemetry topic names, units and state values are agreed.
@@ -17,12 +18,12 @@ const sampleDiagram = parseDiagram(config);
 export function DiagramPanel({
   ref,
   diagram = sampleDiagram,
-  theme = "light",
+	  theme = PID_THEME.Light,
   showControls = true
 }: {
   ref?: Ref<PIDViewerHandle>;
   diagram?: Diagram;
-  theme?: "light" | "dark";
+	  theme?: PidTheme_t;
   showControls?: boolean;
 }) {
   return (

@@ -1,4 +1,6 @@
-import type { GraphLineStyle, GraphPoint, GraphSeries } from "./types";
+import { GRAPH_LINE_STYLE, type GraphLineStyle_t, type GraphPoint, type GraphSeries } from "./types";
+
+export const MILLISECONDS_PER_SECOND = 1000;
 
 export interface GraphScale {
 	minimum: number;
@@ -30,7 +32,8 @@ export function getLatestSampleTime(
 	return latest;
 }
 
-const NICE_INTERVALS = [1, 2, 2.5, 5, 10];
+/** Multipliers used to choose readable graph tick intervals. */
+const NICE_INTERVALS = [1, 2, 2.5, 5, 10] as const;
 
 function getNiceInterval(rawInterval: number): number {
 	if (!Number.isFinite(rawInterval) || rawInterval <= 0) return 1;
@@ -198,12 +201,12 @@ export function getTimeTicks(
 	requestedIntervalSeconds: number | null = null,
 ): TimeTick[] {
 	if (!(endTime > startTime)) return [];
-	const durationSeconds = (endTime - startTime) / 1000;
+	const durationSeconds = (endTime - startTime) / MILLISECONDS_PER_SECOND;
 	const intervalSeconds = Math.max(
 		requestedIntervalSeconds ?? getNiceInterval(durationSeconds / 5),
 		getNiceInterval(durationSeconds / 12),
 	);
-	const intervalMs = intervalSeconds * 1000;
+	const intervalMs = intervalSeconds * MILLISECONDS_PER_SECOND;
 	const first = Math.ceil(startTime / intervalMs) * intervalMs;
 	const ticks: TimeTick[] = [];
 	for (
@@ -211,7 +214,7 @@ export function getTimeTicks(
 		timestamp <= endTime + 1 && ticks.length < 14;
 		timestamp += intervalMs
 	) {
-		const secondsAgo = (latestTime - timestamp) / 1000;
+		const secondsAgo = (latestTime - timestamp) / MILLISECONDS_PER_SECOND;
 		ticks.push({
 			position: ((timestamp - startTime) / (endTime - startTime)) * 100,
 			label: `${secondsAgo <= 0.05 ? 0 : -Number(secondsAgo.toFixed(secondsAgo < 10 ? 1 : 0))}s`,
@@ -226,10 +229,10 @@ export function formatAxisValue(value: number, interval: number): string {
 }
 
 export function getStrokeDasharray(
-	lineStyle: GraphLineStyle = "solid",
+	lineStyle: GraphLineStyle_t = GRAPH_LINE_STYLE.Solid,
 ): string | undefined {
-	if (lineStyle === "dash") return "8 5";
-	if (lineStyle === "dot") return "2 4";
-	if (lineStyle === "dash-dot") return "8 4 2 4";
+	if (lineStyle === GRAPH_LINE_STYLE.Dash) return "8 5";
+	if (lineStyle === GRAPH_LINE_STYLE.Dot) return "2 4";
+	if (lineStyle === GRAPH_LINE_STYLE.DashDot) return "8 4 2 4";
 	return undefined;
 }

@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { subscribeToGdtTopic } from "@river-dash/global-data-source/topic_subscription";
 import { getGdtFieldValue, gdtSchemasMatch, listSchemaFields } from "../../data/gdtBinding";
+import { CHANNEL_VALUE_KIND } from "../../data/types";
 import type { GraphPoint, GraphSeries } from "./types";
 import { GRAPH_PALETTE, type GdtGraphLine } from "./graphSettings";
+import { GDT_VALUE_STATUS } from "../../config/gdtEnums";
 
 const MAX_POINTS = 3601;
 const HISTORY_MS = 3_600_000;
@@ -45,16 +47,16 @@ export function useGdtGraphLines(lines: readonly GdtGraphLine[]): {
 			return [subscribeToGdtTopic(binding.topicName, (state) => {
 				let status: string = state.status;
 				let points: GraphPoint[] | undefined;
-				if (state.status === "ready") {
+				if (state.status === GDT_VALUE_STATUS.Ready) {
 					if (!gdtSchemasMatch(binding.manualSchema, state.info.declaration)) {
-						status = "schema-mismatch";
+						status = GDT_VALUE_STATUS.SchemaMismatch;
 					} else {
 						const field = getGdtFieldValue(state.info, state.data, binding.fieldPath);
-						if (field?.kind === "number" && typeof field.value === "number") {
+						if (field?.kind === CHANNEL_VALUE_KIND.Number && typeof field.value === "number") {
 							const point = { timestamp: state.timestamp.epochMilliseconds, value: field.value };
 							points = appendPoint(histories.get(line.id) ?? [], point, gaps.delete(line.id));
 							histories.set(line.id, points);
-						} else status = "unavailable";
+						} else status = GDT_VALUE_STATUS.Unavailable;
 					}
 				}
 				if (status !== "ready" && histories.has(line.id)) gaps.add(line.id);
@@ -86,7 +88,7 @@ export function useGdtGraphLines(lines: readonly GdtGraphLine[]): {
 	});
 	const statuses = Object.fromEntries(lines.map((line) => [
 		line.id,
-		currentState?.statuses[line.id] ?? (line.binding ? "waiting" : "not-set"),
+			currentState?.statuses[line.id] ?? (line.binding ? GDT_VALUE_STATUS.Waiting : GDT_VALUE_STATUS.NotSet),
 	]));
 	return { series, statuses };
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState, type SubmitEvent } from "react";
-import { createViewerAccount, type AccessRole } from "../../auth/authApi";
+import { createViewerAccount } from "../../auth/authApi";
+import { ACCESS_ROLE, type AccessRole_t } from "../../../accessRole";
 import styles from "./ViewerAccounts.module.css";
 import { RemoteViewingControls } from "./RemoteViewingControls";
 
@@ -7,7 +8,7 @@ import { RemoteViewingControls } from "./RemoteViewingControls";
  * The backend implements POST /setup for localhost account creation only.
  * It does NOT implement account listing, deletion or password reset.
  */
-export function ViewerAccounts({ role, onClose }: { role: AccessRole; onClose: () => void }) {
+export function ViewerAccounts({ role, onClose }: { role: AccessRole_t; onClose: () => void }) {
 	const [username, setUsername] = useState("");
 	const [password, setPassword] = useState("");
 	const [confirmation, setConfirmation] = useState("");
@@ -51,7 +52,7 @@ export function ViewerAccounts({ role, onClose }: { role: AccessRole; onClose: (
 	}
 
 
-	if (role !== "operator") return null;
+	if (role !== ACCESS_ROLE.Operator) return null;
 
 	return (
 		<div className={styles.scrim}>

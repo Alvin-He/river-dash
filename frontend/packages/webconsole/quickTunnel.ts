@@ -8,11 +8,11 @@ import type { Readable } from "node:stream";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { ensureCloudflared } from "./cloudflaredBinary.js";
+import { TUNNEL_PHASE, type TunnelPhase_t } from "./tunnelPhase.js";
 
-export type TunnelPhase = "disabled" | "starting" | "connected" | "error";
 export type TunnelStatus = {
 	enabled: boolean;
-	phase: TunnelPhase;
+	phase: TunnelPhase_t;
 	url: string | null;
 	message: string | null;
 };
@@ -93,7 +93,7 @@ async function waitForViewerServer(child: ManagedChild, valid: () => boolean): P
 
 export class QuickTunnelManager {
 	private enabled = false;
-	private phase: TunnelPhase = "disabled";
+	private phase: TunnelPhase_t = TUNNEL_PHASE.Disabled;
 	private url: string | null = null;
 	private message: string | null = null;
 	private generation = 0;
@@ -126,14 +126,14 @@ export class QuickTunnelManager {
 
 	setEnabled(enabled: boolean): TunnelStatus {
 		if (this.disposed) return this.getStatus();
-		if (enabled === this.enabled && this.phase !== "error") return this.getStatus();
+		if (enabled === this.enabled && this.phase !== TUNNEL_PHASE.Error) return this.getStatus();
 		this.enabled = enabled;
 		this.generation += 1;
 		const generation = this.generation;
 		this.stopChildren();
 		this.url = null;
 		this.message = null;
-		this.phase = enabled ? "starting" : "disabled";
+		this.phase = enabled ? TUNNEL_PHASE.Starting : TUNNEL_PHASE.Disabled;
 		try {
 			mkdirSync(dirname(this.preferencesPath), { recursive: true });
 			const tmp = `${this.preferencesPath}.${process.pid}.tmp`;
@@ -191,7 +191,7 @@ export class QuickTunnelManager {
 			cloudflareUrl = cloudflareUrl ?? extractQuickTunnelUrl(output);
 			if (CONNECTED_LINE.test(output)) registered = true;
 			if (cloudflareUrl && registered) {
-				this.phase = "connected";
+				this.phase = TUNNEL_PHASE.Connected;
 				this.url = cloudflareUrl;
 				this.message = null;
 				if (this.timeout) { clearTimeout(this.timeout); this.timeout = null; }
@@ -202,12 +202,12 @@ export class QuickTunnelManager {
 		tunnel.on("error", (error) => { if (this.active(generation)) this.fail(`Cannot start cloudflared: ${diagnostic(error)}. Place the executable in tools/ or set RIVER_DASH_CLOUDFLARED_PATH.`); });
 		tunnel.on("exit", (code) => { if (this.active(generation)) this.fail(`Cloudflare Tunnel stopped (${code ?? "unknown"}). Verify the network connection and try enabling it again.`); });
 		this.timeout = setTimeout(() => {
-			if (this.active(generation) && this.phase === "starting") this.fail("Cloudflare did not establish a tunnel within 90 seconds. Check your connection and the cloudflared installation.");
+			if (this.active(generation) && this.phase === TUNNEL_PHASE.Starting) this.fail("Cloudflare did not establish a tunnel within 90 seconds. Check your connection and the cloudflared installation.");
 		}, 90_000);
 	}
 
 	private fail(message: string): void {
-		this.phase = "error";
+		this.phase = TUNNEL_PHASE.Error;
 		this.url = null;
 		this.message = message;
 		this.generation += 1; // ignore late child events / build completion

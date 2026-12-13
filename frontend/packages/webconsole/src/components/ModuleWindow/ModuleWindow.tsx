@@ -3,20 +3,22 @@ import { createPortal } from "react-dom";
 import { matchesShiftShortcut } from "../ConsoleHeader/keyboardShortcuts";
 import { ModuleWindowContext } from "./moduleWindowContext";
 import styles from "./ModuleWindow.module.css";
+import { MODULE_WINDOW_SOURCE, type ModuleWindowSource_t } from "./moduleWindowSource";
 
 interface Props {
     label: string;
-    source: "live" | "simulation";
+    source: ModuleWindowSource_t;
     canPopOut: boolean;
     onRemove?: () => void;
     showRemove: boolean;
     children: ReactNode;
 }
 
+
 /** Open a same-origin shell, not a second console or data connection. */
 function prepareWindow(popup: Window, label: string, source: Props["source"]): HTMLElement {
     const target = popup.document;
-    target.title = `${label} - ${source === "live" ? "Live monitoring" : "Demo mode"}`;
+    target.title = `${label} - ${source === MODULE_WINDOW_SOURCE.Live ? "Live monitoring" : "Demo mode"}`;
     target.documentElement.lang = document.documentElement.lang || "en";
     const base = target.createElement("base");
     base.href = document.baseURI;

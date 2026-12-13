@@ -11,6 +11,8 @@ import { GdtDemoStand } from "./GdtDemoStand";
 import { OperatorEventLog, type OperatorEventReader } from "./OperatorEventLog";
 import type { StandSimulator } from "./MockStand";
 import type { UIController } from "./UIController";
+import { ACCESS_ROLE } from "../../accessRole";
+import { DASHBOARD_PROVIDER_KIND } from "../data/providerReload";
 
 interface ProviderBase {
 	readonly dataSource: DashboardDataSource;
@@ -19,28 +21,28 @@ interface ProviderBase {
 }
 
 export type StandProvider = ProviderBase & (
-	| { readonly role: "viewer"; readonly kind: "live"; readonly controller?: never; readonly simulator?: never }
-	| { readonly role: "operator"; readonly kind: "live"; readonly controller: UIController; readonly simulator?: never }
-	| { readonly role: "operator"; readonly kind: "demo"; readonly controller: UIController; readonly simulator: StandSimulator }
+	| { readonly role: typeof ACCESS_ROLE.Viewer; readonly kind: typeof DASHBOARD_PROVIDER_KIND.Live; readonly controller?: never; readonly simulator?: never }
+	| { readonly role: typeof ACCESS_ROLE.Operator; readonly kind: typeof DASHBOARD_PROVIDER_KIND.Live; readonly controller: UIController; readonly simulator?: never }
+	| { readonly role: typeof ACCESS_ROLE.Operator; readonly kind: typeof DASHBOARD_PROVIDER_KIND.Demo; readonly controller: UIController; readonly simulator: StandSimulator }
 );
 
 /** Only operator providers construct a controller with command-writing methods. */
 export function createStandProvider(selection: StandProviderSelection): StandProvider {
 	const eventLog = new OperatorEventLog();
-	if (selection.kind === "live") {
+	if (selection.kind === DASHBOARD_PROVIDER_KIND.Live) {
 		setGlobalTransport(createDefaultTransport());
 		const dataSource = createDashboardDataSource(GDT);
-		if (selection.role === "viewer") {
+		if (selection.role === ACCESS_ROLE.Viewer) {
 			const communicationLog = createCommunicationLog(GDT, eventLog, statusSource);
 			return {
-				role: "viewer", kind: "live", dataSource, eventLog,
+				role: ACCESS_ROLE.Viewer, kind: DASHBOARD_PROVIDER_KIND.Live, dataSource, eventLog,
 				dispose: () => communicationLog.dispose(),
 			};
 		}
 		const controller = createGdtStandController(GDT, eventLog);
 		const communicationLog = createCommunicationLog(GDT, eventLog, statusSource);
 		return {
-			role: "operator", kind: "live", dataSource, controller, eventLog,
+			role: ACCESS_ROLE.Operator, kind: DASHBOARD_PROVIDER_KIND.Live, dataSource, controller, eventLog,
 			dispose() {
 				communicationLog.dispose();
 				controller.dispose();
@@ -50,10 +52,10 @@ export function createStandProvider(selection: StandProviderSelection): StandPro
 
 	setGlobalTransport(new TransportNothing());
 	const demo = createDemoGdtProvider(GDT);
-	const controller = createGdtStandController(GDT, eventLog, "demo");
+	const controller = createGdtStandController(GDT, eventLog, DASHBOARD_PROVIDER_KIND.Demo);
 	const simulator = new GdtDemoStand(GDT);
 	return {
-		role: "operator", kind: "demo", dataSource: demo.dataSource, controller, simulator, eventLog,
+		role: ACCESS_ROLE.Operator, kind: DASHBOARD_PROVIDER_KIND.Demo, dataSource: demo.dataSource, controller, simulator, eventLog,
 		dispose() {
 			controller.dispose();
 			simulator.dispose();

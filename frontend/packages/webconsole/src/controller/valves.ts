@@ -25,9 +25,9 @@ export const VALVES = [
 	{ id: "FR", label: "Fuel run", system: "FUEL", group: "RUN" },
 ] as const;
 
-export type ValveId = (typeof VALVES)[number]["id"];
+export type ValveId_t = (typeof VALVES)[number]["id"];
 
 /** Runtime check used at the UI boundary before issuing valve requests. */
-export function isValveId(value: string): value is ValveId {
+export function isValveId(value: string): value is ValveId_t {
 	return VALVES.some((valve) => valve.id === value);
 }

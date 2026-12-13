@@ -6,13 +6,12 @@
  * These frontend checks are not a substitute for backend authorization.
  */
 import { clearSessionToken, getSessionToken, saveSessionToken } from "./sessionToken";
+import { ACCESS_ROLE, type AccessRole_t } from "../../accessRole";
 
 export interface Credentials {
 	username: string;
 	password: string;
 }
-
-export type AccessRole = "operator" | "viewer";
 
 export class AuthApiError extends Error {
 	readonly status?: number;
@@ -28,7 +27,7 @@ export const SESSION_EXPIRED_EVENT = "session-expired";
 export const authEvents = new EventTarget();
 
 /** The frontend gateway determines the role; tunnel-viewer is always viewer. */
-export async function getUiRole(signal?: AbortSignal): Promise<AccessRole> {
+export async function getUiRole(signal?: AbortSignal): Promise<AccessRole_t> {
 	let response: Response;
 	try {
 		response = await fetch("/api/client-role", {
@@ -46,7 +45,7 @@ export async function getUiRole(signal?: AbortSignal): Promise<AccessRole> {
 		throw new AuthApiError("The frontend access gateway returned invalid data.");
 	}
 	if (value !== null && typeof value === "object" && "role" in value &&
-		(value.role === "operator" || value.role === "viewer")) return value.role;
+		(value.role === ACCESS_ROLE.Operator || value.role === ACCESS_ROLE.Viewer)) return value.role;
 	throw new AuthApiError("The frontend access gateway did not identify an access role.");
 }
 
@@ -102,14 +101,14 @@ function invalidateSession(response: Response, notify = true): Response {
  * rejects requests without a session cookie from a successful viewer login.
  * This also lets a viewer stay signed in after a page refresh.
  */
-export async function getAccess(signal?: AbortSignal): Promise<AccessRole | null> {
+export async function getAccess(signal?: AbortSignal): Promise<AccessRole_t | null> {
 	const role = await getUiRole(signal);
 	const response = invalidateSession(
 		await request("/configs", { method: "GET", signal }, true),
 		false, // An initial 401 must not create an auth event loop.
 	);
 	if (response.status === 401) {
-		if (role === "operator") {
+		if (role === ACCESS_ROLE.Operator) {
 			throw new AuthApiError("The local backend did not allow dashboard access.", 401);
 		}
 		return null;
@@ -168,11 +167,11 @@ export async function signIn(credentials: Credentials): Promise<void> {
 }
 
 export async function signInViewer(credentials: Credentials): Promise<void> {
-	if (await getUiRole() !== "viewer") {
+	if (await getUiRole() !== ACCESS_ROLE.Viewer) {
 		throw new AuthApiError("The local operator console does not need viewer sign-in.", 403);
 	}
 	await signIn(credentials);
-	if (await getAccess() !== "viewer") {
+	if (await getAccess() !== ACCESS_ROLE.Viewer) {
 		throw new AuthApiError("Dashboard access was denied after sign-in.", 401);
 	}
 }
@@ -192,16 +191,16 @@ export async function signOut(): Promise<void> {
  * Backend POST /setup hashes the password with Argon2 and stores it in SQLite.
  * The integrated frontend gateway rejects /setup for all viewers, including tunnels.
  */
-async function requireLocalOperator(role: AccessRole): Promise<void> {
-	if (role !== "operator" || await getUiRole() !== "operator") {
+async function requireLocalOperator(role: AccessRole_t): Promise<void> {
+	if (role !== ACCESS_ROLE.Operator || await getUiRole() !== ACCESS_ROLE.Operator) {
 		throw new AuthApiError("Only the local operator can create viewer accounts.", 403);
 	}
-	if (await getAccess() !== "operator") {
+	if (await getAccess() !== ACCESS_ROLE.Operator) {
 		throw new AuthApiError("Local dashboard access is no longer available.", 403);
 	}
 }
 
-export async function createViewerAccount(role: AccessRole, credentials: Credentials): Promise<void> {
+export async function createViewerAccount(role: AccessRole_t, credentials: Credentials): Promise<void> {
 	await requireLocalOperator(role);
 	const response = await request("/setup", {
 		method: "POST",
@@ -233,7 +232,7 @@ export async function readOnlyFetch(path: string, options: RequestInit = {}): Pr
  * Frontend-only checks never replace server or network-level authorization.
  */
 export async function operatorOnlyFetch(
-	role: AccessRole,
+	role: AccessRole_t,
 	path: string,
 	options: RequestInit,
 ): Promise<Response> {

@@ -12,13 +12,13 @@ import {
 	type GdtSchema,
 	type GdtTopicBinding as Binding,
 } from "../../data/gdtBinding";
+import type { GdtSchemaKind_t } from "../../config/gdtEnums";
+import { CHANNEL_VALUE_KIND } from "../../data/types";
 import styles from "./GdtTopicBinding.module.css";
-
-type SchemaKind = GdtSchema["kind"];
 
 const blankSchema = (): GdtSchema => ({ kind: "number-sized" });
 
-function newSchema(kind: SchemaKind): GdtSchema {
+function newSchema(kind: GdtSchemaKind_t): GdtSchema {
 	switch (kind) {
 		case "message": return { kind };
 		case "enum": return { kind, variants: [{ name: "Unknown", discriminant: 0 }] };
@@ -38,14 +38,14 @@ function SchemaEditor({
 	onChange: (schema: GdtSchema) => void;
 	depth?: number;
 }) {
-	function setKind(kind: SchemaKind) {
+	function setKind(kind: GdtSchemaKind_t) {
 		onChange(newSchema(kind));
 	}
 	return (
 		<div className={styles.schemaNode} style={{ marginInlineStart: depth ? 12 : 0 }}>
 			<label>
 				Type
-				<select value={schema.kind} onChange={(event) => setKind(event.target.value as SchemaKind)}>
+				<select value={schema.kind} onChange={(event) => setKind(event.target.value as GdtSchemaKind_t)}>
 					<option value="number-sized">NumberSized</option>
 					<option value="message">Message</option>
 					<option value="enum">Enum</option>
@@ -172,7 +172,7 @@ export function GdtTopicBinding({
 	const activeSchema = selectedTopic && !manual
 		? schemaFromDeclaration(selectedTopic.declaration)
 		: schema;
-	const fields = useMemo(() => listSchemaFields(activeSchema).filter((field) => !numericOnly || field.kind === "number"), [activeSchema, numericOnly]);
+	const fields = useMemo(() => listSchemaFields(activeSchema).filter((field) => !numericOnly || field.kind === CHANNEL_VALUE_KIND.Number), [activeSchema, numericOnly]);
 	const selectedField = fields.find((field) => field.pathKey === pathKey);
 
 	function startEdit() {
@@ -190,7 +190,7 @@ export function GdtTopicBinding({
 		setManual(false);
 		const nextSchema = schemaFromDeclaration(topic.declaration);
 		setSchema(nextSchema);
-		const available = listSchemaFields(nextSchema).filter((field) => !numericOnly || field.kind === "number");
+		const available = listSchemaFields(nextSchema).filter((field) => !numericOnly || field.kind === CHANNEL_VALUE_KIND.Number);
 		setPathKey(available[0]?.pathKey ?? "");
 		setError("");
 	}

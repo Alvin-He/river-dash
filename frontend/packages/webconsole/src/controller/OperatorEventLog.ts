@@ -1,12 +1,10 @@
 import type { Unsubscribe } from "./topics";
-
-export type EventKind = "REQUEST" | "RESPONSE" | "REPORT" | "SYSTEM" | "LOG";
-export type EventSeverity = "debug" | "info" | "warning" | "error" | "critical" | "unknown";
+import { EVENT_KIND, EVENT_SEVERITY, type EventKind_t, type EventSeverity_t } from "../config/eventEnums";
 export interface OperatorEvent {
 	id: number;
 	occurredAt: string;
-	kind: EventKind;
-	severity: EventSeverity;
+	kind: EventKind_t;
+	severity: EventSeverity_t;
 	message: string;
 	commandId?: string;
 }
@@ -25,7 +23,7 @@ export class OperatorEventLog implements OperatorEventReader {
 	private nextId = 1;
 	private readonly limit = 500;
 
-	hasCommandEvent(kind: "REQUEST" | "RESPONSE", commandId: string): boolean {
+	hasCommandEvent(kind: typeof EVENT_KIND.Request | typeof EVENT_KIND.Response, commandId: string): boolean {
 		return this.entries.some((entry) => entry.kind === kind && entry.commandId === commandId);
 	}
 
@@ -40,9 +38,9 @@ export class OperatorEventLog implements OperatorEventReader {
 		};
 	}
 	record(
-		kind: EventKind,
+		kind: EventKind_t,
 		message: string,
-		severity: EventSeverity = "info",
+		severity: EventSeverity_t = EVENT_SEVERITY.Info,
 		commandId?: string,
 		occurredAt = new Date().toISOString(),
 	): void {

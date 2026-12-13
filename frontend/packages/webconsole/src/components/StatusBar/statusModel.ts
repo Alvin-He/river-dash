@@ -1,4 +1,6 @@
 import type { PendingSnapshot } from "../../data/pendingCommandTracker";
+import type { DashboardProviderKind_t } from "../../data/providerReload";
+import { DASHBOARD_PROVIDER_KIND } from "../../data/providerReload";
 export { parseConnectionReport } from "../../data/standConnectionTopics";
 
 /** Both command and telemetry clients must report success for a connected stand. */
@@ -13,9 +15,9 @@ export function standConnection(
 
 export function pendingSummary(
 	pending: PendingSnapshot,
-	provider: "live" | "demo",
+	provider: DashboardProviderKind_t,
 ): string {
-	const origin = provider === "demo" ? "Simulation" : "Live";
+	const origin = provider === DASHBOARD_PROVIDER_KIND.Demo ? "Simulation" : "Live";
 	if (pending.commands.length === 0) return pending.available ? "None observed" : `Unavailable (${origin.toLowerCase()})`;
 	const summary = `${pending.commands.length} · ${pending.commands.map((command) => command.label).join(", ")}`;
 	return !pending.available

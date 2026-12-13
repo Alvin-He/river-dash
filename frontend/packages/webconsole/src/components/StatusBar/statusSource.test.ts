@@ -2,7 +2,8 @@ import { expect, it } from "vitest";
 import { err, ok, type Result } from "neverthrow";
 import { GlobalDataTable, REMOTE_TOPIC_CHANGED, REMOTE_STREAM_DISCONNECTED } from "@river-dash/global-data-source";
 import { NetworkTopicStream, type Transport } from "@river-dash/global-data-source/network_stream";
-import { createPendingCommandSource, COMMAND_TOPIC, RESPONSE_TOPIC } from "../../data/pendingCommandTracker";
+import { NILE_COMMAND_TOPIC, NILE_COMMAND_RESPONSE_TOPIC } from "../../config/nileTopics";
+import { createPendingCommandSource } from "../../data/pendingCommandTracker";
 import { createStatusSource } from "../../data/statusSource";
 import { STREAM_ALIVE_TOPIC, COMMAND_ALIVE_TOPIC, LOG_TOPIC } from "../../data/standConnectionTopics";
 import { standConnection } from "./statusModel";
@@ -128,21 +129,21 @@ it("clears connection reports on transport loss and preserves the latest qualify
 it("correlates command and response frames using the existing Group/ADT schema", async () => {
 	const f = fixture();
 	try {
-		f.declare(COMMAND_TOPIC, "Group", "RW", [
+		f.declare(NILE_COMMAND_TOPIC, "Group", "RW", [
 			{ name: "id", type: "Message", value: {} },
 			{ name: "command", type: "ADT", value: { variants: [
 				[0, { name: "Safe", type: "U32", value: {} }],
 			] } },
 		]);
-		f.declare(RESPONSE_TOPIC, "Group", "R", [
+		f.declare(NILE_COMMAND_RESPONSE_TOPIC, "Group", "R", [
 			{ name: "id", type: "Message", value: {} },
 			{ name: "status_code", type: "U32", value: {} },
 			{ name: "message", type: "Message", value: {} },
 		]);
-		f.update(COMMAND_TOPIC, [{ str: "test-id" }, { variant: 0, value: { int: 0 } }]);
+		f.update(NILE_COMMAND_TOPIC, [{ str: "test-id" }, { variant: 0, value: { int: 0 } }]);
 		await f.settle();
 		expect(f.pending.getSnapshot().commands).toEqual([{ id: "test-id", label: "Safe" }]);
-		f.update(RESPONSE_TOPIC, [{ str: "test-id" }, { int: 502 }, { str: "Test failure" }]);
+		f.update(NILE_COMMAND_RESPONSE_TOPIC, [{ str: "test-id" }, { int: 502 }, { str: "Test failure" }]);
 		await f.settle();
 		expect(f.pending.getSnapshot().commands).toEqual([]);
 		expect(f.transport.writes).toBe(0);

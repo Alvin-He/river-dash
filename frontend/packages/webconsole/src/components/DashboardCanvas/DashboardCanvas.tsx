@@ -2,13 +2,14 @@ import {
   forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState,
 } from "react";
 import type { LayoutSnapshot } from "../../layout/layoutConfigurations";
-import { layoutStorageKey, type LayoutScope } from "../../layout/layoutStorage";
+import { layoutStorageKey, type LayoutScope_t } from "../../layout/layoutStorage";
 import {
   DEFAULT_SURFACE, MIN_SURFACE_WIDTH, listModules, minWidthFor, minHeightFor, repeatableModuleKind,
-  type ModuleKind, type ManagedModule, type RepeatableModuleKind,
+  type ModuleKind_t, type ManagedModule, type RepeatableModuleKind_t,
 } from "../../layout/dashboardLayout";
 import { useDashboardLayout } from "../../layout/useDashboardLayout";
 import { ModuleWindow } from "../ModuleWindow/ModuleWindow";
+import { MODULE_WINDOW_SOURCE } from "../ModuleWindow/moduleWindowSource";
 import { FloatingModule } from "../FloatingModule";
 import type { UIController } from "../../controller/UIController";
 import type { StandSimulator } from "../../controller/MockStand";
@@ -28,7 +29,8 @@ import {
 import { GRAPH_SETTINGS_KEY, type GraphSettings } from "../../modules/time-series-graph/graphSettings";
 import type { TelemetrySettings } from "../../modules/telemetry/telemetrySettings";
 import type { GdtTopicBinding as GdtTopicBindingConfig } from "../../data/gdtBinding";
-import type { DashboardDataSource } from "../../data/types";
+import { DATA_ORIGIN, type DashboardDataSource } from "../../data/types";
+import { DASHBOARD_PROVIDER_KIND, type DashboardProviderKind_t } from "../../data/providerReload";
 import { useDataSnapshot } from "../../data/useDataSnapshot";
 import styles from "./DashboardCanvas.module.css";
 
@@ -37,7 +39,7 @@ export type { ManagedModule } from "../../layout/dashboardLayout";
 export interface DashboardCanvasHandle {
   getLayoutSnapshot: () => LayoutSnapshot;
   applyLayoutSnapshot: (snapshot: LayoutSnapshot) => void;
-  addModule: (kind: ModuleKind) => string;
+  addModule: (kind: ModuleKind_t) => string;
   removeModule: (id: string) => void;
 }
 
@@ -49,19 +51,19 @@ interface DashboardCanvasProps {
 	simulator?: StandSimulator;
   eventLog: OperatorEventReader;
   dataSource: DashboardDataSource;
-  layoutScope: LayoutScope;
+  layoutScope: LayoutScope_t;
   readOnly?: boolean;
-  provider?: "demo" | "live";
+  provider?: DashboardProviderKind_t;
 }
 
-function settingsKey(id: string, kind: RepeatableModuleKind, scope: LayoutScope): string {
+function settingsKey(id: string, kind: RepeatableModuleKind_t, scope: LayoutScope_t): string {
   const base = kind === "graphs" ? GRAPH_SETTINGS_KEY : TELEMETRY_SETTINGS_KEY;
   return layoutStorageKey(id === kind ? base : `${base}:${id}`, scope);
 }
 
 /** Renders the current module membership with shared data and layout state. */
 export const DashboardCanvas = forwardRef<DashboardCanvasHandle, DashboardCanvasProps>(
-  function DashboardCanvas({ isLocked, resetSequence, onModulesChange, controller, simulator, eventLog, dataSource, layoutScope, readOnly = false, provider = "demo" }, ref) {
+  function DashboardCanvas({ isLocked, resetSequence, onModulesChange, controller, simulator, eventLog, dataSource, layoutScope, readOnly = false, provider = DASHBOARD_PROVIDER_KIND.Demo }, ref) {
     const snapshot = useDataSnapshot(dataSource);
     const canvasRef = useRef<HTMLElement>(null);
     const graphRefs = useRef(new Map<string, TimeSeriesGraphHandle>());
@@ -158,12 +160,12 @@ export const DashboardCanvas = forwardRef<DashboardCanvasHandle, DashboardCanvas
       resetLayout();
     }, [resetSequence, resetLayout]);
 
-    function renderOperationalPanel(kind: ModuleKind) {
+    function renderOperationalPanel(kind: ModuleKind_t) {
       const isAffected = affectedModuleIds.has(kind);
       switch (kind) {
         case "pressure":
-          return readOnly || provider === "live"
-            ? <PlaceholderModule title="Stand simulator" message={provider === "live" ? "The stand simulator is only available in Demo mode." : "View-only access — simulator controls are unavailable"} isAffected={isAffected} />
+          return readOnly || provider === DASHBOARD_PROVIDER_KIND.Live
+            ? <PlaceholderModule title="Stand simulator" message={provider === DASHBOARD_PROVIDER_KIND.Live ? "The stand simulator is only available in Demo mode." : "View-only access — simulator controls are unavailable"} isAffected={isAffected} />
             : simulator && controller
               ? <MockStandModule controller={controller} simulator={simulator} isAffected={isAffected} />
               : <PlaceholderModule title="Stand simulator" message="The demo simulator is unavailable." isAffected={isAffected} />;
@@ -201,7 +203,7 @@ export const DashboardCanvas = forwardRef<DashboardCanvasHandle, DashboardCanvas
             <FloatingModule key={id} {...panelEvents(id)} minHeight={minHeightFor(id)}>
               <ModuleWindow
                 label={label}
-                source={snapshot.origin === "live" ? "live" : "simulation"}
+                source={snapshot.origin === DATA_ORIGIN.Live ? MODULE_WINDOW_SOURCE.Live : MODULE_WINDOW_SOURCE.Simulation}
                 canPopOut={true}
                 showRemove={true}
                 onRemove={!isLocked ? () => removeInstance(id) : undefined}

@@ -1,14 +1,14 @@
 import { useContext, type ReactNode } from "react";
 import { ModuleWindowContext } from "../ModuleWindow/moduleWindowContext";
 import styles from "./ModuleFrame.module.css";
+import { MODULE_STATUS, type ModuleStatus_t } from "./moduleStatus";
 import "./ModuleFrame.effects.css";
 
-export type ModuleStatus = "live" | "idle" | "warning" | "error";
 
 interface ModuleFrameProps {
 	children: ReactNode;
 	title: string;
-	status?: ModuleStatus;
+	status?: ModuleStatus_t;
 	statusLabel?: string;
 	actions?: ReactNode;
 	className?: string;
@@ -23,7 +23,7 @@ interface ModuleFrameProps {
 export function ModuleFrame({
 	children,
 	title,
-	status = "idle",
+	status = MODULE_STATUS.Idle,
 	statusLabel,
 	actions,
 	className = "",

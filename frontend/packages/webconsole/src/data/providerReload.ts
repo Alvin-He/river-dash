@@ -1,17 +1,22 @@
-import type { AccessRole } from "../auth/authApi";
+import { ACCESS_ROLE, type AccessRole_t } from "../../accessRole";
 
-export type DashboardProviderKind = "live" | "demo";
+/** Providers operators may select before opening the dashboard. */
+export const DASHBOARD_PROVIDER_KIND = {
+	Live: "live",
+	Demo: "demo",
+} as const;
+export type DashboardProviderKind_t = (typeof DASHBOARD_PROVIDER_KIND)[keyof typeof DASHBOARD_PROVIDER_KIND];
 
 export type StandProviderSelection =
-	| { readonly role: "viewer"; readonly kind: "live" }
-	| { readonly role: "operator"; readonly kind: DashboardProviderKind };
+	| { readonly role: typeof ACCESS_ROLE.Viewer; readonly kind: typeof DASHBOARD_PROVIDER_KIND.Live }
+	| { readonly role: typeof ACCESS_ROLE.Operator; readonly kind: DashboardProviderKind_t };
 
 /** Viewers always monitor live data; only operators choose a stand provider. */
 export function resolveStartupProvider(
-	role: AccessRole,
-	requested: DashboardProviderKind | undefined,
+	role: AccessRole_t,
+	requested: DashboardProviderKind_t | undefined,
 ): StandProviderSelection | undefined {
-	if (role === "viewer") return { role, kind: "live" };
+	if (role === ACCESS_ROLE.Viewer) return { role, kind: DASHBOARD_PROVIDER_KIND.Live };
 	return requested === undefined ? undefined : { role, kind: requested };
 }
 
@@ -19,7 +24,7 @@ const PROVIDER_RELOAD_KEY = "riverdash:provider-after-reload";
 
 /** Store a one-time provider choice before a full page reload. */
 export function requestProviderAfterReload(
-	kind: DashboardProviderKind,
+	kind: DashboardProviderKind_t,
 	storage: Pick<Storage, "setItem"> = sessionStorage,
 ): void {
 	storage.setItem(PROVIDER_RELOAD_KEY, kind);
@@ -28,8 +33,8 @@ export function requestProviderAfterReload(
 /** Consume the provider choice once so startup cannot enter a reload loop. */
 export function consumeProviderAfterReload(
 	storage: Pick<Storage, "getItem" | "removeItem"> = sessionStorage,
-): DashboardProviderKind | undefined {
+): DashboardProviderKind_t | undefined {
 	const value = storage.getItem(PROVIDER_RELOAD_KEY);
 	storage.removeItem(PROVIDER_RELOAD_KEY);
-	return value === "live" || value === "demo" ? value : undefined;
+	return Object.values(DASHBOARD_PROVIDER_KIND).find((kind) => kind === value);
 }

@@ -4,7 +4,14 @@ export interface GraphPoint {
 	readonly breakBefore?: boolean;
 }
 
-export type GraphLineStyle = "solid" | "dash" | "dot" | "dash-dot";
+/** Supported trace rendering styles stored in graph settings. */
+export const GRAPH_LINE_STYLE = {
+	Solid: "solid",
+	Dash: "dash",
+	Dot: "dot",
+	DashDot: "dash-dot",
+} as const;
+export type GraphLineStyle_t = (typeof GRAPH_LINE_STYLE)[keyof typeof GRAPH_LINE_STYLE];
 
 export interface GraphSeries {
 	channel: string;
@@ -12,7 +19,7 @@ export interface GraphSeries {
 	displayName?: string;
 	unit: string;
 	color: string;
-	lineStyle?: GraphLineStyle;
+	lineStyle?: GraphLineStyle_t;
 	points: readonly GraphPoint[];
 }
 

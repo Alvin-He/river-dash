@@ -4,19 +4,22 @@ import { TopicOpenMode } from "@river-dash/global-data-source/literals";
 import { EventTopicUpdate, type TopicRead, type TopicRW } from "@river-dash/global-data-source/topic";
 import { ADT, Enum, Group, I64, Message, U32, U64, type Any, type DataTypes_t } from "@river-dash/global-data-source/types";
 import { Temporal } from "temporal-polyfill";
+import { NILE_COMMAND_TOPIC, NILE_COMMAND_RESPONSE_TOPIC } from "../config/nileTopics";
+import { DASHBOARD_PROVIDER_KIND, type DashboardProviderKind_t } from "../data/providerReload";
 import { OperatorEventLog } from "./OperatorEventLog";
 import { TopicUIController } from "./UIController";
 import { auditModeEntryPreconditions } from "./modeRules";
-import { TOPICS, OPERATING_MODES, VALVES, type OperatingMode, type TopicName, type TopicReader, type TopicWriter, type TopicValues, type ValveState, type ValveStates } from "./topics";
-import { GDT_STAND_TOPICS, GDT_VALVE_REPORTS } from "./gdtStandTopicNames";
+import { TOPICS, OPERATING_MODE, VALVES, VALVE_REPORT_NAME, VALVE_STATE, VALVE_TARGET, type OperatingMode_t, type TopicName_t, type TopicReader, type TopicWriter, type TopicValues, type ValveState_t, type ValveStates } from "./topics";
+import { GDT_COMMAND_NAME, GDT_STAND_TOPICS, GDT_VALVE_REPORTS } from "./gdtStandTopicNames";
+import { EVENT_KIND, EVENT_SEVERITY } from "../config/eventEnums";
 import { parseCommandResponse } from "../data/pendingCommandTracker";
 import { commandDeclaration, uniqueVariant, ambiguousPressureCommand } from "../data/commandDeclarations";
 import { STREAM_ALIVE_TOPIC, COMMAND_ALIVE_TOPIC, connectionReportSample, parseConnectionReport } from "../data/standConnectionTopics";
 
-function enumForMode(mode: OperatingMode, declaration?: Any): Enum {
+function enumForMode(mode: OperatingMode_t, declaration?: Any): Enum {
 	const value = new Enum();
 	if (declaration === undefined) {
-		OPERATING_MODES.forEach((item, index) => value.associate(index, item));
+		Object.values(OPERATING_MODE).forEach((item, index) => value.associate(index, item));
 	} else if (declaration instanceof Enum) {
 		for (const entry of declaration.get_variants()) value.associate(entry.discriminant, entry.name);
 	} else throw new Error("Incompatible operator mode declaration");
@@ -37,11 +40,11 @@ function declaredEnumName(value: unknown, declaration: unknown): string | undefi
 		? declaration.get_variant(variant)?.name : undefined;
 }
 
-function valveState(value: unknown, declaration: unknown): ValveState {
+function valveState(value: unknown, declaration: unknown): ValveState_t {
 	switch (declaredEnumName(value, declaration)) {
-		case "Open": return "OPEN";
-		case "Closed": return "CLOSED";
-		default: return "UNKNOWN";
+		case VALVE_REPORT_NAME.Open: return VALVE_STATE.Open;
+		case VALVE_REPORT_NAME.Closed: return VALVE_STATE.Closed;
+		default: return VALVE_STATE.Unknown;
 	}
 }
 
@@ -64,13 +67,13 @@ function liveConnectionsReported(table: GlobalDataTable<Transport>): boolean {
 	);
 }
 
-function readOperatorMode(table: GlobalDataTable<Transport>, demo: boolean): OperatingMode | null {
+function readOperatorMode(table: GlobalDataTable<Transport>, demo: boolean): OperatingMode_t | null {
 	// The operator mode is console-owned; it cannot make ordinary controls
 	// available when live connection or valve reports are missing.
 	if (!demo && !readValves(table, false)) return null;
 	const data = currentTopicData(table, GDT_STAND_TOPICS.operatorMode, true);
 	const name = declaredEnumName(data, table.get_all_topics().get(GDT_STAND_TOPICS.operatorMode)?.declaration);
-	return OPERATING_MODES.find((mode) => mode === name) ?? null;
+	return Object.values(OPERATING_MODE).find((mode) => mode === name) ?? null;
 }
 
 function readValves(table: GlobalDataTable<Transport>, demo: boolean): ValveStates | null {
@@ -90,10 +93,10 @@ function readValves(table: GlobalDataTable<Transport>, demo: boolean): ValveStat
 
 function readCommandResponse(table: GlobalDataTable<Transport>, demo: boolean) {
 	if (!demo) {
-		const response = table.get_remote_topic(GDT_STAND_TOPICS.commandResponse);
+		const response = table.get_remote_topic(NILE_COMMAND_RESPONSE_TOPIC);
 		if (response?.info.mode !== TopicOpenMode.Read || response.info.type !== Group.TYPE) return undefined;
 	}
-	return wireResponse(currentTopicData(table, GDT_STAND_TOPICS.commandResponse, demo));
+	return wireResponse(currentTopicData(table, NILE_COMMAND_RESPONSE_TOPIC, demo));
 }
 
 function makeCommand(id: string, variant: number, name: string, payload: Any, payloadType: DataTypes_t): Group {
@@ -107,7 +110,7 @@ function makeCommand(id: string, variant: number, name: string, payload: Any, pa
 
 function modeWriter(table: GlobalDataTable<Transport>): TopicRW<Any> {
 	if (!table.get_all_topics().has(GDT_STAND_TOPICS.operatorMode)) {
-		const safe = enumForMode("SAFE");
+		const safe = enumForMode(OPERATING_MODE.Safe);
 		return table.initialize_topic(
 			GDT_STAND_TOPICS.operatorMode,
 			TopicOpenMode.ReadWriteMany,
@@ -123,25 +126,25 @@ function modeWriter(table: GlobalDataTable<Transport>): TopicRW<Any> {
 }
 
 /** Connect the shared mode controls to the backend's current GDT wire topics. */
-export function createGdtStandController(table: GlobalDataTable<Transport>, events: OperatorEventLog, provider: "live" | "demo" = "live"): TopicUIController {
+export function createGdtStandController(table: GlobalDataTable<Transport>, events: OperatorEventLog, provider: DashboardProviderKind_t = DASHBOARD_PROVIDER_KIND.Live): TopicUIController {
 	if (!table.get_all_topics().has(GDT_STAND_TOPICS.operatorMode)) modeWriter(table);
 	const modeRead = table.get_topic(GDT_STAND_TOPICS.operatorMode, TopicOpenMode.Read);
 	const modeHandle: TopicRead<Any> | undefined = modeRead.isOk() ? modeRead._unsafeUnwrap() : undefined;
 	let nextId = 1;
 	let commandWriter: TopicRW<Any> | undefined;
 	let commandInfo: TopicInfo | undefined;
-	const demo = provider === "demo";
+	const demo = provider === DASHBOARD_PROVIDER_KIND.Demo;
 	// A random session prefix avoids collisions with retained or concurrent requests.
 	const sessionId = demo ? "demo" : `live-${Array.from(crypto.getRandomValues(new Uint32Array(4)), (part) => part.toString(16).padStart(8, "0")).join("")}`;
 	const sendCommand = (id: string, name: string, makePayload: (declaration: Any) => Any) => {
-		const info = table.get_all_topics().get(GDT_STAND_TOPICS.command);
+		const info = table.get_all_topics().get(NILE_COMMAND_TOPIC);
 		const command = commandDeclaration(info?.declaration);
 		const variant = command && uniqueVariant(command, name);
 		if (!command || !variant || ambiguousPressureCommand(command, name)) throw new Error(`Command ${name} is unavailable or ambiguous`);
 		const message = makeCommand(id, variant.discriminant, name, makePayload(variant.value), variant.type);
-		if (!demo) return table.send_remote_update(GDT_STAND_TOPICS.command, message);
+		if (!demo) return table.send_remote_update(NILE_COMMAND_TOPIC, message);
 		if (!commandWriter || commandInfo !== info) {
-			const writer = table.get_topic(GDT_STAND_TOPICS.command, TopicOpenMode.ReadWrite);
+			const writer = table.get_topic(NILE_COMMAND_TOPIC, TopicOpenMode.ReadWrite);
 			if (writer.isErr()) throw new Error("Demo command topic is not ready");
 			commandWriter = writer.value;
 			commandInfo = info;
@@ -150,13 +153,13 @@ export function createGdtStandController(table: GlobalDataTable<Transport>, even
 	};
 
 	const reader: TopicReader = {
-		read<T extends TopicName>(topic: T): TopicValues[T] | undefined {
+		read<T extends TopicName_t>(topic: T): TopicValues[T] | undefined {
 			if (topic === TOPICS.reportedMode) return readOperatorMode(table, demo) as TopicValues[T] | null as TopicValues[T];
 			if (topic === TOPICS.valveStates) return readValves(table, demo) as TopicValues[T] | null as TopicValues[T];
 			if (topic === TOPICS.commandResponse) return readCommandResponse(table, demo) as TopicValues[T];
 			return undefined;
 		},
-		subscribe<T extends TopicName>(topic: T, callback: (value: TopicValues[T] | undefined) => void) {
+		subscribe<T extends TopicName_t>(topic: T, callback: (value: TopicValues[T] | undefined) => void) {
 			let previous: string | undefined;
 			let first = true;
 			const refresh = () => {
@@ -175,7 +178,7 @@ export function createGdtStandController(table: GlobalDataTable<Transport>, even
 				: topic === TOPICS.valveStates
 					? Object.values(GDT_VALVE_REPORTS)
 					: topic === TOPICS.commandResponse
-						? [GDT_STAND_TOPICS.commandResponse]
+						? [NILE_COMMAND_RESPONSE_TOPIC]
 						: [];
 			const localHandles = names.flatMap((name) => {
 				const result = table.get_topic(name, TopicOpenMode.Read);
@@ -190,12 +193,12 @@ export function createGdtStandController(table: GlobalDataTable<Transport>, even
 		},
 	};
 	const writer: TopicWriter = {
-		publish<T extends TopicName>(topic: T, value: TopicValues[T]) {
+		publish<T extends TopicName_t>(topic: T, value: TopicValues[T]) {
 			if (topic === TOPICS.requestedMode) {
 				const request = value as TopicValues[typeof TOPICS.requestedMode];
 				const mode = enumForMode(request.mode, table.get_all_topics().get(GDT_STAND_TOPICS.operatorMode)?.declaration);
 				modeWriter(table).write_data(mode);
-				if (request.mode === "SAFE") return sendCommand(request.id, "Safe", (declaration) => {
+				if (request.mode === OPERATING_MODE.Safe) return sendCommand(request.id, GDT_COMMAND_NAME.Safe, (declaration) => {
 					if (!(declaration instanceof U32)) throw new Error("Incompatible Safe command declaration");
 					return U32.from(0)._unsafeUnwrap();
 				});
@@ -205,7 +208,7 @@ export function createGdtStandController(table: GlobalDataTable<Transport>, even
 				const request = value as TopicValues[typeof TOPICS.valveRequest];
 				return sendCommand(request.id, GDT_VALVE_REPORTS[request.valve], (declaration) => {
 					if (!(declaration instanceof Enum)) throw new Error("Incompatible valve command declaration");
-					const action = uniqueVariant(declaration, request.target === "OPEN" ? "Open" : "Closed");
+					const action = uniqueVariant(declaration, request.target === VALVE_TARGET.Open ? VALVE_REPORT_NAME.Open : VALVE_REPORT_NAME.Closed);
 					if (!action) throw new Error("Valve action is unavailable or ambiguous");
 					const payload = new Enum();
 					for (const entry of declaration.get_variants()) payload.associate(entry.discriminant, entry.name);
@@ -246,7 +249,7 @@ export function createGdtStandController(table: GlobalDataTable<Transport>, even
 		if (key === lastAudit) return;
 		lastAudit = key;
 		if (reasons.length > 0) {
-			events.record("SYSTEM", `Current mode ${mode} has unmet valve entry conditions: ${reasons.join("; ")}`, "warning");
+			events.record(EVENT_KIND.System, `Current mode ${mode} has unmet valve entry conditions: ${reasons.join("; ")}`, EVENT_SEVERITY.Warning);
 		}
 	};
 	table.addEventListener(REMOTE_TOPIC_CHANGED, audit);

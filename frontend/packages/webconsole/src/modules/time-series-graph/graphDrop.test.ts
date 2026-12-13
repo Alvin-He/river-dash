@@ -3,16 +3,15 @@ import {
 	attachGraphChannel,
 	DEFAULT_GRAPH_SETTINGS,
 	getPlottedSeries,
-	GRAPH_LINE_STYLES,
 	GRAPH_PALETTE,
 	isPlottedChannel,
 	parseGraphSettings,
 	pickTraceAppearance,
 } from "./graphSettings";
-import type { GraphSeries } from "./types";
+import { GRAPH_LINE_STYLE, type GraphSeries } from "./types";
 
 const demoSeries: GraphSeries[] = Array.from(
-	{ length: GRAPH_PALETTE.length * GRAPH_LINE_STYLES.length + 1 },
+	{ length: GRAPH_PALETTE.length * Object.values(GRAPH_LINE_STYLE).length + 1 },
 	(_, index) => ({
 		channel: `reading_${index}`,
 		unit: "psi",
@@ -53,8 +52,8 @@ describe("telemetry channel drops and automatic trace styling", () => {
 			const trace = settings.channels[`reading_${index}`];
 			expect(trace.color).toBe(GRAPH_PALETTE[index % GRAPH_PALETTE.length]);
 			expect(trace.lineStyle).toBe(
-				GRAPH_LINE_STYLES[
-					Math.floor(index / GRAPH_PALETTE.length) % GRAPH_LINE_STYLES.length
+				Object.values(GRAPH_LINE_STYLE)[
+					Math.floor(index / GRAPH_PALETTE.length) % Object.values(GRAPH_LINE_STYLE).length
 				],
 			);
 		}
@@ -64,7 +63,7 @@ describe("telemetry channel drops and automatic trace styling", () => {
 					(trace) => `${trace.color}/${trace.lineStyle}`,
 				),
 			).size,
-		).toBe(GRAPH_PALETTE.length * GRAPH_LINE_STYLES.length);
+		).toBe(GRAPH_PALETTE.length * Object.values(GRAPH_LINE_STYLE).length);
 	});
 
 	it("avoids combinations already used by manually styled traces", () => {

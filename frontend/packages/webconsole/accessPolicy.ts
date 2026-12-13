@@ -6,8 +6,7 @@
  * suitable for exposing stand controls to the public internet.
  */
 import type { IncomingMessage } from "node:http";
-
-export type BrowserRole = "operator" | "viewer";
+import { ACCESS_ROLE, type AccessRole_t } from "./accessRole.js";
 
 /** Use actual TCP peers, not user-provided X-Forwarded-For addresses. */
 export function isLocalPeer(address: string | undefined): boolean {
@@ -20,8 +19,8 @@ export function isLocalPeer(address: string | undefined): boolean {
 		parts.every((part) => /^\d{1,3}$/.test(part) && Number(part) <= 255);
 }
 
-export function roleForPeer(address: string | undefined): BrowserRole {
-	return isLocalPeer(address) ? "operator" : "viewer";
+export function roleForPeer(address: string | undefined): AccessRole_t {
+	return isLocalPeer(address) ? ACCESS_ROLE.Operator : ACCESS_ROLE.Viewer;
 }
 
 /**
@@ -30,13 +29,13 @@ export function roleForPeer(address: string | undefined): BrowserRole {
  * regardless of their peer/Host (defense in depth for a misrouted tunnel).
  * The dedicated tunnel listener does not depend on these heuristics at all.
  */
-export function roleForRequest(req: IncomingMessage, viewerOnly = false): BrowserRole {
-	if (viewerOnly) return "viewer";
-	if (!isLocalPeer(req.socket.remoteAddress)) return "viewer";
-	if (req.headers["cf-ray"] || req.headers["cf-connecting-ip"]) return "viewer";
+export function roleForRequest(req: IncomingMessage, viewerOnly = false): AccessRole_t {
+	if (viewerOnly) return ACCESS_ROLE.Viewer;
+	if (!isLocalPeer(req.socket.remoteAddress)) return ACCESS_ROLE.Viewer;
+	if (req.headers["cf-ray"] || req.headers["cf-connecting-ip"]) return ACCESS_ROLE.Viewer;
 	const host = (req.headers.host ?? "").toLowerCase();
-	if (!/^(?:localhost|127(?:\.\d{1,3}){3}|\[::1\])(?::\d{1,5})?$/.test(host)) return "viewer";
-	return "operator";
+	if (!/^(?:localhost|127(?:\.\d{1,3}){3}|\[::1\])(?::\d{1,5})?$/.test(host)) return ACCESS_ROLE.Viewer;
+	return ACCESS_ROLE.Operator;
 }
 
 /** An explicit allowlist; no forwarding of viewer mutation endpoints. */

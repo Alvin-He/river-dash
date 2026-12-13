@@ -29,6 +29,7 @@ import {
 } from "../modules/telemetry/toTelemetryReadings";
 import { toGraphSeries } from "../modules/time-series-graph/toGraphSeries";
 import { getLatestSampleTime, splitGraphSegments } from "../modules/time-series-graph/graphMath";
+import { SOURCE_CLOCK, type SourceClock_t } from "./types";
 
 const WALL = 1_800_000_000_000;
 const info = (name = "pressure"): RemoteTopicState["info"] => ({
@@ -53,7 +54,7 @@ const frame = (
 });
 
 /** Deterministic input port used to exercise the provider independently of GDT. */
-function fixture(clock: "unix" | "monotonic" = "monotonic", limits = new Map<string, number>()) {
+function fixture(clock: SourceClock_t = SOURCE_CLOCK.Monotonic, limits = new Map<string, number>()) {
 	let topics: readonly RemoteTopicState[] = [];
 	const callbacks = new Set<() => void>();
 	const reader: RemoteTopicReader = {
@@ -98,7 +99,7 @@ test("discovers declarations without reading filler values and shares immutable 
 	assert.equal(toTelemetryReadings(received, WALL + 2000)[0].value, "0");
 	assert.equal(toTelemetryReadings(received, WALL + 2000)[0].age, "2s");
 	assert.equal(toGraphSeries(received)[0].points[0].timestamp, 20);
-	assert.equal(received.channels[0].freshness?.sourceClock, "monotonic");
+	assert.equal(received.channels[0].freshness?.sourceClock, SOURCE_CLOCK.Monotonic);
 	assert.equal(empty.channels[0].freshness?.availability, "not-received");
 	first();
 	first();
@@ -117,7 +118,7 @@ test("discovers declarations without reading filler values and shares immutable 
 });
 
 test("preserves Unix publisher time, source nanoseconds and receipt time", () => {
-	const f = fixture("unix");
+	const f = fixture(SOURCE_CLOCK.Unix);
 	f.publish([frame(info(), WALL - 3000, WALL, { decimal: 5 })]);
 	const current = f.source.getSnapshot();
 	const channel = current.channels[0];
@@ -129,7 +130,7 @@ test("preserves Unix publisher time, source nanoseconds and receipt time", () =>
 	);
 	assert.equal(channel.samples[0].timestamp, WALL - 3000);
 	assert.equal(channel.samples[0].receivedAtMs, WALL);
-	assert.equal(channel.freshness?.sourceClock, "unix");
+	assert.equal(channel.freshness?.sourceClock, SOURCE_CLOCK.Unix);
 	assert.equal(toTelemetryReadings(current, WALL + 2000)[0].age, "2s");
 	assert.equal(formatReceiptAge(undefined, WALL), "—");
 });
@@ -256,7 +257,7 @@ test("inactive ADT branches are unavailable and graphs break across explicit gap
 });
 
 test("rejects older frames, bounds history, and resets on redeclaration", () => {
-	const f = fixture("unix");
+	const f = fixture(SOURCE_CLOCK.Unix);
 	const declaration = info();
 	const unsubscribe = f.source.subscribe(() => {});
 	f.publish([frame(declaration, WALL, WALL, { decimal: 1 })]);
@@ -322,7 +323,7 @@ test("GDT integration filters local/writable topics and records only accepted re
 				return () => table.removeEventListener(REMOTE_TOPIC_CHANGED, callback);
 			},
 		},
-		"monotonic",
+		SOURCE_CLOCK.Monotonic,
 	);
 	const stop = provider.subscribe(() => {});
 	try {
@@ -399,7 +400,7 @@ test("GDT decodes enum discriminant zero as a real state", () => {
 });
 
 test("status metadata uses accepted declaration receipts, not individual fields or rejected older frames", () => {
-	const f = fixture("monotonic", new Map([["pressure", 5000]]));
+	const f = fixture(SOURCE_CLOCK.Monotonic, new Map([["pressure", 5000]]));
 	const declaration = info();
 	const stop = f.source.subscribe(() => {});
 	f.publish([{ info: declaration, sample: undefined }]);

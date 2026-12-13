@@ -12,11 +12,18 @@ const RELEASE_URL = `https://github.com/cloudflare/cloudflared/releases/download
 const MAX_BINARY_BYTES = 128 * 1024 * 1024;
 const execFileAsync = promisify(execFile);
 
+/** Supported release asset packaging formats. */
+const CLOUDFLARED_FORMAT = {
+	Binary: "binary",
+	Tgz: "tgz",
+} as const;
+type CloudflaredFormat_t = (typeof CLOUDFLARED_FORMAT)[keyof typeof CLOUDFLARED_FORMAT];
+
 type ReleaseAsset = {
 	filename: string;
 	sha256: string;
 	cacheName: string;
-	format: "binary" | "tgz";
+	format: CloudflaredFormat_t;
 };
 
 type Host = Pick<NodeJS.Process, "platform" | "arch" | "env">;
@@ -28,7 +35,7 @@ export function cloudflaredRelease(platform: NodeJS.Platform, arch: string): Rel
 			filename: "cloudflared-windows-amd64.exe",
 			sha256: "2493dbc168923bb3e59e5e7716f71deced92992eea9acd6e9d74f84ac7751343",
 			cacheName: "cloudflared.exe",
-			format: "binary",
+			format: CLOUDFLARED_FORMAT.Binary,
 		};
 	}
 	if (arch !== "arm64" && arch !== "x64") return undefined;
@@ -40,7 +47,7 @@ export function cloudflaredRelease(platform: NodeJS.Platform, arch: string): Rel
 				? "3df43aedc9ff291d1735b5cb576cb97e0b157488796db2e32b28aecabb445775"
 				: "1f99fb518b83dec2ba8d870a7cc991d82a77e6196295a3d2754ba17ab9f91872",
 			cacheName: `cloudflared-linux-${architecture}-${VERSION}`,
-			format: "binary",
+			format: CLOUDFLARED_FORMAT.Binary,
 		};
 	}
 	if (platform !== "darwin") return undefined;
@@ -50,7 +57,7 @@ export function cloudflaredRelease(platform: NodeJS.Platform, arch: string): Rel
 			? "3586ccf397e98e5f437e60e7c307ca6ac463e110580503af8bb8e6f9ebf831bd"
 			: "02f3edfd87684dd5b705607688e4eb4b323f6e777b81e7b3a85af556aa356848",
 		cacheName: `cloudflared-darwin-${architecture}-${VERSION}`,
-		format: "tgz",
+		format: CLOUDFLARED_FORMAT.Tgz,
 	};
 }
 

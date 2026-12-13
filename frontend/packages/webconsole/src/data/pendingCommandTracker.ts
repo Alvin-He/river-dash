@@ -1,14 +1,13 @@
 import { Enum } from "@river-dash/global-data-source/types";
+import { DataTypes, TopicOpenMode } from "@river-dash/global-data-source/literals";
 import { commandDeclaration, ambiguousPressureCommand, uniqueVariant } from "./commandDeclarations";
+import { NILE_COMMAND_TOPIC, NILE_COMMAND_RESPONSE_TOPIC } from "../config/nileTopics";
 
 /** A request whose terminal response has not been observed. */
 export interface PendingCommand {
 	readonly id: string;
 	readonly label: string;
 }
-
-export const COMMAND_TOPIC = "nile_stand_command";
-export const RESPONSE_TOPIC = "nile_stand_command_response";
 
 const commandLabels = new Map([
 	["Valve_Fuel_Pressure", "Fuel pressure"],
@@ -91,11 +90,11 @@ export function createPendingCommandSource(
 	const listeners = new Set<() => void>();
 
 	function refresh() {
-		const request = readTopic(COMMAND_TOPIC);
-		const response = readTopic(RESPONSE_TOPIC);
-		const requestTopic = !request?.disconnected && request?.info.type === "Group" && (request.info.mode === "RW" || request.info.mode === "RWM")
+		const request = readTopic(NILE_COMMAND_TOPIC);
+		const response = readTopic(NILE_COMMAND_RESPONSE_TOPIC);
+		const requestTopic = !request?.disconnected && request?.info.type === DataTypes.Group && (request.info.mode === TopicOpenMode.ReadWrite || request.info.mode === TopicOpenMode.ReadWriteMany)
 			? request : undefined;
-		const responseTopic = !response?.disconnected && response?.info.type === "Group" && (response.info.mode === "R" || response.info.mode === "RWM")
+		const responseTopic = !response?.disconnected && response?.info.type === DataTypes.Group && (response.info.mode === TopicOpenMode.Read || response.info.mode === TopicOpenMode.ReadWriteMany)
 			? response : undefined;
 		const available = requestTopic !== undefined && responseTopic !== undefined;
 		let changed = available !== snapshot.available;

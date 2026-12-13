@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { MockStand } from "./MockStand";
 import { MockTopicStore } from "./MockTopicStore";
 import { canRequestValve } from "./UIController";
-import { TOPICS, type ValveId } from "./topics";
+import { TOPICS, type ValveId_t } from "./topics";
 import { isValveId, VALVES } from "./valves";
 
 /** Confirm our frontend mock IDs stay aligned with nile-common's valve handles. */
@@ -43,7 +43,7 @@ describe("NILE valve definitions", () => {
 		const states = topics.read(TOPICS.valveStates);
 		expect(states?.OF).toBe("OPEN");
 		for (const { id } of VALVES) {
-			if (id !== "OF") expect(states?.[id as ValveId]).toBe("UNKNOWN");
+			if (id !== "OF") expect(states?.[id as ValveId_t]).toBe("UNKNOWN");
 		}
 		stand.reportMode("SAFE");
 		expect(topics.read(TOPICS.valveStates)).toEqual(states);

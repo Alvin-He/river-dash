@@ -1,6 +1,7 @@
 import { ADT, Enum, Group, Message, U32 } from "@river-dash/global-data-source/types";
 import { describe, expect, it } from "vitest";
-import { COMMAND_TOPIC, RESPONSE_TOPIC, createPendingCommandSource, parseCommandRequest, terminalResponseId } from "./pendingCommandTracker";
+import { NILE_COMMAND_TOPIC, NILE_COMMAND_RESPONSE_TOPIC } from "../config/nileTopics";
+import { createPendingCommandSource, parseCommandRequest, terminalResponseId } from "./pendingCommandTracker";
 
 const request = (id: string, variant = 0, value: object = { int: 0 }) => [{ str: id }, { variant, value }];
 const response = (id: string, code = 200) => [{ str: id }, { int: code }, { str: "response" }];
@@ -17,7 +18,7 @@ function fixture() {
 		topics.set(name, { info: { type, mode } });
 		emit();
 	}
-	function ready() { declare(COMMAND_TOPIC, "RW"); declare(RESPONSE_TOPIC, "R"); }
+	function ready() { declare(NILE_COMMAND_TOPIC, "RW"); declare(NILE_COMMAND_RESPONSE_TOPIC, "R"); }
 	function update(name: string, data: unknown) {
 		const topic = topics.get(name)!;
 		topics.set(name, { ...topic, sample: { data } });
@@ -49,62 +50,62 @@ describe("pending command observation", () => {
 		expect(f.source.getSnapshot()).toEqual({ available: false, commands: [] });
 		f.ready();
 		expect(f.source.getSnapshot()).toEqual({ available: true, commands: [] });
-		f.update(COMMAND_TOPIC, request("a"));
-		f.update(COMMAND_TOPIC, request("b"));
+		f.update(NILE_COMMAND_TOPIC, request("a"));
+		f.update(NILE_COMMAND_TOPIC, request("b"));
 		expect(f.ids()).toEqual(["a", "b"]);
-		f.update(RESPONSE_TOPIC, response("b"));
+		f.update(NILE_COMMAND_RESPONSE_TOPIC, response("b"));
 		expect(f.ids()).toEqual(["a"]);
-		f.update(RESPONSE_TOPIC, response("a", 400));
+		f.update(NILE_COMMAND_RESPONSE_TOPIC, response("a", 400));
 		expect(f.ids()).toEqual([]);
 	});
 	it("ignores duplicate echoes, even after a terminal response", () => {
 		const f = fixture(); f.ready();
-		f.update(COMMAND_TOPIC, request("a"));
+		f.update(NILE_COMMAND_TOPIC, request("a"));
 		const before = f.source.getSnapshot();
 		f.emit();
 		expect(f.source.getSnapshot()).toBe(before);
-		f.update(COMMAND_TOPIC, request("a"));
+		f.update(NILE_COMMAND_TOPIC, request("a"));
 		expect(f.source.getSnapshot()).toBe(before);
-		f.update(RESPONSE_TOPIC, response("a"));
-		f.update(COMMAND_TOPIC, request("a"));
-		f.update(RESPONSE_TOPIC, response("a"));
+		f.update(NILE_COMMAND_RESPONSE_TOPIC, response("a"));
+		f.update(NILE_COMMAND_TOPIC, request("a"));
+		f.update(NILE_COMMAND_RESPONSE_TOPIC, response("a"));
 		expect(f.ids()).toEqual([]);
 	});
 	it("does not resurrect requests if a response was observed first", () => {
 		const f = fixture(); f.ready();
-		f.update(RESPONSE_TOPIC, response("a"));
-		f.update(COMMAND_TOPIC, request("a"));
-		f.update(COMMAND_TOPIC, request("b"));
+		f.update(NILE_COMMAND_RESPONSE_TOPIC, response("a"));
+		f.update(NILE_COMMAND_TOPIC, request("a"));
+		f.update(NILE_COMMAND_TOPIC, request("b"));
 		expect(f.ids()).toEqual(["b"]);
 	});
 	it("ignores informational and malformed responses and unrelated IDs", () => {
 		const f = fixture(); f.ready();
-		f.update(COMMAND_TOPIC, request("a"));
+		f.update(NILE_COMMAND_TOPIC, request("a"));
 		for (const data of [response("a", 100), response("a", 999), response("other"), [{ str: "a" }, { int: 200 }], [{ str: "a" }, { int: "200" }, { str: "bad" }]]) {
-			f.update(RESPONSE_TOPIC, data);
+			f.update(NILE_COMMAND_RESPONSE_TOPIC, data);
 			expect(f.ids()).toEqual(["a"]);
 		}
-		f.update(COMMAND_TOPIC, [{ str: "" }, { variant: 1 }]);
+		f.update(NILE_COMMAND_TOPIC, [{ str: "" }, { variant: 1 }]);
 		expect(f.ids()).toEqual(["a"]);
 	});
 	it("tracks without UI subscribers and survives topic redeclarations", () => {
 		const f = fixture(); f.ready();
 		let notifications = 0;
 		const unsubscribe = f.source.subscribe(() => { notifications++; });
-		f.update(COMMAND_TOPIC, request("a"));
+		f.update(NILE_COMMAND_TOPIC, request("a"));
 		unsubscribe();
-		f.update(COMMAND_TOPIC, request("b"));
-		f.declare(COMMAND_TOPIC, "RW");
-		f.declare(RESPONSE_TOPIC, "R");
-		f.update(RESPONSE_TOPIC, response("a"));
+		f.update(NILE_COMMAND_TOPIC, request("b"));
+		f.declare(NILE_COMMAND_TOPIC, "RW");
+		f.declare(NILE_COMMAND_RESPONSE_TOPIC, "R");
+		f.update(NILE_COMMAND_RESPONSE_TOPIC, response("a"));
 		expect(notifications).toBe(1);
 		expect(f.ids()).toEqual(["b"]);
 	});
 	it("does not treat an invalid topic declaration as an available queue", () => {
 		const f = fixture(); f.ready();
-		f.update(COMMAND_TOPIC, request("a"));
-		f.declare(RESPONSE_TOPIC, "RW");
-		f.update(RESPONSE_TOPIC, response("a"));
+		f.update(NILE_COMMAND_TOPIC, request("a"));
+		f.declare(NILE_COMMAND_RESPONSE_TOPIC, "RW");
+		f.update(NILE_COMMAND_RESPONSE_TOPIC, response("a"));
 		expect(f.source.getSnapshot().available).toBe(false);
 		expect(f.ids()).toEqual(["a"]);
 	});

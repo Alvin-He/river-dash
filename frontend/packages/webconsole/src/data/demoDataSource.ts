@@ -4,6 +4,7 @@ import type {
 	NumericChannel,
 	Sample,
 } from "./types";
+import { CHANNEL_VALUE_KIND, DATA_ORIGIN } from "./types";
 
 const HISTORY_LENGTH = 10_000;
 const SAMPLE_INTERVAL_MS = 1000;
@@ -34,7 +35,7 @@ function createHistory(
 /** One independent simulated feed, shared by every display that receives it. */
 export function createDemoDataSource(): DashboardDataSource {
 	interface DemoSnapshot extends DataSnapshot {
-		readonly origin: "demo";
+		readonly origin: typeof DATA_ORIGIN.Demo;
 		readonly channels: readonly NumericChannel[];
 	}
 	let snapshot: DemoSnapshot | undefined;
@@ -45,7 +46,7 @@ export function createDemoDataSource(): DashboardDataSource {
 			// one initial timestamp, even if creation takes several milliseconds.
 			const initialTime = Date.now();
 			snapshot = {
-				origin: "demo",
+				origin: DATA_ORIGIN.Demo,
 				feeds: [
 					{
 						id: "Demo telemetry",
@@ -56,7 +57,7 @@ export function createDemoDataSource(): DashboardDataSource {
 				channels: definitions.map((definition): NumericChannel => ({
 					id: definition.id,
 					unit: definition.unit,
-					kind: "number",
+					kind: CHANNEL_VALUE_KIND.Number,
 					available: true,
 					samples: createHistory(
 						definition.baseline,
@@ -95,7 +96,7 @@ export function createDemoDataSource(): DashboardDataSource {
 			};
 		});
 		snapshot = {
-			origin: "demo",
+			origin: DATA_ORIGIN.Demo,
 			channels,
 			feeds: [
 				{

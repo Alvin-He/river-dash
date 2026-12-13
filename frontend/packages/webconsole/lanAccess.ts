@@ -12,6 +12,7 @@ import type { Plugin, ProxyOptions } from "vite";
 import { normalizeDevCookies } from "./src/auth/devCookie.js";
 import { QuickTunnelManager } from "./quickTunnel.js";
 import { tunnelManagementMiddleware } from "./tunnelManagementApi.js";
+import { ACCESS_ROLE } from "./accessRole.js";
 
 // Preserve the public utility exports used by gateway tests and callers.
 export { allowRemoteApiRequest, isLocalPeer, roleForPeer, roleForRequest } from "./accessPolicy.js";
@@ -48,7 +49,7 @@ function rememberSuccessfulViewerLogin(
 	cookies: string[] | undefined,
 	viewerOnly: boolean,
 ): void {
-	if (roleForRequest(req, viewerOnly) !== "viewer" || !cookies) return;
+	if (roleForRequest(req, viewerOnly) !== ACCESS_ROLE.Viewer || !cookies) return;
 	const sessionCookie = cookies.find((cookie) => /^session=/i.test(cookie));
 	const token = cookieToken(sessionCookie);
 	if (token) viewerSessions.set(tokenDigest(token), Date.now() + SESSION_DURATION_MS);

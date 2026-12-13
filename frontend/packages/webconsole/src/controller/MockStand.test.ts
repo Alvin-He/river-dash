@@ -3,10 +3,10 @@ import { MockStand } from "./MockStand";
 import { MockTopicStore } from "./MockTopicStore";
 import { OperatorEventLog } from "./OperatorEventLog";
 import { TopicUIController } from "./UIController";
-import { TOPICS, type ValveStates } from "./topics";
+import { TOPICS, type ValveState_t, type ValveStates } from "./topics";
 import { VALVES } from "./valves";
 
-function valves(state: "OPEN" | "CLOSED" | "UNKNOWN"): ValveStates {
+function valves(state: ValveState_t): ValveStates {
 	return Object.fromEntries(VALVES.map(({ id }) => [id, state])) as ValveStates;
 }
 

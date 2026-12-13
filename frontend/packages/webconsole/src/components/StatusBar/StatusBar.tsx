@@ -14,14 +14,17 @@ import { VALVES } from "../../controller/valves";
 import type { UIController, CommandActivity } from "../../controller/UIController";
 import { standConnection, pendingSummary } from "./statusModel";
 import { statusSource } from "../../data/statusSource";
-import type { StatusBarPosition } from "../../layout/layoutConfigurations";
+import { DASHBOARD_PROVIDER_KIND, type DashboardProviderKind_t } from "../../data/providerReload";
+import type { StatusBarPosition_t } from "../../layout/layoutConstants";
+import { EVENT_SEVERITY } from "../../config/eventEnums";
+import { COMMAND_KIND, COMMAND_STATUS, OPERATING_MODE, VALVE_TARGET } from "../../controller/topics";
 import styles from "./StatusBar.module.css";
 
 interface Props {
-	position: StatusBarPosition;
+	position: StatusBarPosition_t;
 	visible: boolean;
 	menu: ReactNode;
-	provider?: "live" | "demo";
+	provider?: DashboardProviderKind_t;
 	controller?: Pick<UIController, "getCommandActivity" | "subscribeToCommandActivity">;
 }
 
@@ -49,14 +52,14 @@ function connectionLabel(connected: boolean | undefined): string {
 }
 
 function localPending(activity: readonly CommandActivity[]): PendingCommand[] {
-	return activity.filter((request) => request.status !== "ACCEPTED").map((request) => {
-		const label = request.kind === "MODE" ? (request.target === "SAFE" ? "Safe" : `Mode: ${request.target}`)
-			: request.kind === "VALVE" ? `${VALVES.find(({ id }) => id === request.valve)?.label ?? request.valve}: ${request.target === "OPEN" ? "Open" : "Close"}` : "Fire";
-		return { id: request.id, label: request.status === "UNCERTAIN" ? `${label} (outcome uncertain)` : label };
+	return activity.filter((request) => request.status !== COMMAND_STATUS.Accepted).map((request) => {
+		const label = request.kind === COMMAND_KIND.Mode ? (request.target === OPERATING_MODE.Safe ? "Safe" : `Mode: ${request.target}`)
+			: request.kind === COMMAND_KIND.Valve ? `${VALVES.find(({ id }) => id === request.valve)?.label ?? request.valve}: ${request.target === VALVE_TARGET.Open ? "Open" : "Close"}` : "Fire";
+		return { id: request.id, label: request.status === COMMAND_STATUS.Uncertain ? `${label} (outcome uncertain)` : label };
 	});
 }
 
-export function StatusBar({ position, visible, menu, provider = "live", controller }: Props) {
+export function StatusBar({ position, visible, menu, provider = DASHBOARD_PROVIDER_KIND.Live, controller }: Props) {
 	const snapshot = useSyncExternalStore(statusSource.subscribe, statusSource.getSnapshot);
 	const observed = useSyncExternalStore(
 		pendingCommandSource.subscribe,
@@ -65,7 +68,7 @@ export function StatusBar({ position, visible, menu, provider = "live", controll
 	const [activity, setActivity] = useState<readonly CommandActivity[]>(() => controller?.getCommandActivity() ?? []);
 	useEffect(() => controller?.subscribeToCommandActivity(setActivity), [controller]);
 	// Demo already publishes its requests synchronously through local GDT.
-	const pending = provider === "live" && controller ? mergePendingCommands(observed, localPending(activity)) : observed;
+	const pending = provider === DASHBOARD_PROVIDER_KIND.Live && controller ? mergePendingCommands(observed, localPending(activity)) : observed;
 	const [detailsOpen, setDetailsOpen] = useState(false);
 	const detailsRef = useRef<HTMLDivElement>(null);
 	const triggerRef = useRef<HTMLButtonElement>(null);
@@ -99,17 +102,17 @@ export function StatusBar({ position, visible, menu, provider = "live", controll
 		};
 	}, [visible, detailsOpen]);
 
-	const connected = provider === "demo" ? undefined : standConnection(snapshot.streamConnected, snapshot.commandConnected);
-	const connection = provider === "demo" ? "Simulation" : connectionLabel(connected);
+	const connected = provider === DASHBOARD_PROVIDER_KIND.Demo ? undefined : standConnection(snapshot.streamConnected, snapshot.commandConnected);
+	const connection = provider === DASHBOARD_PROVIDER_KIND.Demo ? "Simulation" : connectionLabel(connected);
 	const connectionStyle = connected === undefined
 		? undefined
 		: connected ? styles.connected : styles.warning;
 	const pendingText = pendingSummary(pending, provider);
-	const log = provider === "live" ? snapshot.latestLog : undefined;
+	const log = provider === DASHBOARD_PROVIDER_KIND.Live ? snapshot.latestLog : undefined;
 	const logText = log
 		? `${log.severity} · ${log.tag}: ${log.message}`
 		: "No error/critical log received";
-	const severity = provider === "demo" ? "info" : log ? "error" : connected === false ? "warning" : "info";
+	const severity = provider === DASHBOARD_PROVIDER_KIND.Demo ? EVENT_SEVERITY.Info : log ? EVENT_SEVERITY.Error : connected === false ? EVENT_SEVERITY.Warning : EVENT_SEVERITY.Info;
 
 	return (
 		<div
@@ -153,20 +156,20 @@ export function StatusBar({ position, visible, menu, provider = "live", controll
 						>
 							<h2>Stand connection</h2>
 							<p>Last reported: {connection}</p>
-							{provider === "live" && <>
+					{provider === DASHBOARD_PROVIDER_KIND.Live && <>
 								<p>Telemetry: {connectionLabel(snapshot.streamConnected)}</p>
 								<p>Commands: {connectionLabel(snapshot.commandConnected)}</p>
 							</>}
-							<h2>Pending commands — {provider === "demo" ? "Simulation" : "Live"}</h2>
+						<h2>Pending commands — {provider === DASHBOARD_PROVIDER_KIND.Demo ? "Simulation" : "Live"}</h2>
 							<PendingList
 								commands={pending.commands}
 								emptyLabel={pending.available ? "None observed" : "Unavailable"}
 							/>
 							{pending.commands.length > 0 && !pending.available && (
-								<p>{provider === "demo" ? "Simulation updates unavailable" : "Live updates unavailable"}</p>
+							<p>{provider === DASHBOARD_PROVIDER_KIND.Demo ? "Simulation updates unavailable" : "Live updates unavailable"}</p>
 							)}
-							{provider === "live" && <h2>Latest error / critical log</h2>}
-							{provider === "live" && (log ? (
+					{provider === DASHBOARD_PROVIDER_KIND.Live && <h2>Latest error / critical log</h2>}
+					{provider === DASHBOARD_PROVIDER_KIND.Live && (log ? (
 								<>
 									<p className={styles.error}>{logText}</p>
 									<p>Source time: {log.timestampMicros} µs (monotonic)</p>

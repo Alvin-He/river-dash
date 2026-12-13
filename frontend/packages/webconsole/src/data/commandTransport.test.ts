@@ -6,10 +6,11 @@ import { GlobalDataTable } from "@river-dash/global-data-source";
 import { NetworkTopicStream, TransportNothing, type Transport } from "@river-dash/global-data-source/network_stream";
 import { TopicOpenMode, DataTypes } from "@river-dash/global-data-source/literals";
 import { Enum, Message } from "@river-dash/global-data-source/types";
+import { NILE_COMMAND_TOPIC, NILE_COMMAND_RESPONSE_TOPIC } from "../config/nileTopics";
 import { createGdtStandController } from "../controller/gdtStandController";
 import { GDT_STAND_TOPICS, GDT_VALVE_REPORTS } from "../controller/gdtStandTopicNames";
 import { OperatorEventLog } from "../controller/OperatorEventLog";
-import { OPERATING_MODES } from "../controller/topics";
+import { OPERATING_MODE } from "../controller/topics";
 import { GdtDemoStand } from "../controller/GdtDemoStand";
 import { createDemoGdtProvider } from "./demoGdtProvider";
 import { createGdtPendingCommandSource } from "./pendingCommandSource";
@@ -68,8 +69,9 @@ function commandFixture() {
 	const wire = new WireFixture();
 	const table = new GlobalDataTable(new NetworkTopicStream<Transport>(wire));
 	const mode = new Enum();
-	OPERATING_MODES.forEach((name, index) => mode.associate(index, name));
-	mode.set_active(OPERATING_MODES.indexOf("CHECKOUT"))._unsafeUnwrap();
+	const operatingModes = Object.values(OPERATING_MODE);
+	operatingModes.forEach((name, index) => mode.associate(index, name));
+	mode.set_active(operatingModes.indexOf(OPERATING_MODE.Checkout))._unsafeUnwrap();
 	table.initialize_topic(GDT_STAND_TOPICS.operatorMode, TopicOpenMode.ReadWriteMany, DataTypes.Enum, mode, Temporal.Now.instant());
 	const controller = createGdtStandController(table, new OperatorEventLog(), "live");
 	function bootstrap() {
@@ -81,9 +83,9 @@ function commandFixture() {
 			wire.declare(name, "R", "Enum", valveDeclaration);
 			wire.update(name, { variant: -4 });
 		}
-		wire.declare(GDT_STAND_TOPICS.command, "RW", "Group", commandDeclaration);
-		wire.update(GDT_STAND_TOPICS.command, [{ str: "" }, { variant: 44, value: { str: "seed" } }]);
-		wire.declare(GDT_STAND_TOPICS.commandResponse, "R", "Group", responseDeclaration);
+		wire.declare(NILE_COMMAND_TOPIC, "RW", "Group", commandDeclaration);
+		wire.update(NILE_COMMAND_TOPIC, [{ str: "" }, { variant: 44, value: { str: "seed" } }]);
+		wire.declare(NILE_COMMAND_RESPONSE_TOPIC, "R", "Group", responseDeclaration);
 	}
 	return { table, wire, controller, bootstrap, dispose() { controller.dispose(); table.dispose(); } };
 }
@@ -128,11 +130,11 @@ test("live command uses declared discriminants and tracks transport failure and 
 		assert.equal(f.controller.getCommandActivity()[0].status, "SENT");
 		await settle();
 		const frame = f.wire.writes.at(-1) as { name: string; data: { data: unknown } };
-		assert.equal(frame.name, GDT_STAND_TOPICS.command);
+		assert.equal(frame.name, NILE_COMMAND_TOPIC);
 		assert.deepEqual(frame.data.data, [{ str: id }, { variant: 92, value: { variant: 17 } }]);
-		f.wire.update(GDT_STAND_TOPICS.commandResponse, [{ str: id }, { int: 100 }, { str: "Informational" }]); await settle();
+		f.wire.update(NILE_COMMAND_RESPONSE_TOPIC, [{ str: id }, { int: 100 }, { str: "Informational" }]); await settle();
 		assert.equal(f.controller.getCommandActivity()[0].status, "SENT");
-		f.wire.update(GDT_STAND_TOPICS.commandResponse, [{ str: id }, { int: 200 }, { str: "Accepted" }]); await settle();
+		f.wire.update(NILE_COMMAND_RESPONSE_TOPIC, [{ str: id }, { int: 200 }, { str: "Accepted" }]); await settle();
 		assert.equal(f.controller.getCommandActivity()[0].status, "ACCEPTED");
 		assert.equal(f.controller.getValveStates()?.OF, "CLOSED");
 		f.wire.update(GDT_VALVE_REPORTS.OF, { variant: 17 }); await settle();
@@ -154,7 +156,7 @@ test("live SAFE awaits a response; interrupted requests remain uncertain without
 		assert.equal(f.controller.getCommandActivity()[0].id, id);
 		f.bootstrap(); await settle();
 		assert.equal(f.wire.writes.length, writes);
-		f.wire.update(GDT_STAND_TOPICS.commandResponse, [{ str: id }, { int: 200 }, { str: "Accepted" }]); await settle();
+		f.wire.update(NILE_COMMAND_RESPONSE_TOPIC, [{ str: id }, { int: 200 }, { str: "Accepted" }]); await settle();
 		assert.equal(f.controller.getCommandHistory()[0].status, "ACCEPTED");
 		assert.deepEqual(f.controller.getCommandActivity(), []);
 		const second = createGdtStandController(f.table, new OperatorEventLog(), "live");
@@ -191,7 +193,7 @@ test("automatic telemetry discovery excludes only named operational topics", asy
 	const source = createDashboardDataSource(table);
 	const stop = source.subscribe(() => {});
 	try {
-		for (const name of [STREAM_ALIVE_TOPIC, COMMAND_ALIVE_TOPIC, GDT_VALVE_REPORTS.OF, GDT_STAND_TOPICS.commandResponse]) {
+		for (const name of [STREAM_ALIVE_TOPIC, COMMAND_ALIVE_TOPIC, GDT_VALVE_REPORTS.OF, NILE_COMMAND_RESPONSE_TOPIC]) {
 			assert.equal(isStandTelemetryTopic(name), false);
 			wire.declare(name, "R", "U32"); wire.update(name, { int: 1 });
 		}

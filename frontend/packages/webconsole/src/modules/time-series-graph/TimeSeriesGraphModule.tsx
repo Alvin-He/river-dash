@@ -8,14 +8,16 @@ import {
 	useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { ModuleFrame } from "../../components/ModuleFrame";
-import type { DataOrigin } from "../../data/types";
+import { ModuleFrame, MODULE_STATUS } from "../../components/ModuleFrame";
+import type { DataOrigin_t } from "../../data/types";
+import { CHANNEL_VALUE_KIND } from "../../data/types";
 import { originLabel } from "../../data/originLabel";
 import { GraphPlot } from "./GraphPlot";
 import {
 	getGraphScale,
 	getLatestSampleTime,
 	getManualGraphScale,
+	MILLISECONDS_PER_SECOND,
 	panYRange,
 	pointsInTimeRange,
 	zoomYRange,
@@ -27,8 +29,10 @@ import {
 	getPlottedSeries,
 	isPlottedChannel,
 	attachGraphChannel,
+	DEFAULT_WINDOW_SECONDS,
 	GRAPH_PALETTE,
 	MAX_OFFSET_SECONDS,
+	MAX_SAVED_CHANNELS,
 	MAX_WINDOW_SECONDS,
 	MIN_WINDOW_SECONDS,
 	parseGraphSettings,
@@ -37,7 +41,7 @@ import {
 } from "./graphSettings";
 import type { GraphSettings, ChannelDisplaySettings } from "./graphSettings";
 import styles from "./TimeSeriesGraphModule.module.css";
-import type { GraphLineStyle, GraphSeries } from "./types";
+import { GRAPH_LINE_STYLE, type GraphLineStyle_t, type GraphSeries } from "./types";
 import { TELEMETRY_GDT_FIELD_MIME } from "../telemetry/channelDrag";
 import { getGdtTopicCatalog } from "@river-dash/global-data-source/topic_subscription";
 import { DataTypes } from "@river-dash/global-data-source/literals";
@@ -61,7 +65,7 @@ function readInitialGraphSettings(storageKey?: string): GraphSettings {
 	const existingAutoCount = settings.gdtLines.filter((line) => line.id.startsWith("discovered:")).length;
 	const remainingAutoSlots = Math.max(0, Math.min(
 		MAX_AUTO_DISCOVERED_LINES - existingAutoCount,
-		128 - settings.gdtLines.length,
+		MAX_SAVED_CHANNELS - settings.gdtLines.length,
 	));
 	if (remainingAutoSlots === 0) return { ...settings, gdtDiscoveryComplete: true };
 
@@ -97,7 +101,7 @@ function readInitialGraphSettings(storageKey?: string): GraphSettings {
 }
 
 interface TimeSeriesGraphModuleProps {
-	origin: DataOrigin;
+	origin: DataOrigin_t;
 	isAffected?: boolean;
 	storageKey?: string;
 	title?: string;
@@ -154,11 +158,11 @@ function NumberSetting({
 	);
 }
 
-const LINE_STYLES: { label: string; value: GraphLineStyle }[] = [
-	{ label: "Solid", value: "solid" },
-	{ label: "Dashed", value: "dash" },
-	{ label: "Dotted", value: "dot" },
-	{ label: "Dash-dot", value: "dash-dot" },
+const LINE_STYLES: { label: string; value: GraphLineStyle_t }[] = [
+	{ label: "Solid", value: GRAPH_LINE_STYLE.Solid },
+	{ label: "Dashed", value: GRAPH_LINE_STYLE.Dash },
+	{ label: "Dotted", value: GRAPH_LINE_STYLE.Dot },
+	{ label: "Dash-dot", value: GRAPH_LINE_STYLE.DashDot },
 ];
 
 export const TimeSeriesGraphModule = forwardRef<
@@ -208,8 +212,8 @@ export const TimeSeriesGraphModule = forwardRef<
 	const latestSampleTime = getLatestSampleTime(availableSeries);
 	const latestTimestamp = latestSampleTime ?? 0;
 	const viewEnd =
-		(frozenLatest ?? latestTimestamp) - settings.endOffsetSeconds * 1000;
-	const viewStart = viewEnd - settings.windowSeconds * 1000;
+		(frozenLatest ?? latestTimestamp) - settings.endOffsetSeconds * MILLISECONDS_PER_SECOND;
+	const viewStart = viewEnd - settings.windowSeconds * MILLISECONDS_PER_SECOND;
 
 	const selectedSeries = useMemo(
 		() => getPlottedSeries(availableSeries, plotSettings),
@@ -218,8 +222,8 @@ export const TimeSeriesGraphModule = forwardRef<
 	const unavailableLines = selectedSeries.filter((line) => lineStatuses[line.channel.slice("gdt-line:".length)] !== "ready").length;
 	const acceptsDraggedGdtBinding = !!draggedGdtBinding &&
 		listSchemaFields(draggedGdtBinding.manualSchema).some((field) =>
-			field.kind === "number" && JSON.stringify(field.path) === JSON.stringify(draggedGdtBinding.fieldPath),
-		) && settings.gdtLines.length < 128;
+			field.kind === CHANNEL_VALUE_KIND.Number && JSON.stringify(field.path) === JSON.stringify(draggedGdtBinding.fieldPath),
+		) && settings.gdtLines.length < MAX_SAVED_CHANNELS;
 	const showDropGlow = dragHover && acceptsDraggedGdtBinding;
 
 	const visiblePoints = useMemo(
@@ -282,7 +286,7 @@ export const TimeSeriesGraphModule = forwardRef<
 					? current.gdtLines.map((line) => line.id === lineId
 						? { id: line.id, ...(binding ? { binding } : {}) }
 						: line)
-					: [{ id: lineId, ...(binding ? { binding } : {}) }, ...current.gdtLines]).slice(0, 128),
+					: [{ id: lineId, ...(binding ? { binding } : {}) }, ...current.gdtLines]).slice(0, MAX_SAVED_CHANNELS),
 				attachedChannels: current.attachedChannels === null
 					? null
 					: binding
@@ -296,7 +300,7 @@ export const TimeSeriesGraphModule = forwardRef<
 		const id = typeof crypto !== "undefined" && "randomUUID" in crypto
 			? crypto.randomUUID()
 			: `line-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-		changeSettings((current) => ({ ...current, gdtLines: [{ id }, ...current.gdtLines].slice(0, 128) }));
+		changeSettings((current) => ({ ...current, gdtLines: [{ id }, ...current.gdtLines].slice(0, MAX_SAVED_CHANNELS) }));
 	}
 
 	function removeGdtLine(lineId: string) {
@@ -375,7 +379,7 @@ export const TimeSeriesGraphModule = forwardRef<
 		setFrozenLatest(null);
 		changeSettings((current) => ({
 			...current,
-			windowSeconds: 60,
+			windowSeconds: DEFAULT_WINDOW_SECONDS,
 			endOffsetSeconds: 0,
 			tickSeconds: null,
 			yRange: null,
@@ -441,10 +445,10 @@ export const TimeSeriesGraphModule = forwardRef<
 						: `line-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 					changeSettings((current) => ({
 						...current,
-						gdtLines: [{ id, binding }, ...current.gdtLines].slice(0, 128),
+						gdtLines: [{ id, binding }, ...current.gdtLines].slice(0, MAX_SAVED_CHANNELS),
 						attachedChannels: current.attachedChannels === null
 							? null
-							: [...new Set([...current.attachedChannels, `gdt-line:${id}`])].slice(0, 128),
+							: [...new Set([...current.attachedChannels, `gdt-line:${id}`])].slice(0, MAX_SAVED_CHANNELS),
 					}));
 					onGdtBindingDragEnd?.();
 				}
@@ -452,7 +456,7 @@ export const TimeSeriesGraphModule = forwardRef<
 		>
 			<ModuleFrame
 				title={title}
-				status="idle"
+				status={MODULE_STATUS.Idle}
 				statusLabel={originLabel(origin)}
 				actions={toolbarActions}
 				className={isAffected ? "affected-module" : ""}
@@ -706,7 +710,7 @@ export const TimeSeriesGraphModule = forwardRef<
 							<fieldset className={styles.settingsGroup}>
 								<legend>Measurements & traces</legend>
 								<div className={styles.buttonRow}>
-									<button type="button" onClick={addGdtLine} disabled={settings.gdtLines.length >= 128}>Add GDT topic</button>
+									<button type="button" onClick={addGdtLine} disabled={settings.gdtLines.length >= MAX_SAVED_CHANNELS}>Add GDT topic</button>
 								</div>
 								<div className={styles.buttonRow}>
 									<button
@@ -811,7 +815,7 @@ export const TimeSeriesGraphModule = forwardRef<
 												</label>
 												<label className={styles.inlineField}>
 													Line
-													<select value={style.lineStyle} onChange={(event) => setChannel(current, index, { lineStyle: event.target.value as GraphLineStyle })}>
+													<select value={style.lineStyle} onChange={(event) => setChannel(current, index, { lineStyle: event.target.value as GraphLineStyle_t })}>
 														{LINE_STYLES.map((lineStyle) => <option key={lineStyle.value} value={lineStyle.value}>{lineStyle.label}</option>)}
 													</select>
 												</label>

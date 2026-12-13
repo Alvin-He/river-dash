@@ -3,24 +3,28 @@ import { validateFireTiming } from "./fireTiming";
 import {
 	TOPICS,
 	VALVES,
+	COMMAND_KIND,
+	OPERATING_MODE,
+	VALVE_STATE,
 	type MockCommandResponse,
 	type FireCommand,
 	type ModeCommand,
-	type OperatingMode,
+	type OperatingMode_t,
 	type TopicReader,
 	type TopicWriter,
 	type Unsubscribe,
 	type ValveCommand,
-	type ValveId,
-	type ValveState,
+	type ValveId_t,
+	type ValveState_t,
 	type ValveStates,
 } from "./topics";
+import { MOCK_STAND_AUTO_STEP_DELAY_MS } from "./mockStandConstants";
 
 /** A simulated operator request, not a physical stand command. */
 export type PendingMockRequest =
-	| ({ kind: "MODE" } & ModeCommand)
-	| ({ kind: "VALVE" } & ValveCommand)
-	| ({ kind: "FIRE" } & FireCommand);
+	| ({ kind: typeof COMMAND_KIND.Mode } & ModeCommand)
+	| ({ kind: typeof COMMAND_KIND.Valve } & ValveCommand)
+	| ({ kind: typeof COMMAND_KIND.Fire } & FireCommand);
 
 /** An accepted mock mode request awaiting a separate simulated mode report. */
 export type AcceptedMockMode = Pick<ModeCommand, "id" | "mode">;
@@ -28,7 +32,6 @@ export type AcceptedMockMode = Pick<ModeCommand, "id" | "mode">;
 export type AcceptedMockValve = Pick<ValveCommand, "id" | "valve" | "target">;
 
 /** Separate timers make mock acceptance and mock telemetry distinguishable in the UI. */
-const AUTO_STEP_DELAY_MS = 120;
 
 export interface MockStandOptions {
 	/** Automatically generate mock responses and subsequent simulated reports. */
@@ -43,9 +46,9 @@ type MockTopics = TopicReader &
 export interface StandSimulator {
 	isAutoProcessing(): boolean;
 	setAutoProcessing(enabled: boolean): void;
-	reportMode(mode: OperatingMode): void;
+	reportMode(mode: OperatingMode_t): void;
 	clearReportedMode(): void;
-	reportValve(valve: ValveId, state: ValveState): void;
+	reportValve(valve: ValveId_t, state: ValveState_t): void;
 	clearValveReports(): void;
 	getPendingRequests(): readonly PendingMockRequest[];
 	getAcceptedModeReports(): readonly AcceptedMockMode[];
@@ -87,13 +90,13 @@ export class MockStand implements StandSimulator {
 		// unique demo request ID so a replay cannot enqueue the same request twice.
 		this.unsubscribeRequests = [
 			topics.subscribe(TOPICS.requestedMode, (command) => {
-				if (command) this.enqueue({ ...command, kind: "MODE" });
+				if (command) this.enqueue({ ...command, kind: COMMAND_KIND.Mode });
 			}),
 			topics.subscribe(TOPICS.valveRequest, (command) => {
-				if (command) this.enqueue({ ...command, kind: "VALVE" });
+				if (command) this.enqueue({ ...command, kind: COMMAND_KIND.Valve });
 			}),
 			topics.subscribe(TOPICS.fireRequest, (command) => {
-				if (command) this.enqueue({ ...command, kind: "FIRE" });
+				if (command) this.enqueue({ ...command, kind: COMMAND_KIND.Fire });
 			}),
 		];
 	}
@@ -114,7 +117,7 @@ export class MockStand implements StandSimulator {
 	}
 
 	/** Direct mock telemetry injection; intentionally bypasses transition rules. */
-	reportMode(mode: OperatingMode): void {
+	reportMode(mode: OperatingMode_t): void {
 		this.topics.publish(TOPICS.reportedMode, mode);
 	}
 
@@ -122,7 +125,7 @@ export class MockStand implements StandSimulator {
 		this.topics.clear(TOPICS.reportedMode);
 	}
 
-	reportValve(valve: ValveId, state: ValveState): void {
+	reportValve(valve: ValveId_t, state: ValveState_t): void {
 		const current = this.topics.read(TOPICS.valveStates) ?? this.emptyValves();
 		this.topics.publish(TOPICS.valveStates, { ...current, [valve]: state });
 	}
@@ -168,7 +171,7 @@ export class MockStand implements StandSimulator {
 			id: command.id,
 			accepted,
 			message: accepted
-				? command.kind === "FIRE"
+				? command.kind === COMMAND_KIND.Fire
 					? "Mock Fire request acknowledged; NO firing sequence executed"
 					: `Mock accepted ${this.describe(command)}; no stand state changed`
 				: `Mock rejected ${this.describe(command)}: ${reason}`,
@@ -176,19 +179,19 @@ export class MockStand implements StandSimulator {
 
 		if (
 			accepted &&
-			command.kind === "MODE" &&
-			command.mode === "SAFE" &&
+			command.kind === COMMAND_KIND.Mode &&
+			command.mode === OPERATING_MODE.Safe &&
 			this.autoProcessing
 		) {
 			// A new mock SAFE report must not be followed by stale accepted
 			// normal-mode or valve reports. Cancel those simulated requests.
 			this.cancelSupersededBySafe();
 		}
-		if (accepted && command.kind === "MODE") {
+		if (accepted && command.kind === COMMAND_KIND.Mode) {
 			// Acknowledgment merely makes a separate report available.
 			this.acceptedModes.push({ id: command.id, mode: command.mode });
 		}
-		if (accepted && command.kind === "VALVE") {
+		if (accepted && command.kind === COMMAND_KIND.Valve) {
 			this.acceptedValves.push({
 				id: command.id,
 				valve: command.valve,
@@ -256,7 +259,7 @@ export class MockStand implements StandSimulator {
 			if (this.disposed || !this.autoProcessing) return;
 
 			const safeRequest = this.requests.some(
-				(request) => request.kind === "MODE" && request.mode === "SAFE",
+				(request) => request.kind === COMMAND_KIND.Mode && request.mode === OPERATING_MODE.Safe,
 			);
 			if (safeRequest) {
 				this.respondToPending(true);
@@ -268,7 +271,7 @@ export class MockStand implements StandSimulator {
 				this.respondToPending(true);
 			}
 			this.scheduleAutoStep();
-		}, AUTO_STEP_DELAY_MS);
+		}, MOCK_STAND_AUTO_STEP_DELAY_MS);
 	}
 
 	/** In auto-demo only, SAFE invalidates older unreported mock work. */
@@ -300,14 +303,14 @@ export class MockStand implements StandSimulator {
 	private nextRequestIndex(): number {
 		// A SAFE request must not wait behind ordinary mock requests.
 		const safe = this.requests.findIndex(
-			(request) => request.kind === "MODE" && request.mode === "SAFE",
+			(request) => request.kind === COMMAND_KIND.Mode && request.mode === OPERATING_MODE.Safe,
 		);
 		return safe >= 0 ? safe : this.requests.length > 0 ? 0 : -1;
 	}
 
 	private rejectionReason(command: PendingMockRequest): string | null {
 		const mode = this.topics.read(TOPICS.reportedMode) ?? null;
-		if (command.kind === "MODE") {
+		if (command.kind === COMMAND_KIND.Mode) {
 			const result = evaluateModeTransition(
 				mode,
 				command.mode,
@@ -315,32 +318,32 @@ export class MockStand implements StandSimulator {
 			);
 			return result.eligible ? null : result.reasons.join("; ");
 		}
-		if (command.kind === "FIRE") {
-			if (mode !== "PRESSURIZATION_FIRE") {
-				return `Mock Fire request unavailable in reported mode ${mode ?? "UNKNOWN"}`;
+		if (command.kind === COMMAND_KIND.Fire) {
+			if (mode !== OPERATING_MODE.PressurizationFire) {
+				return `Mock Fire request unavailable in reported mode ${mode ?? VALVE_STATE.Unknown}`;
 			}
 			const errors = validateFireTiming(command);
 			return errors.length > 0 ? errors.join("; ") : null;
 		}
 		return canRequestValve(mode, command.valve)
 			? null
-			: `Valve ${command.valve} is unavailable in reported mode ${mode ?? "UNKNOWN"}`;
+			: `Valve ${command.valve} is unavailable in reported mode ${mode ?? VALVE_STATE.Unknown}`;
 	}
 
 	private describe(command: PendingMockRequest): string {
 		switch (command.kind) {
-			case "MODE":
+			case COMMAND_KIND.Mode:
 				return `mode ${command.mode}`;
-			case "VALVE":
+			case COMMAND_KIND.Valve:
 				return `valve ${command.valve} ${command.target}`;
-			case "FIRE":
+			case COMMAND_KIND.Fire:
 				return "simulated Fire timing request";
 		}
 	}
 
 	private emptyValves(): ValveStates {
 		return Object.fromEntries(
-			VALVES.map(({ id }) => [id, "UNKNOWN"]),
+			VALVES.map(({ id }) => [id, VALVE_STATE.Unknown]),
 		) as ValveStates;
 	}
 

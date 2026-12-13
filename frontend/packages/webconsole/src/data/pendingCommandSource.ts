@@ -4,10 +4,9 @@ import {
 } from "@river-dash/global-data-source";
 import type { Transport } from "@river-dash/global-data-source/network_stream";
 import { subscribeToGdtTopic } from "@river-dash/global-data-source/topic_subscription";
+import { NILE_COMMAND_TOPIC, NILE_COMMAND_RESPONSE_TOPIC } from "../config/nileTopics";
 import {
-	COMMAND_TOPIC,
 	createPendingCommandSource,
-	RESPONSE_TOPIC,
 	type PendingCommandTopicState,
 } from "./pendingCommandTracker";
 
@@ -27,7 +26,7 @@ export function createGdtPendingCommandSource(
 	return createPendingCommandSource(
 		(name) => states.get(name),
 		(refresh) => {
-			const unsubscribers = [COMMAND_TOPIC, RESPONSE_TOPIC].map((name) =>
+			const unsubscribers = [NILE_COMMAND_TOPIC, NILE_COMMAND_RESPONSE_TOPIC].map((name) =>
 				subscribeToGdtTopic(name, (state) => {
 					if (state.status === "missing" || state.status === "disconnected") {
 						states.delete(name);

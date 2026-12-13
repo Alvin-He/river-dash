@@ -1,12 +1,13 @@
 import { forwardRef, useEffect, useId, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { GdtTopicBinding } from "../../components/GdtTopicBinding/GdtTopicBinding";
-import { ModuleFrame } from "../../components/ModuleFrame";
+import { ModuleFrame, MODULE_STATUS } from "../../components/ModuleFrame";
 import { getGdtTopicCatalog, subscribeToGdtTopicCatalog } from "@river-dash/global-data-source/topic_subscription";
 import type { TopicInfo } from "@river-dash/global-data-source/global_data_table";
-import type { DataOrigin } from "../../data/types";
+import type { DataOrigin_t } from "../../data/types";
 import { isStandTelemetryTopic } from "../../data/nileTelemetryTopics";
 import { originLabel } from "../../data/originLabel";
+import { CHANNEL_VALUE_KIND } from "../../data/types";
 import { listSchemaFields, schemaFromDeclaration } from "../../data/gdtBinding";
 import type { GdtTopicBinding as GdtTopicBindingConfig } from "../../data/gdtBinding";
 import { formatReceiptAge } from "./toTelemetryReadings";
@@ -24,7 +25,7 @@ import styles from "./TelemetryModule.module.css";
 import { TELEMETRY_GDT_FIELD_MIME } from "./channelDrag";
 
 interface TelemetryModuleProps {
-	origin: DataOrigin;
+	origin: DataOrigin_t;
 	isAffected?: boolean;
 	storageKey?: string;
 	title?: string;
@@ -92,7 +93,7 @@ export const TelemetryModule = forwardRef<TelemetryModuleHandle, TelemetryModule
 		return (
 			<ModuleFrame
 				title={title}
-				status="idle"
+				status={MODULE_STATUS.Idle}
 				statusLabel={originLabel(origin)}
 				actions={
 					<button
@@ -125,14 +126,14 @@ export const TelemetryModule = forwardRef<TelemetryModuleHandle, TelemetryModule
 								: field?.status === "schema-mismatch" ? "Schema mismatch" : "—";
 							return (
 								<div
-									className={`${styles.row} ${selectedField?.kind === "number" ? styles.draggableRow : ""}`}
+									className={`${styles.row} ${selectedField?.kind === CHANNEL_VALUE_KIND.Number ? styles.draggableRow : ""}`}
 									role="row"
 									key={row.id}
-									title={selectedField?.kind === "number" ? `Drag ${row.binding.topicName} · ${fieldLabel} to a graph` : `${row.binding.topicName} · ${fieldLabel}`}
+									title={selectedField?.kind === CHANNEL_VALUE_KIND.Number ? `Drag ${row.binding.topicName} · ${fieldLabel} to a graph` : `${row.binding.topicName} · ${fieldLabel}`}
 									data-no-drag
-									draggable={selectedField?.kind === "number"}
+									draggable={selectedField?.kind === CHANNEL_VALUE_KIND.Number}
 									onDragStart={(event) => {
-										if (selectedField?.kind !== "number") return;
+										if (selectedField?.kind !== CHANNEL_VALUE_KIND.Number) return;
 										event.dataTransfer.setData(TELEMETRY_GDT_FIELD_MIME, JSON.stringify(row.binding));
 										event.dataTransfer.effectAllowed = "copy";
 										onBindingDragStart?.(row.binding);

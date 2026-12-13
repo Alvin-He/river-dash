@@ -1,6 +1,8 @@
+import type { TunnelPhase_t } from "../../../tunnelPhase";
+
 export type RemoteAccessStatus = {
 	enabled: boolean;
-	phase: "disabled" | "starting" | "connected" | "error";
+	phase: TunnelPhase_t;
 	url: string | null;
 	message: string | null;
 };

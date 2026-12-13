@@ -3,12 +3,12 @@ import { MockTopicStore } from "./MockTopicStore";
 import { OperatorEventLog } from "./OperatorEventLog";
 import { TopicUIController } from "./UIController";
 import { evaluateModeTransition } from "./modeRules";
-import { TOPICS, type OperatingMode, type ValveStates } from "./topics";
+import { TOPICS, type OperatingMode_t, type ValveState_t, type ValveStates } from "./topics";
 import { VALVES } from "./valves";
 
 /** These are simulated *reported* states, not hardware feedback. */
 function reportedValves(
-	defaultState: "OPEN" | "CLOSED" | "UNKNOWN",
+	defaultState: ValveState_t,
 ): ValveStates {
 	return Object.fromEntries(
 		VALVES.map(({ id }) => [id, defaultState]),
@@ -16,8 +16,8 @@ function reportedValves(
 }
 
 function assess(
-	from: OperatingMode | null,
-	to: OperatingMode,
+	from: OperatingMode_t | null,
+	to: OperatingMode_t,
 	reports: ValveStates | null,
 ) {
 	return evaluateModeTransition(from, to, reports);

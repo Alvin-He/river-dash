@@ -33,7 +33,7 @@ const defaults: DashboardLayout = {
 
 export const MAX_MODULES_PER_KIND = 8;
 
-/** Each operational panel has one instance; graph and telemetry panels may repeat. */
+/** Supported dashboard modules, labels, and instance limits. Operational panels are single-instance. */
 export const MODULE_CATALOG = [
   { kind: "pressure", label: "Stand simulator", limit: 1 },
   { kind: "telemetry", label: "Telemetry overview", limit: MAX_MODULES_PER_KIND },
@@ -42,18 +42,23 @@ export const MODULE_CATALOG = [
   { kind: "events", label: "Communication log", limit: 1 },
   { kind: "graphs", label: "Time series graph", limit: MAX_MODULES_PER_KIND },
 ] as const;
-export type ModuleKind = typeof MODULE_CATALOG[number]["kind"];
-export type RepeatableModuleKind = "graphs" | "telemetry";
+export type ModuleKind_t = typeof MODULE_CATALOG[number]["kind"];
+/** Module types that support multiple saved instances. */
+export const REPEATABLE_MODULE_KIND = {
+	Graphs: "graphs",
+	Telemetry: "telemetry",
+} as const;
+export type RepeatableModuleKind_t = (typeof REPEATABLE_MODULE_KIND)[keyof typeof REPEATABLE_MODULE_KIND];
 export const moduleIds = MODULE_CATALOG.map(({ kind }) => kind);
-export type ManagedModule = { id: string; kind: ModuleKind; label: string };
+export type ManagedModule = { id: string; kind: ModuleKind_t; label: string };
 
-export function repeatableModuleKind(id: string): RepeatableModuleKind | null {
+export function repeatableModuleKind(id: string): RepeatableModuleKind_t | null {
   if (/^graphs(?:-[1-9][0-9]{0,2})?$/.test(id)) return "graphs";
   if (/^telemetry(?:-[1-9][0-9]{0,2})?$/.test(id)) return "telemetry";
   return null;
 }
 
-export function moduleKind(id: string): ModuleKind | null {
+export function moduleKind(id: string): ModuleKind_t | null {
   return repeatableModuleKind(id) ?? MODULE_CATALOG.find(item => item.kind === id)?.kind ?? null;
 }
 
@@ -70,7 +75,7 @@ export function listModules(layout: DashboardLayout): ManagedModule[] {
 }
 
 /** Place new modules in the first non-overlapping opening; extend the scroll area when full. */
-export function addDashboardModule(layout: DashboardLayout, kind: ModuleKind, width: number): { layout: DashboardLayout; id: string } {
+export function addDashboardModule(layout: DashboardLayout, kind: ModuleKind_t, width: number): { layout: DashboardLayout; id: string } {
   const entry = MODULE_CATALOG.find(item => item.kind === kind);
   if (!entry) throw new Error("Unknown module type.");
   const count = Object.keys(layout).filter(id => moduleKind(id) === kind).length;
@@ -181,16 +186,23 @@ function getSnapResult(id: string, p: ModulePosition, current: DashboardLayout, 
   };
 }
 
-function movedPast(a: ModulePosition, b: ModulePosition, direction: Direction): ModulePosition {
-  if (direction === "right") return { ...b, x: a.x + a.width + MODULE_GAP };
-  if (direction === "left") return { ...b, x: a.x - b.width - MODULE_GAP };
-  if (direction === "bottom") return { ...b, y: a.y + a.height + MODULE_GAP };
+function movedPast(a: ModulePosition, b: ModulePosition, direction: ResizeDirection_t): ModulePosition {
+  if (direction === RESIZE_DIRECTION.Right) return { ...b, x: a.x + a.width + MODULE_GAP };
+  if (direction === RESIZE_DIRECTION.Left) return { ...b, x: a.x - b.width - MODULE_GAP };
+  if (direction === RESIZE_DIRECTION.Bottom) return { ...b, y: a.y + a.height + MODULE_GAP };
   return { ...b, y: a.y - b.height - MODULE_GAP };
 }
-type Direction = "left" | "right" | "top" | "bottom";
+/** Edge directions used by move and resize calculations. */
+const RESIZE_DIRECTION = {
+	Left: "left",
+	Right: "right",
+	Top: "top",
+	Bottom: "bottom",
+} as const;
+type ResizeDirection_t = (typeof RESIZE_DIRECTION)[keyof typeof RESIZE_DIRECTION];
 
 /** Push colliding modules in the provided draft layout; the caller discards it on failure. */
-function pushCollisions(layout: DashboardLayout, sourceId: string, direction: Direction, bounds: SurfaceBounds, fixedId?: string, validate = true): boolean {
+function pushCollisions(layout: DashboardLayout, sourceId: string, direction: ResizeDirection_t, bounds: SurfaceBounds, fixedId?: string, validate = true): boolean {
   const queue = [sourceId];
   let operations = 0;
   const maxOperations = Object.keys(layout).length ** 2;
@@ -216,10 +228,10 @@ function pushBounds(layout: DashboardLayout, bounds: SurfaceBounds): SurfaceBoun
   return { ...bounds, height: bounds.height + extraHeight };
 }
 
-function movementDirection(old: ModulePosition, requested: ModulePosition): Direction {
+function movementDirection(old: ModulePosition, requested: ModulePosition): ResizeDirection_t {
   const dx = requested.x - old.x;
   const dy = requested.y - old.y;
-  return Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? "right" : "left") : (dy >= 0 ? "bottom" : "top");
+  return Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? RESIZE_DIRECTION.Right : RESIZE_DIRECTION.Left) : (dy >= 0 ? RESIZE_DIRECTION.Bottom : RESIZE_DIRECTION.Top);
 }
 
 /** When a chain cannot be pushed, search finite edge-aligned empty positions. */
@@ -257,35 +269,35 @@ export function resolveModulePosition(id: string, requested: ModulePosition, cur
  * available neighbor size, then pushes the neighbor/chain if room remains.
  * If that fails, binary-search the largest feasible resize (no rubber-banding).
  */
-function requestForEdge(original: ModulePosition, requested: ModulePosition, edge: Direction, id: string, bounds: SurfaceBounds): ModulePosition {
-  if (edge === "right") return { ...original, width: clamp(requested.width, minWidthFor(id), bounds.width - original.x) };
-  if (edge === "left") {
+function requestForEdge(original: ModulePosition, requested: ModulePosition, edge: ResizeDirection_t, id: string, bounds: SurfaceBounds): ModulePosition {
+  if (edge === RESIZE_DIRECTION.Right) return { ...original, width: clamp(requested.width, minWidthFor(id), bounds.width - original.x) };
+  if (edge === RESIZE_DIRECTION.Left) {
     const width = clamp(requested.width, minWidthFor(id), original.x + original.width);
     return { ...original, x: original.x + original.width - width, width };
   }
-  if (edge === "bottom") return { ...original, height: clamp(requested.height, minHeightFor(id), bounds.height - original.y) };
+  if (edge === RESIZE_DIRECTION.Bottom) return { ...original, height: clamp(requested.height, minHeightFor(id), bounds.height - original.y) };
   const height = clamp(requested.height, minHeightFor(id), original.y + original.height);
   return { ...original, y: original.y + original.height - height, height };
 }
 
-function growIntoNeighbors(id: string, target: ModulePosition, edge: Direction, current: DashboardLayout, bounds: SurfaceBounds): DashboardLayout | null {
+function growIntoNeighbors(id: string, target: ModulePosition, edge: ResizeDirection_t, current: DashboardLayout, bounds: SurfaceBounds): DashboardLayout | null {
   const next = copy(current);
   next[id] = target;
   if (layoutIsValid(next, bounds)) return next;
   for (const [neighborId, neighbor] of Object.entries(next)) {
     if (neighborId === id || !overlapsWithGap(next[id], neighbor)) continue;
-    const minSize = edge === "left" || edge === "right" ? minWidthFor(neighborId) : minHeightFor(neighborId);
-    const dimension = edge === "left" || edge === "right" ? neighbor.width : neighbor.height;
+    const minSize = edge === RESIZE_DIRECTION.Left || edge === RESIZE_DIRECTION.Right ? minWidthFor(neighborId) : minHeightFor(neighborId);
+    const dimension = edge === RESIZE_DIRECTION.Left || edge === RESIZE_DIRECTION.Right ? neighbor.width : neighbor.height;
     const shrink = Math.min(dimension - minSize, Math.max(0,
-      edge === "right" ? target.x + target.width + MODULE_GAP - neighbor.x :
-        edge === "left" ? neighbor.x + neighbor.width + MODULE_GAP - target.x :
-          edge === "bottom" ? target.y + target.height + MODULE_GAP - neighbor.y :
+      edge === RESIZE_DIRECTION.Right ? target.x + target.width + MODULE_GAP - neighbor.x :
+        edge === RESIZE_DIRECTION.Left ? neighbor.x + neighbor.width + MODULE_GAP - target.x :
+          edge === RESIZE_DIRECTION.Bottom ? target.y + target.height + MODULE_GAP - neighbor.y :
             neighbor.y + neighbor.height + MODULE_GAP - target.y));
     let resized = { ...neighbor };
-    if (edge === "right") resized = { ...neighbor, x: neighbor.x + shrink, width: neighbor.width - shrink };
-    if (edge === "left") resized = { ...neighbor, width: neighbor.width - shrink };
-    if (edge === "bottom") resized = { ...neighbor, y: neighbor.y + shrink, height: neighbor.height - shrink };
-    if (edge === "top") resized = { ...neighbor, height: neighbor.height - shrink };
+    if (edge === RESIZE_DIRECTION.Right) resized = { ...neighbor, x: neighbor.x + shrink, width: neighbor.width - shrink };
+    if (edge === RESIZE_DIRECTION.Left) resized = { ...neighbor, width: neighbor.width - shrink };
+    if (edge === RESIZE_DIRECTION.Bottom) resized = { ...neighbor, y: neighbor.y + shrink, height: neighbor.height - shrink };
+    if (edge === RESIZE_DIRECTION.Top) resized = { ...neighbor, height: neighbor.height - shrink };
     // Any remaining intersection is resolved by shifting, not reducing below min.
     if (overlapsWithGap(target, resized)) resized = movedPast(target, resized, edge);
     if (!insideSurface(resized, bounds)) return null;
@@ -295,11 +307,11 @@ function growIntoNeighbors(id: string, target: ModulePosition, edge: Direction, 
   return layoutIsValid(next, bounds) ? next : null;
 }
 
-function resizeEdge(id: string, requested: ModulePosition, edge: Direction, current: DashboardLayout, bounds: SurfaceBounds): DashboardLayout {
+function resizeEdge(id: string, requested: ModulePosition, edge: ResizeDirection_t, current: DashboardLayout, bounds: SurfaceBounds): DashboardLayout {
   const original = current[id];
   if (!original) return current;
   const target = requestForEdge(original, requested, edge, id, bounds);
-  const grows = edge === "left" || edge === "right" ? target.width > original.width : target.height > original.height;
+  const grows = edge === RESIZE_DIRECTION.Left || edge === RESIZE_DIRECTION.Right ? target.width > original.width : target.height > original.height;
   if (!grows) return { ...current, [id]: target };
   const available = pushBounds(current, bounds);
   const attempt = growIntoNeighbors(id, target, edge, current, available);
@@ -326,10 +338,10 @@ export function resizeWithNeighbors(id: string, requested: ModulePosition, direc
   // react-rnd calls corners "topLeft", "bottomRight", etc.
   const dir = direction.toLowerCase();
   let result = current;
-  if (dir.includes("left")) result = resizeEdge(id, requested, "left", result, bounds);
-  else if (dir.includes("right")) result = resizeEdge(id, requested, "right", result, bounds);
-  if (dir.includes("top")) result = resizeEdge(id, requested, "top", result, bounds);
-  else if (dir.includes("bottom")) result = resizeEdge(id, requested, "bottom", result, bounds);
+  if (dir.includes(RESIZE_DIRECTION.Left)) result = resizeEdge(id, requested, RESIZE_DIRECTION.Left, result, bounds);
+  else if (dir.includes(RESIZE_DIRECTION.Right)) result = resizeEdge(id, requested, RESIZE_DIRECTION.Right, result, bounds);
+  if (dir.includes(RESIZE_DIRECTION.Top)) result = resizeEdge(id, requested, RESIZE_DIRECTION.Top, result, bounds);
+  else if (dir.includes(RESIZE_DIRECTION.Bottom)) result = resizeEdge(id, requested, RESIZE_DIRECTION.Bottom, result, bounds);
   return result;
 }
 

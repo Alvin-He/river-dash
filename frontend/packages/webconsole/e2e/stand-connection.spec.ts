@@ -1,6 +1,7 @@
 import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
+import { ACCESS_ROLE, type AccessRole_t } from "../accessRole";
 
-async function mockAccess(page: Page, role: "operator" | "viewer", authenticated = true) {
+async function mockAccess(page: Page, role: AccessRole_t, authenticated = true) {
 	await page.route("**/api/client-role", route => route.fulfill({ json: { role } }));
 	await page.route("**/api/configs", route => authenticated
 		? route.fulfill({ json: [] })
@@ -8,7 +9,7 @@ async function mockAccess(page: Page, role: "operator" | "viewer", authenticated
 }
 
 test("operator sees live connection reports before opening the dashboard", async ({ page }) => {
-	await mockAccess(page, "operator");
+	await mockAccess(page, ACCESS_ROLE.Operator);
 	await page.routeWebSocket("ws://127.0.0.1:9090/stream/ws", () => {});
 	await page.goto("/?experimentalStream=0");
 	const screen = page.getByRole("region", { name: "Connect to NILE" });
@@ -26,7 +27,7 @@ test("operator sees live connection reports before opening the dashboard", async
 });
 
 test("connection screen reflects retained stand reports and clears them on disconnect", async ({ page }) => {
-	await mockAccess(page, "operator");
+	await mockAccess(page, ACCESS_ROLE.Operator);
 	let firstSocket: WebSocketRoute | undefined;
 	const outgoing: unknown[] = [];
 	await page.routeWebSocket("ws://127.0.0.1:9090/stream/ws", socket => {
@@ -55,7 +56,7 @@ test("connection screen reflects retained stand reports and clears them on disco
 });
 
 test("demo and live provider selection each start from a clean page load", async ({ page }) => {
-	await mockAccess(page, "operator");
+	await mockAccess(page, ACCESS_ROLE.Operator);
 	await page.routeWebSocket("ws://127.0.0.1:9090/stream/ws", () => {});
 	await page.goto("/?experimentalStream=0");
 	await page.getByRole("button", { name: "Open demo mode" }).click();
@@ -69,7 +70,7 @@ test("demo and live provider selection each start from a clean page load", async
 });
 
 test("authenticated viewers bypass operator connection setup", async ({ page }) => {
-	await mockAccess(page, "viewer");
+	await mockAccess(page, ACCESS_ROLE.Viewer);
 	await page.goto("/?experimentalStream=0");
 	await expect(page.getByRole("region", { name: "Status bar" })).toBeVisible();
 	await expect(page.getByRole("heading", { name: "Connect to NILE" })).toHaveCount(0);
@@ -78,7 +79,7 @@ test("authenticated viewers bypass operator connection setup", async ({ page }) 
 });
 
 test("viewer login retains the shared entry screen and password visibility control", async ({ page }) => {
-	await mockAccess(page, "viewer", false);
+	await mockAccess(page, ACCESS_ROLE.Viewer, false);
 	await page.goto("/?experimentalStream=0");
 	await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 	await page.getByLabel("Password", { exact: true }).fill("test-password");
@@ -88,7 +89,7 @@ test("viewer login retains the shared entry screen and password visibility contr
 });
 
 test("viewer ignores a saved demo selection and observes the stream without publishing topics", async ({ page }) => {
-	await mockAccess(page, "viewer");
+	await mockAccess(page, ACCESS_ROLE.Viewer);
 	await page.addInitScript(() => sessionStorage.setItem("riverdash:provider-after-reload", "demo"));
 	const outgoing: unknown[] = [];
 	await page.routeWebSocket("ws://127.0.0.1:9090/stream/ws", socket => {
@@ -114,7 +115,7 @@ test("viewer ignores a saved demo selection and observes the stream without publ
 
 test("viewer sign-in enters the dashboard and sign-out returns to login", async ({ page }) => {
 	let authenticated = false;
-	await page.route("**/api/client-role", route => route.fulfill({ json: { role: "viewer" } }));
+	await page.route("**/api/client-role", route => route.fulfill({ json: { role: ACCESS_ROLE.Viewer } }));
 	await page.route("**/api/configs", route => authenticated ? route.fulfill({ json: [] }) : route.fulfill({ status: 401 }));
 	await page.route("**/api/login", route => {
 		authenticated = true;
@@ -138,7 +139,7 @@ test("viewer sign-in enters the dashboard and sign-out returns to login", async 
 
 
 test("operator validates and submits addresses without claiming a new connection", async ({ page }) => {
-	await mockAccess(page, "operator");
+	await mockAccess(page, ACCESS_ROLE.Operator);
 	const outgoing: unknown[] = [];
 	await page.routeWebSocket("ws://127.0.0.1:9090/stream/ws", socket => {
 		socket.onMessage(message => outgoing.push(JSON.parse(String(message))));

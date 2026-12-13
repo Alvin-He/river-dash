@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { ACCESS_ROLE, type AccessRole_t } from "../accessRole";
 
 // Isolate the UI from real authentication, backend and stand hardware.
 async function openDashboard(
 	page: import("@playwright/test").Page,
-	role: "operator" | "viewer" = "operator",
+	role: AccessRole_t = ACCESS_ROLE.Operator,
 ) {
 	await page.route("**/api/client-role", (route) =>
 		route.fulfill({ json: { role } }),

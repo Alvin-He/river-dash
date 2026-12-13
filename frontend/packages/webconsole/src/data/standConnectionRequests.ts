@@ -1,4 +1,5 @@
 import { GDT, type GlobalDataTable } from "@river-dash/global-data-source";
+import { DataTypes, TopicOpenMode } from "@river-dash/global-data-source/literals";
 import type { Transport } from "@river-dash/global-data-source/network_stream";
 import { Message } from "@river-dash/global-data-source/types";
 import { STREAM_ADDRESS_TOPIC, COMMAND_ADDRESS_TOPIC } from "./standConnectionTopics";
@@ -32,7 +33,7 @@ export function validateStandAddress(input: string): string {
 export async function requestStandConnection(topic: AddressTopic, input: string, table: GlobalDataTable<Transport> = GDT): Promise<string> {
 	const address = validateStandAddress(input);
 	const state = table.get_remote_topic(topic);
-	if (!state?.sample || state.disconnected || state.info.mode !== "RWM" || state.info.type !== "Message") {
+	if (!state?.sample || state.disconnected || state.info.mode !== TopicOpenMode.ReadWriteMany || state.info.type !== DataTypes.Message) {
 		throw new Error("Backend address topic is unavailable.");
 	}
 	await table.send_remote_update(topic, new Message(address));

@@ -1,8 +1,34 @@
-/** The origin of the data, not a statement about connectivity or freshness. */
-export type DataOrigin = "demo" | "live" | "replay";
+/** Data providers that can contribute samples to a dashboard snapshot. */
+export const DATA_ORIGIN = {
+	Demo: "demo",
+	Live: "live",
+	Replay: "replay",
+} as const;
+export type DataOrigin_t = (typeof DATA_ORIGIN)[keyof typeof DATA_ORIGIN];
 
-/** Publisher clock convention, not a synchronization or clock-domain identifier. */
-export type SourceClock = "unix" | "monotonic";
+/** Publisher clock conventions; these do not imply clock synchronization. */
+export const SOURCE_CLOCK = {
+	Unix: "unix",
+	Monotonic: "monotonic",
+} as const;
+export type SourceClock_t = (typeof SOURCE_CLOCK)[keyof typeof SOURCE_CLOCK];
+
+/** Freshness states for values exposed by data-source adapters. */
+export const CHANNEL_AVAILABILITY = {
+	NotReceived: "not-received",
+	LastKnown: "last-known",
+	Unavailable: "unavailable",
+} as const;
+export type ChannelAvailability_t = (typeof CHANNEL_AVAILABILITY)[keyof typeof CHANNEL_AVAILABILITY];
+
+/** Discriminants for numeric, textual, and boolean telemetry channels. */
+export const CHANNEL_VALUE_KIND = {
+	Number: "number",
+	Text: "text",
+	Boolean: "boolean",
+} as const;
+export type ChannelValueKind_t = (typeof CHANNEL_VALUE_KIND)[keyof typeof CHANNEL_VALUE_KIND];
+export type NumericTextKind_t = Exclude<ChannelValueKind_t, typeof CHANNEL_VALUE_KIND.Boolean>;
 
 export interface Sample<T> {
 	/** Graph timeline timestamp in milliseconds; no wall-clock epoch is required. */
@@ -17,9 +43,9 @@ export interface Sample<T> {
 
 export interface ChannelFreshness {
 	/** Last-known means a value was received, not that a sensor is healthy. */
-	readonly availability: "not-received" | "last-known" | "unavailable";
+	readonly availability: ChannelAvailability_t;
 	readonly lastReceivedAtMs?: number;
-	readonly sourceClock: SourceClock;
+	readonly sourceClock: SourceClock_t;
 }
 
 interface Channel {
@@ -31,7 +57,7 @@ interface Channel {
 }
 
 export interface NumericChannel extends Channel {
-	readonly kind: "number";
+	readonly kind: typeof CHANNEL_VALUE_KIND.Number;
 	/** False when the current reading is unavailable, even if history remains. */
 	readonly available: boolean;
 	/** Finite samples ordered by timestamp, oldest first; bounded by the provider. */
@@ -40,8 +66,8 @@ export interface NumericChannel extends Channel {
 
 export type DiscreteChannel = Channel &
 	(
-		| { readonly kind: "text"; readonly sample: Sample<string> | null }
-		| { readonly kind: "boolean"; readonly sample: Sample<boolean> | null }
+		| { readonly kind: typeof CHANNEL_VALUE_KIND.Text; readonly sample: Sample<string> | null }
+		| { readonly kind: typeof CHANNEL_VALUE_KIND.Boolean; readonly sample: Sample<boolean> | null }
 	);
 
 export type DataChannel = NumericChannel | DiscreteChannel;
@@ -55,7 +81,7 @@ export interface TelemetryFeed {
 }
 
 export interface DataSnapshot {
-	readonly origin: DataOrigin;
+	readonly origin: DataOrigin_t;
 	readonly channels: readonly DataChannel[];
 	readonly feeds?: readonly TelemetryFeed[];
 }

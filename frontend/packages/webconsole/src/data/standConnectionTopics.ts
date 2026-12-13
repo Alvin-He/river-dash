@@ -1,4 +1,5 @@
 import type { RemoteTopicState, RemoteTopicSample } from "@river-dash/global-data-source";
+import { DataTypes, TopicOpenMode } from "@river-dash/global-data-source/literals";
 
 export const STREAM_ADDRESS_TOPIC = "nile_stand_stream_addr";
 export const COMMAND_ADDRESS_TOPIC = "nile_stand_command_addr";
@@ -9,7 +10,7 @@ export const COMMAND_ALIVE_TOPIC = "nile_stand_command_alive";
 
 /** Only a current read-only U32 report can establish reported connectivity. */
 export function connectionReportSample(topic: RemoteTopicState | undefined): RemoteTopicSample | undefined {
-	return !topic?.disconnected && topic?.info.mode === "R" && topic.info.type === "U32"
+	return !topic?.disconnected && topic?.info.mode === TopicOpenMode.Read && topic.info.type === DataTypes.U32
 		? topic.sample : undefined;
 }
 

@@ -1,10 +1,10 @@
-import type { OperatingMode } from "../../controller/topics";
+import type { OperatingMode_t } from "../../controller/topics";
 import { BrandMark } from "../BrandMark/BrandMark";
 import styles from "./ConsoleHeader.module.css";
 
 interface ConsoleHeaderProps {
 	isLocked: boolean;
-	standMode: OperatingMode | null;
+	standMode: OperatingMode_t | null;
 	isFullscreen: boolean;
 	fullscreenSupported: boolean;
 	fullscreenError: string;

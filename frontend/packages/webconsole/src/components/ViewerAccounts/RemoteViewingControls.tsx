@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { getRemoteAccessStatus, setRemoteAccessEnabled, type RemoteAccessStatus } from "./remoteAccessApi";
+import { TUNNEL_PHASE } from "../../../tunnelPhase";
 import styles from "./ViewerAccounts.module.css";
 
 /** Display progress and failures, but avoid redundant connected/disabled labels. */
 function statusMessage(status: RemoteAccessStatus | null): string | null {
-	if (!status || status.phase === "disabled" || status.phase === "connected") return null;
-	if (status.phase === "starting") return status.message || "Connecting to Cloudflare…";
+	if (!status || status.phase === TUNNEL_PHASE.Disabled || status.phase === TUNNEL_PHASE.Connected) return null;
+	if (status.phase === TUNNEL_PHASE.Starting) return status.message || "Connecting to Cloudflare…";
 	return status.message || "Remote viewing unavailable";
 }
 

@@ -1,15 +1,15 @@
 import { useRef, useState } from "react";
-import { layoutStorageKey, type LayoutScope } from "./layoutStorage";
+import { layoutStorageKey, type LayoutScope_t } from "./layoutStorage";
 import { parseLayoutSnapshot, type LayoutSnapshot } from "./layoutConfigurations";
+import { ACTIVE_LAYOUT_STORAGE_KEY, MAX_LAYOUT_REFERENCE_WIDTH } from "./layoutConstants";
 import {
-  addDashboardModule, removeDashboardModule, type ModuleKind,
+  addDashboardModule, removeDashboardModule, type ModuleKind_t,
   createInitialLayout, DEFAULT_SURFACE, findChangedNeighborIds, findMoveAffectedModules,
   fitLayoutToWidth, MIN_SURFACE_WIDTH, parseSavedLayout, resizeWithNeighbors,
   resolveModulePosition, requiredSurfaceHeight,
   type DashboardLayout, type ModulePosition, type SurfaceBounds,
 } from "./dashboardLayout";
 
-const STORAGE_KEY = "river-dash-layout-v1";
 type ResizeStart = { moduleId: string; layout: DashboardLayout };
 type DragPreview = { moduleId: string; position: ModulePosition };
 
@@ -26,7 +26,7 @@ function loadLayout(storageKey: string): { layout: DashboardLayout; referenceWid
     return {
       layout: restored ?? createInitialLayout(),
       referenceWidth: restored && typeof width === "number" && Number.isFinite(width) &&
-        width >= MIN_SURFACE_WIDTH && width <= 100000 ? width : DEFAULT_SURFACE.width,
+        width >= MIN_SURFACE_WIDTH && width <= MAX_LAYOUT_REFERENCE_WIDTH ? width : DEFAULT_SURFACE.width,
     };
   } catch { return { layout: createInitialLayout(), referenceWidth: DEFAULT_SURFACE.width }; }
 }
@@ -36,8 +36,8 @@ function loadLayout(storageKey: string): { layout: DashboardLayout; referenceWid
  * narrowing a browser doesn't overwrite the user's larger-screen arrangement.
  * Drag/resize commits and explicit layout resets update local storage.
  */
-export function useDashboardLayout(viewport: SurfaceBounds, scope: LayoutScope) {
-  const storageKey = layoutStorageKey(STORAGE_KEY, scope);
+export function useDashboardLayout(viewport: SurfaceBounds, scope: LayoutScope_t) {
+  const storageKey = layoutStorageKey(ACTIVE_LAYOUT_STORAGE_KEY, scope);
   const [saved, setSaved] = useState(() => loadLayout(storageKey));
   const committed = saved.layout;
   const [liveResize, setLiveResize] = useState<DashboardLayout | null>(null);
@@ -111,7 +111,7 @@ export function useDashboardLayout(viewport: SurfaceBounds, scope: LayoutScope) 
     commitLayout(snapshot.layout, snapshot.referenceWidth);
     return snapshot;
   };
-  const addModule = (kind: ModuleKind): string => {
+  const addModule = (kind: ModuleKind_t): string => {
     // Place additions in the current viewport, including narrow layouts.
     const result = addDashboardModule(positions, kind, viewport.width);
     commitLayout(result.layout, viewport.width);

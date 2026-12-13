@@ -1,17 +1,19 @@
 import { useEffect, useState } from "react";
-import { ModuleFrame } from "../../components/ModuleFrame";
+import { ModuleFrame, MODULE_STATUS } from "../../components/ModuleFrame";
 import {
-	OPERATING_MODES,
+	OPERATING_MODE,
+	COMMAND_KIND,
 	VALVES,
 	useStandMode,
-	type OperatingMode,
+	type OperatingMode_t,
 	type PendingMockRequest,
 	type AcceptedMockMode,
 	type AcceptedMockValve,
 	type StandSimulator,
 	type UIController,
-	type ValveId,
-	type ValveState,
+	type ValveId_t,
+	type ValveState_t,
+	VALVE_STATE,
 } from "../../controller";
 import styles from "./MockStandModule.module.css";
 
@@ -23,11 +25,11 @@ interface Props {
 
 function describeRequest(command: PendingMockRequest): string {
 	switch (command.kind) {
-		case "MODE":
+		case COMMAND_KIND.Mode:
 			return `${command.id}: Request ${command.mode}`;
-		case "VALVE":
+		case COMMAND_KIND.Valve:
 			return `${command.id}: ${command.valve} → ${command.target}`;
-		case "FIRE":
+		case COMMAND_KIND.Fire:
 			return `${command.id}: Mock Fire timing request (no hardware)`;
 	}
 }
@@ -42,8 +44,8 @@ export function MockStandModule({
 	const [autoProcessing, setAutoProcessing] = useState(() =>
 		simulator.isAutoProcessing(),
 	);
-	const [valve, setValve] = useState<ValveId>(VALVES[0].id);
-	const [state, setState] = useState<ValveState>("CLOSED");
+	const [valve, setValve] = useState<ValveId_t>(VALVES[0].id);
+	const [state, setState] = useState<ValveState_t>(VALVE_STATE.Closed);
 	const [pending, setPending] = useState<readonly PendingMockRequest[]>(() =>
 		simulator.getPendingRequests(),
 	);
@@ -101,7 +103,7 @@ export function MockStandModule({
 	return (
 		<ModuleFrame
 			title="Mock stand simulator"
-			status="warning"
+			status={MODULE_STATUS.Warning}
 			statusLabel="Simulation"
 			className={isAffected ? "affected-module" : ""}
 		>
@@ -129,19 +131,19 @@ export function MockStandModule({
 					id="mock-stand-mode"
 					value={mode ?? ""}
 					onChange={(event) =>
-						simulator.reportMode(event.target.value as OperatingMode)
+						simulator.reportMode(event.target.value as OperatingMode_t)
 					}
 				>
 					<option value="" disabled>
 						Unknown
 					</option>
-					{OPERATING_MODES.map((value) => (
+					{Object.values(OPERATING_MODE).map((value) => (
 						<option value={value} key={value}>
 							{value}
 						</option>
 					))}
 				</select>
-				<button type="button" onClick={() => simulator.reportMode("SAFE")}>
+				<button type="button" onClick={() => simulator.reportMode(OPERATING_MODE.Safe)}>
 					Simulate stand entering SAFE
 				</button>
 				<button type="button" onClick={() => simulator.clearReportedMode()}>
@@ -152,7 +154,7 @@ export function MockStandModule({
 				<select
 					id="mock-valve"
 					value={valve}
-					onChange={(event) => setValve(event.target.value as ValveId)}
+					onChange={(event) => setValve(event.target.value as ValveId_t)}
 				>
 					{VALVES.map(({ id, label }) => (
 						<option key={id} value={id}>
@@ -163,9 +165,9 @@ export function MockStandModule({
 				<select
 					aria-label="Valve state to report"
 					value={state}
-					onChange={(event) => setState(event.target.value as ValveState)}
+					onChange={(event) => setState(event.target.value as ValveState_t)}
 				>
-					{(["OPEN", "CLOSED", "UNKNOWN"] as const).map((value) => (
+					{Object.values(VALVE_STATE).map((value) => (
 						<option value={value} key={value}>
 							{value}
 						</option>
