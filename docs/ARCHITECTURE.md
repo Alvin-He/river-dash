@@ -2,22 +2,7 @@
 
 River Dash is a browser dashboard for NILE test stand telemetry and controls. The UI is a React/TypeScript app, the backend is a Rust/Axum service, and a shared Global Data Table (GDT) package handles typed topics and browser streaming.
 
-## How the parts connect
-
-```mermaid
-flowchart LR
-    stand[NILE stand] -->|telemetry| intake[Rust intake]
-    intake --> topics[Topic registry]
-    topics --> replication[WebSocket replication]
-    replication --> gdt[Global Data Table]
-    gdt --> modules[Browser dashboard modules]
-    modules -->|control commands| gdt
-    gdt --> backend[Rust backend]
-    backend -->|commands| stand
-    ui[Browser UI] -->|HTTP /api: auth, accounts, configs| backend
-```
-
-The backend defaults to `127.0.0.1:9090`; Vite serves the operator console at port `5173` and proxies API traffic during development. The operator selects stand endpoints in the connection screen. Demo mode uses a local GDT provider and simulator, without stand hardware.
+For general architecture diagrams and how parts of the programs connect together, see [Diagrams.md](./diagrams/Diagrams.md).
 
 ## Repository map
 
