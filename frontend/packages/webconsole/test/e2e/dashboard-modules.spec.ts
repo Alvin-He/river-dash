@@ -397,3 +397,72 @@ test("dragging a detached header does not edit docked geometry", async ({
 	).toBeVisible();
 	expect(await readLayout()).toBe(before);
 });
+
+test("graph settings preserve axis validation and trace add/remove behavior", async ({
+	page,
+}) => {
+	await openDashboard(page, "operator", "/?telemetrySource=demo");
+	await page.getByRole("button", { name: "Settings", exact: true }).click();
+	const settings = page.getByRole("complementary", { name: "Graph settings" });
+	await expect(settings).toBeVisible();
+
+	await settings.getByLabel("Y minimum").fill("10");
+	await settings.getByLabel("Y maximum").fill("0");
+	await settings.getByRole("button", { name: "Apply limits" }).click();
+	await expect(settings.getByRole("alert")).toHaveText(
+		"Enter a Y minimum smaller than its maximum.",
+	);
+
+	await settings
+		.getByRole("button", { name: "Auto-fit Y (include zero)" })
+		.click();
+	await expect(settings.getByRole("alert")).toHaveCount(0);
+
+	const unconfiguredLines = settings.getByRole("button", {
+		name: "Remove GDT line",
+	});
+	const initialUnconfiguredCount = await unconfiguredLines.count();
+	await settings.getByRole("button", { name: "Add GDT topic" }).click();
+	await expect(unconfiguredLines).toHaveCount(initialUnconfiguredCount + 1);
+	await unconfiguredLines.last().click();
+	await expect(unconfiguredLines).toHaveCount(initialUnconfiguredCount);
+	await settings.getByRole("button", { name: "Close graph settings" }).click();
+
+	await openMenu(page);
+	await page
+		.getByRole("button", { name: "+ Time series graph", exact: true })
+		.click();
+	const settingsButtons = page.getByRole("button", {
+		name: "Settings",
+		exact: true,
+	});
+	await expect(settingsButtons).toHaveCount(2);
+	for (const [index, seconds] of [120, 300].entries()) {
+		await settingsButtons.nth(index).click();
+		const graphSettings = page.getByRole("complementary", {
+			name: "Graph settings",
+		});
+		const windowInput = graphSettings.getByLabel("Time window (seconds)");
+		await windowInput.fill(String(seconds));
+		await windowInput.press("Enter");
+		await graphSettings
+			.getByRole("button", { name: "Close graph settings" })
+			.click();
+	}
+
+	await page.reload();
+	await page.getByRole("button", { name: "Open demo mode" }).click();
+	await expect(settingsButtons).toHaveCount(2);
+	for (const [index, seconds] of [120, 300].entries()) {
+		await settingsButtons.nth(index).click();
+		const graphSettings = page.getByRole("complementary", {
+			name: "Graph settings",
+		});
+		await expect(graphSettings.getByLabel("Time window (seconds)")).toHaveValue(
+			String(seconds),
+		);
+		await graphSettings
+			.getByRole("button", { name: "Close graph settings" })
+			.click();
+	}
+});

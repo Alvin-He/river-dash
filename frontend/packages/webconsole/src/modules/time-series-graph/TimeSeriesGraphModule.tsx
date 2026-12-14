@@ -6,14 +6,14 @@ import {
 	useImperativeHandle,
 	useMemo,
 	useState,
-	type Dispatch,
-	type SetStateAction,
 } from "react";
 import { createPortal } from "react-dom";
 import { ModuleFrame, MODULE_STATUS } from "../../components/ModuleFrame";
 import type { DashboardOrigin_t } from "../../contracts/dashboardProvider";
 import { GDT_FIELD_KIND } from "../../data/gdt/gdtFieldTypes";
 import { originLabel } from "../../data/telemetry/originLabel";
+import { GraphSettingsPanel } from "./GraphSettingsPanel";
+import { GraphTraceEditor } from "./GraphTraceEditor";
 import { GraphPlot } from "./GraphPlot";
 import {
 	getGraphScale,
@@ -29,7 +29,6 @@ import {
 	clampNumber,
 	defaultChannelSettings,
 	getPlottedSeries,
-	isPlottedChannel,
 	attachGraphChannel,
 	DEFAULT_WINDOW_SECONDS,
 	GRAPH_PALETTE,
@@ -43,15 +42,10 @@ import {
 } from "./graphSettings";
 import type { GraphSettings, ChannelDisplaySettings } from "./graphSettings";
 import styles from "./TimeSeriesGraphModule.module.css";
-import {
-	GRAPH_LINE_STYLE,
-	type GraphLineStyle_t,
-	type GraphSeries,
-} from "./types";
+import type { GraphSeries } from "./types";
 import { TELEMETRY_GDT_FIELD_MIME } from "../telemetry/channelDrag";
 import { getGdtTopicCatalog } from "@river-dash/global-data-source/topic_subscription";
 import { DataTypes } from "@river-dash/global-data-source/literals";
-import { GdtTopicBinding } from "../../components/GdtTopicBinding/GdtTopicBinding";
 import { GDT_VALUE_STATUS } from "../../config/gdtEnums";
 import type { GdtTopicBinding as GdtTopicBindingConfig } from "../../data/gdt/gdtBinding";
 import {
@@ -64,12 +58,6 @@ import {
 import { useGdtGraphLines } from "./useGdtGraphLines";
 
 const MAX_AUTO_DISCOVERED_LINES = 5;
-const LINE_STYLES: { label: string; value: GraphLineStyle_t }[] = [
-	{ label: "Solid", value: GRAPH_LINE_STYLE.Solid },
-	{ label: "Dashed", value: GRAPH_LINE_STYLE.Dash },
-	{ label: "Dotted", value: GRAPH_LINE_STYLE.Dot },
-	{ label: "Dash-dot", value: GRAPH_LINE_STYLE.DashDot },
-];
 const NUMERIC_GDT_TYPES = new Set<string>([
 	DataTypes.U16,
 	DataTypes.U32,
@@ -176,462 +164,6 @@ interface TimeSeriesGraphModuleProps {
 export interface TimeSeriesGraphHandle {
 	getSettings: () => GraphSettings;
 	applySettings: (settings: GraphSettings) => void;
-}
-
-/** A buffered numeric input permits intermediate edits like an empty field or "1". */
-function NumberSetting({
-	value,
-	min,
-	max,
-	placeholder,
-	onCommit,
-}: {
-	value: number | null;
-	min: number;
-	max: number;
-	placeholder?: string;
-	onCommit: (value: number | null) => void;
-}) {
-	const [draft, setDraft] = useState(value === null ? "" : String(value));
-	/** Handles commit. */
-	function commit() {
-		if (draft.trim() === "" && (value === null || min === 1)) {
-			onCommit(null);
-			return;
-		}
-		const parsed = Number(draft);
-		if (!draft.trim() || !Number.isFinite(parsed)) {
-			setDraft(value === null ? "" : String(value));
-			return;
-		}
-		onCommit(clampNumber(Math.round(parsed), min, max));
-	}
-	return (
-		<input
-			type="number"
-			min={min}
-			max={max}
-			step="1"
-			placeholder={placeholder}
-			value={draft}
-			onChange={(event) => setDraft(event.target.value)}
-			onBlur={commit}
-			onKeyDown={(event) => {
-				if (event.key === "Enter") event.currentTarget.blur();
-			}}
-		/>
-	);
-}
-
-interface GraphSettingsPanelProps {
-	settings: GraphSettings;
-	settingsId: string;
-	openSettings: () => void;
-	latestSampleTime: number | undefined;
-	frozenLatest: number | null;
-	setFrozenLatest: Dispatch<SetStateAction<number | null>>;
-	panX: (fraction: number) => void;
-	updateYRange: (transform: (range: AxisRange) => AxisRange) => void;
-	applyYLimits: () => void;
-	yMinimumDraft: string;
-	setYMinimumDraft: (value: string) => void;
-	yMaximumDraft: string;
-	setYMaximumDraft: (value: string) => void;
-	axisError: string;
-	setAxisError: (value: string) => void;
-	scale: GraphScale;
-	autoScale: GraphScale;
-	addGdtLine: () => void;
-	availableSeries: GraphSeries[];
-	changeSettings: (updater: (current: GraphSettings) => GraphSettings) => void;
-	gdtSeries: GraphSeries[];
-	plotSettings: GraphSettings;
-	setChannel: (
-		channel: GraphSeries,
-		index: number,
-		update: Partial<ChannelDisplaySettings>,
-	) => void;
-	setGdtLineBinding: (
-		lineId: string,
-		binding: GdtTopicBindingConfig | undefined,
-	) => void;
-	removeGdtLine: (lineId: string) => void;
-	resetView: () => void;
-	isStandTelemetryTopic: typeof isStandTelemetryTopic;
-}
-
-/** Renders the graph settings controls for time, axes, and traces. */
-function GraphSettingsPanel({
-	settings,
-	settingsId,
-	openSettings,
-	latestSampleTime,
-	frozenLatest,
-	setFrozenLatest,
-	panX,
-	updateYRange,
-	applyYLimits,
-	yMinimumDraft,
-	setYMinimumDraft,
-	yMaximumDraft,
-	setYMaximumDraft,
-	axisError,
-	setAxisError,
-	scale,
-	autoScale,
-	addGdtLine,
-	availableSeries,
-	changeSettings,
-	gdtSeries,
-	plotSettings,
-	setChannel,
-	setGdtLineBinding,
-	removeGdtLine,
-	resetView,
-	isStandTelemetryTopic,
-}: GraphSettingsPanelProps) {
-	return (
-		<aside
-			id={settingsId}
-			className={styles.settingsPanel}
-			aria-label="Graph settings"
-		>
-			<div className={styles.settingsHeading}>
-				<strong>Graph settings</strong>
-				<button
-					type="button"
-					onClick={openSettings}
-					aria-label="Close graph settings"
-				>
-					×
-				</button>
-			</div>
-			<fieldset className={styles.settingsGroup}>
-				<legend>X-axis & time</legend>
-				<label>
-					Time window (seconds)
-					<NumberSetting
-						key={`window-${settings.windowSeconds}`}
-						value={settings.windowSeconds}
-						min={MIN_WINDOW_SECONDS}
-						max={MAX_WINDOW_SECONDS}
-						onCommit={(value) => {
-							if (value !== null)
-								changeSettings((current) => ({
-									...current,
-									windowSeconds: value,
-								}));
-						}}
-					/>
-				</label>
-				<label>
-					End offset (seconds before newest)
-					<NumberSetting
-						key={`offset-${settings.endOffsetSeconds}`}
-						value={settings.endOffsetSeconds}
-						min={0}
-						max={MAX_OFFSET_SECONDS}
-						onCommit={(value) => {
-							if (value !== null)
-								changeSettings((current) => ({
-									...current,
-									endOffsetSeconds: value,
-								}));
-						}}
-					/>
-				</label>
-				<label>
-					X tick interval (seconds, blank = auto)
-					<NumberSetting
-						key={`ticks-${settings.tickSeconds ?? "auto"}`}
-						value={settings.tickSeconds}
-						min={1}
-						max={MAX_WINDOW_SECONDS}
-						placeholder="Auto"
-						onCommit={(value) =>
-							changeSettings((current) => ({
-								...current,
-								tickSeconds: value,
-							}))
-						}
-					/>
-				</label>
-				<div className={styles.buttonRow}>
-					<button
-						type="button"
-						disabled={frozenLatest === null && latestSampleTime === undefined}
-						onClick={() =>
-							setFrozenLatest((current) =>
-								current === null ? (latestSampleTime ?? null) : null,
-							)
-						}
-					>
-						{frozenLatest === null ? "Pause X-axis" : "Resume live X-axis"}
-					</button>
-					<button type="button" onClick={() => panX(0.5)}>
-						Earlier
-					</button>
-					<button type="button" onClick={() => panX(-0.5)}>
-						Later
-					</button>
-				</div>
-			</fieldset>
-			<fieldset className={styles.settingsGroup}>
-				<legend>Y-axis & vertical scroll</legend>
-				<div className={styles.buttonRow}>
-					<button
-						type="button"
-						onClick={() => updateYRange((range) => panYRange(range, 0.2))}
-					>
-						Pan up
-					</button>
-					<button
-						type="button"
-						onClick={() => updateYRange((range) => panYRange(range, -0.2))}
-					>
-						Pan down
-					</button>
-					<button
-						type="button"
-						onClick={() => updateYRange((range) => zoomYRange(range, 0.8))}
-					>
-						Zoom in
-					</button>
-					<button
-						type="button"
-						onClick={() => updateYRange((range) => zoomYRange(range, 1.25))}
-					>
-						Zoom out
-					</button>
-				</div>
-				<form
-					className={styles.yForm}
-					onSubmit={(event) => {
-						event.preventDefault();
-						applyYLimits();
-					}}
-				>
-					<label>
-						Y minimum
-						<input
-							type="number"
-							step="any"
-							value={yMinimumDraft}
-							onChange={(event) => setYMinimumDraft(event.target.value)}
-						/>
-					</label>
-					<label>
-						Y maximum
-						<input
-							type="number"
-							step="any"
-							value={yMaximumDraft}
-							onChange={(event) => setYMaximumDraft(event.target.value)}
-						/>
-					</label>
-					<button type="submit">Apply limits</button>
-				</form>
-				{axisError && (
-					<p className={styles.error} role="alert">
-						{axisError}
-					</p>
-				)}
-				<button
-					type="button"
-					onClick={() => {
-						setYMinimumDraft(String(scale.minimum));
-						setYMaximumDraft(String(scale.maximum));
-					}}
-				>
-					Use current Y limits
-				</button>
-				<button
-					type="button"
-					onClick={() => {
-						changeSettings((current) => ({
-							...current,
-							yRange: null,
-						}));
-						setYMinimumDraft(String(autoScale.minimum));
-						setYMaximumDraft(String(autoScale.maximum));
-						setAxisError("");
-					}}
-				>
-					Auto-fit Y (include zero)
-				</button>
-			</fieldset>
-			<fieldset className={styles.settingsGroup}>
-				<legend>Measurements & traces</legend>
-				<div className={styles.buttonRow}>
-					<button
-						type="button"
-						onClick={addGdtLine}
-						disabled={settings.gdtLines.length >= MAX_SAVED_CHANNELS}
-					>
-						Add GDT topic
-					</button>
-				</div>
-				<div className={styles.buttonRow}>
-					<button
-						type="button"
-						onClick={() =>
-							changeSettings((current) =>
-								availableSeries.reduce(
-									(next, entry) =>
-										attachGraphChannel(next, availableSeries, entry.channel),
-									current,
-								),
-							)
-						}
-					>
-						Show all
-					</button>
-					<button
-						type="button"
-						onClick={() =>
-							changeSettings((current) => ({
-								...current,
-								channels: Object.fromEntries(
-									availableSeries.map((entry, index) => [
-										entry.channel,
-										{
-											...defaultChannelSettings(entry, index),
-											...current.channels[entry.channel],
-											visible: false,
-										},
-									]),
-								),
-							}))
-						}
-					>
-						Hide all
-					</button>
-					<button
-						type="button"
-						onClick={() =>
-							changeSettings((current) => ({
-								...current,
-								channels: Object.fromEntries(
-									availableSeries.map((entry, index) => [
-										entry.channel,
-										{
-											...defaultChannelSettings(entry, index),
-											color: GRAPH_PALETTE[index % GRAPH_PALETTE.length],
-										},
-									]),
-								),
-							}))
-						}
-					>
-						Restore trace defaults
-					</button>
-				</div>
-				<div className={styles.measurements}>
-					{settings.gdtLines.map((line, lineIndex) => {
-						const channel = `gdt-line:${line.id}`;
-						const boundSeries = gdtSeries.find(
-							(entry) => entry.channel === channel,
-						);
-						const current: GraphSeries = boundSeries ?? {
-							channel,
-							displayName: "Unconfigured GDT topic",
-							unit: line.binding?.unit ?? "",
-							color: GRAPH_PALETTE[lineIndex % GRAPH_PALETTE.length],
-							points: [],
-						};
-						const index = lineIndex;
-						const style = {
-							...defaultChannelSettings(current, index),
-							...settings.channels[channel],
-						};
-						return (
-							<div
-								key={line.id}
-								className={`${styles.measurementRow} ${styles.gdtMeasurementRow}`}
-							>
-								<label
-									className={styles.channelToggle}
-									title={boundSeries?.displayName ?? "Choose a GDT field"}
-								>
-									<input
-										type="checkbox"
-										checked={
-											!!boundSeries && isPlottedChannel(plotSettings, channel)
-										}
-										disabled={!boundSeries}
-										onChange={(event) =>
-											event.target.checked
-												? changeSettings((previous) =>
-														attachGraphChannel(
-															previous,
-															availableSeries,
-															channel,
-														),
-													)
-												: setChannel(current, index, {
-														visible: false,
-													})
-										}
-									/>
-								</label>
-								<div className={styles.gdtTopicCell}>
-									<GdtTopicBinding
-										includeTopic={isStandTelemetryTopic}
-										label="GDT field"
-										binding={line.binding}
-										numericOnly
-										onChange={(binding) => setGdtLineBinding(line.id, binding)}
-									/>
-								</div>
-								<label className={styles.inlineField}>
-									Color
-									<input
-										type="color"
-										value={style.color}
-										title={`Color for ${boundSeries?.displayName ?? "GDT field"}`}
-										onChange={(event) =>
-											setChannel(current, index, {
-												color: event.target.value,
-											})
-										}
-									/>
-								</label>
-								<label className={styles.inlineField}>
-									Line
-									<select
-										value={style.lineStyle}
-										onChange={(event) =>
-											setChannel(current, index, {
-												lineStyle: event.target.value as GraphLineStyle_t,
-											})
-										}
-									>
-										{LINE_STYLES.map((lineStyle) => (
-											<option key={lineStyle.value} value={lineStyle.value}>
-												{lineStyle.label}
-											</option>
-										))}
-									</select>
-								</label>
-								<button
-									type="button"
-									aria-label={`Remove ${boundSeries?.displayName ?? "GDT line"}`}
-									onClick={() => removeGdtLine(line.id)}
-								>
-									×
-								</button>
-							</div>
-						);
-					})}
-				</div>
-			</fieldset>
-			<div className={styles.settingsFooter}>
-				<button type="button" onClick={resetView}>
-					Reset view
-				</button>
-			</div>
-		</aside>
-	);
 }
 
 interface GraphChartAreaProps {
@@ -788,7 +320,6 @@ export const TimeSeriesGraphModule = forwardRef<
 		settings.gdtLines,
 	);
 	const availableSeries = gdtSeries;
-	const plotSettings = settings;
 	const latestSampleTime = getLatestSampleTime(availableSeries);
 	const latestTimestamp = latestSampleTime ?? 0;
 	const viewEnd =
@@ -797,8 +328,8 @@ export const TimeSeriesGraphModule = forwardRef<
 	const viewStart = viewEnd - settings.windowSeconds * MILLISECONDS_PER_SECOND;
 
 	const selectedSeries = useMemo(
-		() => getPlottedSeries(availableSeries, plotSettings),
-		[availableSeries, plotSettings],
+		() => getPlottedSeries(availableSeries, settings),
+		[availableSeries, settings],
 	);
 	const unavailableLines = selectedSeries.filter(
 		(line) =>
@@ -930,6 +461,57 @@ export const TimeSeriesGraphModule = forwardRef<
 					current.attachedChannels?.filter((item) => item !== channel) ?? null,
 			};
 		});
+	}
+
+	/** Shows every currently available graph line. */
+	function showAllChannels() {
+		changeSettings((current) =>
+			availableSeries.reduce(
+				(next, entry) =>
+					attachGraphChannel(next, availableSeries, entry.channel),
+				current,
+			),
+		);
+	}
+
+	/** Hides every currently available graph line without removing its settings. */
+	function hideAllChannels() {
+		changeSettings((current) => ({
+			...current,
+			channels: Object.fromEntries(
+				availableSeries.map((entry, index) => [
+					entry.channel,
+					{
+						...defaultChannelSettings(entry, index),
+						...current.channels[entry.channel],
+						visible: false,
+					},
+				]),
+			),
+		}));
+	}
+
+	/** Restores the default color palette for every available graph line. */
+	function restoreTraceDefaults() {
+		changeSettings((current) => ({
+			...current,
+			channels: Object.fromEntries(
+				availableSeries.map((entry, index) => [
+					entry.channel,
+					{
+						...defaultChannelSettings(entry, index),
+						color: GRAPH_PALETTE[index % GRAPH_PALETTE.length],
+					},
+				]),
+			),
+		}));
+	}
+
+	/** Makes a configured line visible using its available default appearance. */
+	function showChannel(channel: string) {
+		changeSettings((current) =>
+			attachGraphChannel(current, availableSeries, channel),
+		);
 	}
 
 	/** Update yrange. */
@@ -1116,32 +698,71 @@ export const TimeSeriesGraphModule = forwardRef<
 							<GraphSettingsPanel
 								settings={settings}
 								settingsId={settingsId}
-								openSettings={openSettings}
 								latestSampleTime={latestSampleTime}
 								frozenLatest={frozenLatest}
-								setFrozenLatest={setFrozenLatest}
-								panX={panX}
-								updateYRange={updateYRange}
-								applyYLimits={applyYLimits}
 								yMinimumDraft={yMinimumDraft}
-								setYMinimumDraft={setYMinimumDraft}
 								yMaximumDraft={yMaximumDraft}
-								setYMaximumDraft={setYMaximumDraft}
 								axisError={axisError}
-								setAxisError={setAxisError}
-								scale={scale}
-								autoScale={autoScale}
-								addGdtLine={addGdtLine}
-								availableSeries={availableSeries}
-								changeSettings={changeSettings}
-								gdtSeries={gdtSeries}
-								plotSettings={plotSettings}
-								setChannel={setChannel}
-								setGdtLineBinding={setGdtLineBinding}
-								removeGdtLine={removeGdtLine}
-								resetView={resetView}
-								isStandTelemetryTopic={isStandTelemetryTopic}
-							/>,
+								onClose={openSettings}
+								onWindowChange={(seconds) =>
+									changeSettings((current) => ({
+										...current,
+										windowSeconds: seconds,
+									}))
+								}
+								onOffsetChange={(seconds) =>
+									changeSettings((current) => ({
+										...current,
+										endOffsetSeconds: seconds,
+									}))
+								}
+								onTickChange={(seconds) =>
+									changeSettings((current) => ({
+										...current,
+										tickSeconds: seconds,
+									}))
+								}
+								onTogglePause={() =>
+									setFrozenLatest((current) =>
+										current === null ? (latestSampleTime ?? null) : null,
+									)
+								}
+								onPanX={panX}
+								onPanY={(fraction) =>
+									updateYRange((range) => panYRange(range, fraction))
+								}
+								onZoomY={(factor) =>
+									updateYRange((range) => zoomYRange(range, factor))
+								}
+								onYMinimumDraftChange={setYMinimumDraft}
+								onYMaximumDraftChange={setYMaximumDraft}
+								onApplyYLimits={applyYLimits}
+								onUseCurrentYLimits={() => {
+									setYMinimumDraft(String(scale.minimum));
+									setYMaximumDraft(String(scale.maximum));
+								}}
+								onAutoFitY={() => {
+									changeSettings((current) => ({ ...current, yRange: null }));
+									setYMinimumDraft(String(autoScale.minimum));
+									setYMaximumDraft(String(autoScale.maximum));
+									setAxisError("");
+								}}
+								onResetView={resetView}
+							>
+								<GraphTraceEditor
+									settings={settings}
+									series={availableSeries}
+									includeTopic={isStandTelemetryTopic}
+									onAddLine={addGdtLine}
+									onShowAll={showAllChannels}
+									onHideAll={hideAllChannels}
+									onRestoreDefaults={restoreTraceDefaults}
+									onShowChannel={showChannel}
+									onSetChannel={setChannel}
+									onSetLineBinding={setGdtLineBinding}
+									onRemoveLine={removeGdtLine}
+								/>
+							</GraphSettingsPanel>,
 							document.body,
 						)}
 				</div>

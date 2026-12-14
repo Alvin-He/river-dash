@@ -17,6 +17,10 @@ unhelpful scale. The module is a visualization, not an alarm or control loop.
 
 - `GraphPlot.tsx` renders the responsive SVG plot and handles pointer, wheel,
   keyboard, and plot-level interactions.
+- `GraphSettingsPanel.tsx` renders controlled time and axis settings; it owns
+  only the draft text for bounded numeric fields.
+- `GraphTraceEditor.tsx` renders controlled GDT trace selection and styling
+  controls without owning graph settings persistence or data subscriptions.
 - `graphMath.ts` implements time filtering, axis scales, pan, and zoom math.
 - `graphSettings.ts` defines settings, validation, channel styling, and
   persistence.
