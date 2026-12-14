@@ -1,0 +1,15 @@
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+.viewer-dist/
+**/.viewer-dist/
+.lan-test-build/
+**/.lan-test-build/
+test-results/
+**/test-results/
+.river-dash-state/
+**/.river-dash-state/
+*.tsbuildinfo
+**/*.tsbuildinfo
+package-lock.json

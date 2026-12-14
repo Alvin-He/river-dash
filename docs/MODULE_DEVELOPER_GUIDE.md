@@ -39,6 +39,7 @@ Example name: `ValveControlModule`, with layout ID `valves` (the ID must be uniq
    Choose initial coordinates that do not overlap existing modules. Add the
    kind, display label and instance limit to `MODULE_CATALOG`; `moduleIds`
    is derived from the catalog.
+
 4. Specify per-kind geometry minima in `MIN_WIDTH_BY_MODULE` and/or
    `MIN_HEIGHT_BY_MODULE` only if the default 260 × 150 px is insufficient.
 5. Import the feature in `DashboardCanvas.tsx` and add its renderer to the
@@ -56,14 +57,14 @@ reset to the default arrangement.
 
 Source: `src/components/ModuleFrame/ModuleFrame.tsx`.
 
-| Prop | Required? | Meaning |
-| --- | --- | --- |
-| `children: ReactNode` | Yes | Feature content rendered inside the padded `.content` element. |
-| `title: string` | Yes | Text in the standard, draggable module header. |
-| `status?: "live" \| "idle" \| "warning" \| "error"` | No | Color category used **only when** `statusLabel` is supplied; default `idle`. |
-| `statusLabel?: string` | No | Optional status text shown in the header. |
-| `actions?: ReactNode` | No | Optional header controls (buttons, etc.). |
-| `className?: string` | No | Additional CSS class on the outer `<section>`; used for the affected glow. |
+| Prop                                                | Required? | Meaning                                                                      |
+| --------------------------------------------------- | --------- | ---------------------------------------------------------------------------- |
+| `children: ReactNode`                               | Yes       | Feature content rendered inside the padded `.content` element.               |
+| `title: string`                                     | Yes       | Text in the standard, draggable module header.                               |
+| `status?: "live" \| "idle" \| "warning" \| "error"` | No        | Color category used **only when** `statusLabel` is supplied; default `idle`. |
+| `statusLabel?: string`                              | No        | Optional status text shown in the header.                                    |
+| `actions?: ReactNode`                               | No        | Optional header controls (buttons, etc.).                                    |
+| `className?: string`                                | No        | Additional CSS class on the outer `<section>`; used for the affected glow.   |
 
 **Children do not have to be flex containers or independently resizable.** `ModuleFrame`'s outer element is a 100%-height column flex container. Its content wrapper is `display: flex; flex: 1; min-height: 0; overflow: hidden; padding: 8px`. Children must fit the space made available, usually by using their own flex/grid layout with `min-width: 0` / `min-height: 0` where appropriate. For a feature needing a scrollable list or table, make that feature's internal region scrollable (`overflow: auto`), because the shared content wrapper clips overflow rather than scrolling it.
 
@@ -73,26 +74,30 @@ Example feature implementation:
 import { ModuleFrame } from "../../components/ModuleFrame";
 import styles from "./ValveControlModule.module.css";
 
-export function ValveControlModule({ isAffected = false }: { isAffected?: boolean }) {
-  return (
-    <ModuleFrame
-      title="Valve controls"
-      className={isAffected ? "affected-module" : ""}
-    >
-      <div className={styles.content}>Control UI goes here</div>
-    </ModuleFrame>
-  );
+export function ValveControlModule({
+	isAffected = false,
+}: {
+	isAffected?: boolean;
+}) {
+	return (
+		<ModuleFrame
+			title="Valve controls"
+			className={isAffected ? "affected-module" : ""}
+		>
+			<div className={styles.content}>Control UI goes here</div>
+		</ModuleFrame>
+	);
 }
 ```
 
 ```css
 /* Example feature-owned inner layout, not a required ModuleFrame child type. */
 .content {
-  display: flex;
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 0;
-  overflow: auto;
+	display: flex;
+	flex: 1 1 auto;
+	min-width: 0;
+	min-height: 0;
+	overflow: auto;
 }
 ```
 
@@ -119,16 +124,16 @@ Make constraints consistent in both places (layout engine + `FloatingModule`). K
 
 ## 5. CSS and behavioral responsibility boundaries
 
-| Owner | Responsibility | Avoid putting here |
-| --- | --- | --- |
-| `src/styles/tokens.css` and console/global styles | Shared color tokens, typography, resets and dashboard defaults | Module-specific widget layouts |
-| `DashboardCanvas.module.css` | Scrolling canvas and relative module surface | Feature content or per-module border designs |
-| `FloatingModule.tsx` / `.css` | Absolute positioning, draggable handles, panel size constraints and event bridging | Telemetry or domain controls |
-| `ModuleWindow` | Separate browser window, dock placeholder and shared lifecycle actions | Stand providers or feature data |
-| `ModuleFrame.module.css` / `.effects.css` | Consistent shell, title bar, drag handle, status and glow | Per-feature scrolling or data formatting |
-| Feature `*.module.css` | Internal flex/grid structure, scroll regions, responsive content and feature-specific visuals | Absolute canvas positioning or global drag handles |
-| `dashboardLayout.ts` | Pixel geometry, snapping, collisions, bounds and minimum-size rules | React state, CSS and data fetching |
-| `useDashboardLayout.ts` | Interaction preview/commit, browser-local layout persistence | Feature UI rendering |
+| Owner                                             | Responsibility                                                                                | Avoid putting here                                 |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `src/styles/tokens.css` and console/global styles | Shared color tokens, typography, resets and dashboard defaults                                | Module-specific widget layouts                     |
+| `DashboardCanvas.module.css`                      | Scrolling canvas and relative module surface                                                  | Feature content or per-module border designs       |
+| `FloatingModule.tsx` / `.css`                     | Absolute positioning, draggable handles, panel size constraints and event bridging            | Telemetry or domain controls                       |
+| `ModuleWindow`                                    | Separate browser window, dock placeholder and shared lifecycle actions                        | Stand providers or feature data                    |
+| `ModuleFrame.module.css` / `.effects.css`         | Consistent shell, title bar, drag handle, status and glow                                     | Per-feature scrolling or data formatting           |
+| Feature `*.module.css`                            | Internal flex/grid structure, scroll regions, responsive content and feature-specific visuals | Absolute canvas positioning or global drag handles |
+| `dashboardLayout.ts`                              | Pixel geometry, snapping, collisions, bounds and minimum-size rules                           | React state, CSS and data fetching                 |
+| `useDashboardLayout.ts`                           | Interaction preview/commit, browser-local layout persistence                                  | Feature UI rendering                               |
 
 For action controls inside a header, use standard interactive elements (already exempted from drag) and the `[data-no-drag]` marker where appropriate. Keep module content presentation responsive to container size rather than viewport assumptions.
 

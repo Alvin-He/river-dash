@@ -1,11 +1,11 @@
 # River Dash
 
-This is River Dash, a live test and engineering dashboard. 
+This is River Dash, a live test and engineering dashboard.
 
-This project is originally designed for Cal Poly Space Systems (CPSS) and 
-its NILE test stand. We consolidates telemetry, system state, controls and 
-engineering logs into single configurable and easy to use interface. 
-Compared to other similar dashboards, we aim to provide better ways for 
+This project is originally designed for Cal Poly Space Systems (CPSS) and
+its NILE test stand. We consolidates telemetry, system state, controls and
+engineering logs into single configurable and easy to use interface.
+Compared to other similar dashboards, we aim to provide better ways for
 engineers to give control inputs, to see what's happening with P&ID diagram
 support, and finally to streamline dashboard creation with something configurable.
 
@@ -17,30 +17,32 @@ River Dash is currently under active development, checkout [CONTRIBUTING.md](./C
 - Rust 2024 toolchain with stable and nightly toolchains for your platform
 - A Unix-like development environment or WSL2 is recommended
 
-To install Node.js follow the instructions at 
+To install Node.js follow the instructions at
 [https://nodejs.org/en/download](https://nodejs.org/en/download)
 
-To install Rust, follow the instructions at 
-[https://rust-lang.org/tools/install/](https://rust-lang.org/tools/install/)        
-To install the nightly toolchain, run `rustup toolchain install nightly`.
+Install Rust using the [official instructions](https://rust-lang.org/tools/install/), then install the nightly toolchain with `rustup toolchain install nightly`.
 
 ## Using River Dash & Deployment
 
 0. Ensure you are on a Linux/*unix like system or WSL2. Otherwise you might
-not be able to compile and run River Dash. Ensure NodeJS >= 22 and Rust with
-Cargo available. If not, see the [Requirements section](#requirements) for 
-installation instructions.
+   not be able to compile and run River Dash. Ensure NodeJS >= 22 and Rust with
+   Cargo available. If not, see the [Requirements section](#requirements) for
+   installation instructions.
 
-1. Git clone this repository 
+1. Git clone this repository
+
 ```bash
     git clone https://github.com/Alvin-He/river-dash.git
 ```
+
 or the dev branch if you want the most up to date code.
+
 ```bash
     git clone https://github.com/Alvin-He/river-dash.git -b dev
 ```
 
 2. Go to the repository root and run River Dash
+
 ```bash
 cd ./river-dash
 ./run
@@ -58,25 +60,26 @@ networks. For remote viewing, follow the
 [Cloudflare Quick Tunnel guide](./docs/CLOUDFLARE_TUNNEL.md)
 and its access limitations.
 
-If you wish to run the actual NILE Stand or simulation for NILE Stand, follow 
+If you wish to run the actual NILE Stand or simulation for NILE Stand, follow
 instructions at [NILE Stand](https://github.com/cpspacesystems/nile-stand). Then
 pass the NILE Stand Telemetry Stream and Command Stream addresses into River Dash
-accordingly in the connection screen. 
+accordingly in the connection screen.
 
 ## Developing River Dash
 
 Run through all the steps in [Using River Dash & Deployment](#using-river-dash--deployment).
-Once that is done, you should have the environment setup for River Dash development.  
+Once that is done, you should have the environment setup for River Dash development.
 
 Then go explore the code base and follow the [docs](#documentation) if you encounter anything
-you don't understand. If then docs didn't help you, feel free to open an issue with your 
-question. 
+you don't understand. If then docs didn't help you, feel free to open an issue with your
+question.
 
 For more information on development setup and contribution practices, see
 [CONTRIBUTING.md](./CONTRIBUTING.md). To add a dashboard module, see the
 [module developer guide](./docs/MODULE_DEVELOPER_GUIDE.md).
 
 ## Documentation
+
 - [UI Prototype](https://www.figma.com/design/N2w7BuE5Pob8i7cKS4CPO8/NILE-Dashboard)
 - [Dashboard data inputs](./docs/DATA_SOURCES.md)
 - [Time-series graph controls](./docs/GRAPH_CONTROLS.md)
@@ -91,11 +94,12 @@ For more information on development setup and contribution practices, see
 
 ## Tests
 
-From `frontend/`, install dependencies and the Playwright Chromium browser, then
-run the JavaScript/TypeScript suite:
+From `frontend/`, install the committed dependency set and the Playwright
+Chromium browser, then run the frontend checks and JavaScript/TypeScript suite:
 
 ```sh
-npm install
+npm ci
+npm run check
 npx playwright install chromium
 npm test
 ```

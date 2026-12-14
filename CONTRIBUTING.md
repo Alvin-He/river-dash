@@ -77,7 +77,7 @@ Here's the typical steps associated with development:
 
 4. Make sure you are following the appropriate [Style Guidelines](#style-guidelines) for each section of the code; and also our [General Coding Conventions](#general-coding-conventions)
 5. After verifying the code work, commit your work with a commit message
-   - The `./commit` script is a helper script that runs formatting and checks before you commit. You can use it as `./commit -m "commit message"`. Or run it empty as `./commit` if you just want to run pre commit formats and checks. We recommend running this script before committing.
+   - `./commit` runs `npm run check` in `frontend/`, checks Rust formatting, and compiles all backend targets with warnings denied and the checked-in lockfile. You can use it as `./commit -m "commit message"`, or run it empty to run the checks without committing.
    - **If this is the first time you are contributing to River Dash or any of it's components, PLEASE add your name and email to [contributors.md](./contributors.md) to show that you have read and agreed to this contribution guideline.**
 6. Finally, push to your forked repo or the development branch you have been given access to. Then open a pull request when you are ready to be merge into the mainline branches.
 
@@ -101,7 +101,7 @@ These are just the general guidelines. If you really want to write good code, I 
 
 ### Javascript/Typescript Guidelines
 
-1. All Javascript/Typescript must pass `ESLint` and `Prettier`'s formatting and lint tests. Use `./commit` script to automatically run the checks on commit. Or set up your editor to automatically run them on save (By default we have set up VSCode to do this if you have the correct extensions).
+1. All Javascript/Typescript must pass ESLint and Prettier formatting, and the TypeScript production build must succeed. Run `npm run check` from `frontend/`; CI and `./commit` run the same gate, which formats authored frontend files before completing.
 2. JS/TS code should not produce runtime errors in the dev console. All code should run without errors unless it's caused by network failure. In which case it should be gracefully handled.
 
 ### Rust Guidelines

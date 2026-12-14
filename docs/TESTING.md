@@ -12,7 +12,7 @@ All stand-controller tests use local software mocks and simulations. They do not
 | UI             | Playwright (Chromium) | `frontend/packages/webconsole/test/e2e/` and `src/auth/test/*.spec.ts`                       | Controller interactions, authentication, stand connection, status, layouts, and detached windows using browser fixtures and mocks. |
 | Gateway/tunnel | Node test             | `frontend/packages/webconsole/src/auth/server/test/` and `src/auth/tunnel/test/`             | Vite access policy, cookie handling, tunnel management, and cloudflared installation.                                              |
 | Backend        | Rust Test             | `backend`                                                                                    | Unit tests on backend SQL and Auth.                                                                                                |
-| Other package  | Vitest                | `frontend/packages/global_data_source/src/tests/`                                            | Existing global data source tests.                                                                                                 |
+| Other package  | Vitest                | `frontend/packages/global_data_source/src/test/`                                             | Global data source unit tests.                                                                                                     |
 
 ## Frontend setup
 
@@ -20,13 +20,17 @@ Use Node.js supported by Vite 8 (Node 22.12 or newer) and npm. From
 `frontend/`:
 
 ```sh
-npm install
+npm ci
+npm run check
 npx playwright install chromium
 npm test
 ```
 
-The frontend root scripts run GDT package tests, webconsole controller/data/
-layout suites, Playwright browser tests, and LAN-access tests. Focused commands:
+`npm run check` runs frontend ESLint, TypeScript production builds, and the
+Prettier formatter. Its formatting step writes changes to authored frontend
+files. The frontend root test scripts run GDT package tests, webconsole
+controller/data/layout suites, Playwright browser tests, and LAN-access tests.
+Focused commands:
 
 ```sh
 npm run test:gdt
@@ -76,7 +80,7 @@ The test demonstrates that changing a local object is not a report from the mock
 - [`MockStand`](../frontend/packages/webconsole/src/controller/simulators/MockStand.ts) is not a real control system. Tests do not verify hardware interlocks, physical feedback, or a live stand. Never interpret acceptance as proof of actuation.
 - Browser tests use Chromium with a simulated controller fixture or the dashboard with mocked role endpoints. They do not verify production authentication or real stand transport.
 - A full test run requires native dependencies installed for the executing OS. Install dependencies on the target OS rather than copying `node_modules` between platforms.
-- In CI, consider multiple browsers, accessibility checks, real connection-loss scenarios, log persistence/replay, and automated TypeScript checking (`npm run build -w @river-dash/webconsole`).
+- In CI, consider multiple browsers, accessibility checks, real connection-loss scenarios, and log persistence/replay. TypeScript production builds run through `npm run check`.
 
 ### Module membership and separate windows
 

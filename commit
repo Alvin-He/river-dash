@@ -13,9 +13,9 @@ cd "${SCRIPT_DIR}"
 
 echo "Running Pre-Commit tasks:"
 
-echo "Format Frontend"
+echo "Check Frontend"
 cd "${SCRIPT_DIR}/frontend"
-npm run format
+npm run check
 
 
 echo "Format Backend"
