@@ -19,12 +19,12 @@ import {
 	type ValveTarget_t,
 	type ValveStates,
 } from "./topics";
-import type { OperatorEventLog } from "./OperatorEventLog";
+import type { OperatorEventWriter } from "../contracts/operatorEvents";
 import { EVENT_KIND, EVENT_SEVERITY } from "../config/eventEnums";
 import {
 	DASHBOARD_PROVIDER_KIND,
 	type DashboardProviderKind_t,
-} from "../data/providers/providerReload";
+} from "../contracts/dashboardProvider";
 
 // Retain the existing public export for modules that import from UIController.
 export { canRequestValve } from "./modeRules";
@@ -132,13 +132,13 @@ export class TopicUIController implements UIController {
 
 	private readonly reader: TopicReader;
 	private readonly writer: TopicWriter;
-	private readonly events: OperatorEventLog;
+	private readonly events: OperatorEventWriter;
 
 	/** Initializes the instance. */
 	constructor(
 		reader: TopicReader,
 		writer: TopicWriter,
-		events: OperatorEventLog,
+		events: OperatorEventWriter,
 		provider: DashboardProviderKind_t = DASHBOARD_PROVIDER_KIND.Demo,
 		commandIdFactory?: () => string,
 		modeChangesLocal = provider === DASHBOARD_PROVIDER_KIND.Live,

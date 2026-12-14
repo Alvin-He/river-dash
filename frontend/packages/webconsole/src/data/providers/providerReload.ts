@@ -1,12 +1,11 @@
 import { ACCESS_ROLE, type AccessRole_t } from "../../auth/accessRole";
+import {
+	DASHBOARD_PROVIDER_KIND,
+	type DashboardProviderKind_t,
+} from "../../contracts/dashboardProvider";
 
-/** Providers operators may select before opening the dashboard. */
-export const DASHBOARD_PROVIDER_KIND = {
-	Live: "live",
-	Demo: "demo",
-} as const;
-export type DashboardProviderKind_t =
-	(typeof DASHBOARD_PROVIDER_KIND)[keyof typeof DASHBOARD_PROVIDER_KIND];
+export { DASHBOARD_PROVIDER_KIND } from "../../contracts/dashboardProvider";
+export type { DashboardProviderKind_t } from "../../contracts/dashboardProvider";
 
 export type StandProviderSelection =
 	| {

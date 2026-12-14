@@ -4,7 +4,7 @@ import { EVENT_KIND, EVENT_SEVERITY } from "../../config/eventEnums";
 import type {
 	OperatorEvent,
 	OperatorEventReader,
-} from "../../controller/OperatorEventLog";
+} from "../../contracts/operatorEvents";
 import styles from "./OperatorEventsModule.module.css";
 
 interface Props {

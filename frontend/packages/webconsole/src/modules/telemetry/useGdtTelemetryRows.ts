@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import { subscribeToGdtTopic } from "@river-dash/global-data-source/topic_subscription";
-import { resolveGdtBindingValue } from "../../data/gdt/gdtBinding";
-import type { NumericTextKind_t } from "../../data/telemetry/types";
+import type { NumericTextKind_t } from "../../data/gdt/gdtFieldTypes";
+import { getGdtBindingHub } from "../../data/gdt/gdtBindingHub";
 import type { TelemetryDisplayRow } from "./telemetrySettings";
 import { GDT_VALUE_STATUS } from "../../config/gdtEnums";
 
@@ -20,6 +19,7 @@ interface GdtTelemetrySnapshot {
 /** Subscribe to each configured field, including topics declared later. */
 export function useGdtTelemetryRows(rows: readonly TelemetryDisplayRow[]) {
 	const configKey = JSON.stringify(rows);
+	const hub = getGdtBindingHub();
 	const [snapshot, setSnapshot] = useState<GdtTelemetrySnapshot>({
 		configKey: "",
 		values: {},
@@ -29,22 +29,20 @@ export function useGdtTelemetryRows(rows: readonly TelemetryDisplayRow[]) {
 	useEffect(() => {
 		const configuredRows = JSON.parse(configKey) as TelemetryDisplayRow[];
 		const unsubscribers = configuredRows.map((row) =>
-			subscribeToGdtTopic(row.binding.topicName, (state) => {
+			hub.subscribeBinding(row.binding, (state, result, receivedAtMs) => {
 				let next: GdtTelemetryRowValue = { status: state.status };
 				if (state.status === GDT_VALUE_STATUS.Ready) {
-					const result = resolveGdtBindingValue(
-						row.binding,
-						state.info,
-						state.data,
-					);
-					if (result.status === GDT_VALUE_STATUS.Ready)
+					if (result?.status === GDT_VALUE_STATUS.Ready)
 						next = {
 							status: GDT_VALUE_STATUS.Ready,
 							value: result.field.value,
 							kind: result.field.kind,
-							receivedAtMs: Date.now(),
+							receivedAtMs: receivedAtMs ?? Date.now(),
 						};
-					else next = { status: result.status };
+					else
+						next = {
+							status: result?.status ?? GDT_VALUE_STATUS.Unavailable,
+						};
 				}
 				setSnapshot((current) => {
 					const base = current.configKey === configKey ? current.values : {};
@@ -53,7 +51,7 @@ export function useGdtTelemetryRows(rows: readonly TelemetryDisplayRow[]) {
 			}),
 		);
 		return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
-	}, [configKey]);
+	}, [configKey, hub]);
 
 	return values;
 }

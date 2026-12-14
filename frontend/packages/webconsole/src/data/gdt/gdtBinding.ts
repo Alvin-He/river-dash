@@ -1,6 +1,6 @@
 import type { TopicInfo } from "@river-dash/global-data-source/global_data_table";
 import { DataTypes } from "@river-dash/global-data-source/literals";
-import { CHANNEL_VALUE_KIND, type NumericTextKind_t } from "../telemetry/types";
+import { GDT_FIELD_KIND, type NumericTextKind_t } from "./gdtFieldTypes";
 import {
 	GDT_PATH_SEGMENT_KIND,
 	GDT_SCHEMA_KIND,
@@ -101,6 +101,12 @@ export type GdtBindingValueResult =
 	  }
 	| { readonly status: typeof GDT_VALUE_STATUS.SchemaMismatch }
 	| { readonly status: typeof GDT_VALUE_STATUS.Unavailable };
+
+export interface GdtBindingBatch {
+	resolve(
+		bindings: readonly GdtTopicBinding[],
+	): readonly GdtBindingValueResult[];
+}
 
 /** Handles gdt path key. */
 export function gdtPathKey(path: readonly GdtPathSegment[]): string {
@@ -204,64 +210,24 @@ export function schemaFromDeclaration(declaration: Any): GdtSchema {
 	return { kind: GDT_SCHEMA_KIND.Message };
 }
 
-/** List only fields whose declarations have one of the supported numeric GDT TYPEs. */
-export function listNumericGdtFields(
-	declaration: Any,
-): readonly GdtSelectableField[] {
-	const fields: GdtSelectableField[] = [];
-	/** Handles visit. */
-	const visit = (
-		value: Any,
-		path: readonly GdtPathSegment[],
-		label: string,
-	): void => {
-		if (isNumber(value)) {
-			fields.push({
-				path,
-				pathKey: gdtPathKey(path),
-				label: label || "Value",
-				kind: CHANNEL_VALUE_KIND.Number,
-			});
-			return;
-		}
-		if (value instanceof GdtRecord || value instanceof Group) {
-			Array.from(value, ({ name, value: child }, index) => {
-				visit(
-					child,
-					[...path, { kind: GDT_PATH_SEGMENT_KIND.Field, index }],
-					label ? `${label} / ${name}` : name,
-				);
-			});
-			return;
-		}
-		if (value instanceof ADT) {
-			value.get_variants().forEach((variant) => {
-				visit(
-					variant.value,
-					[
-						...path,
-						{
-							kind: GDT_PATH_SEGMENT_KIND.Variant,
-							discriminant: variant.discriminant,
-						},
-					],
-					label ? `${label} / ${variant.name}` : variant.name,
-				);
-			});
-		}
-	};
-	visit(declaration, [], "");
-	return fields;
-}
-
 /** Handles gdt schemas match. */
 export function gdtSchemasMatch(
 	expected: GdtSchema,
 	actualDeclaration: Any,
 ): boolean {
+	return gdtSchemasMatchSchema(
+		expected,
+		schemaFromDeclaration(actualDeclaration),
+	);
+}
+
+/** Compares a saved binding schema with a schema already compiled for a topic. */
+function gdtSchemasMatchSchema(
+	expected: GdtSchema,
+	actualSchema: GdtSchema,
+): boolean {
 	return (
-		JSON.stringify(parseGdtSchema(expected)) ===
-		JSON.stringify(schemaFromDeclaration(actualDeclaration))
+		JSON.stringify(parseGdtSchema(expected)) === JSON.stringify(actualSchema)
 	);
 }
 
@@ -283,8 +249,8 @@ function appendSchemaFields(
 			label: label || "Value",
 			kind:
 				schema.kind === GDT_SCHEMA_KIND.NumberSized
-					? CHANNEL_VALUE_KIND.Number
-					: CHANNEL_VALUE_KIND.Text,
+					? GDT_FIELD_KIND.Number
+					: GDT_FIELD_KIND.Text,
 		});
 		return;
 	}
@@ -388,21 +354,17 @@ function flattenValue(
 		);
 		return;
 	}
-	const schema = schemaFromDeclaration(declaration);
-	if (
-		schema.kind !== GDT_SCHEMA_KIND.NumberSized &&
-		schema.kind !== GDT_SCHEMA_KIND.Message &&
-		schema.kind !== GDT_SCHEMA_KIND.Enum
-	)
-		return;
+	const kind = isNumber(declaration)
+		? GDT_FIELD_KIND.Number
+		: declaration instanceof Message || declaration instanceof Enum
+			? GDT_FIELD_KIND.Text
+			: undefined;
+	if (!kind) return;
 	output.push({
 		path,
 		pathKey: gdtPathKey(path),
 		label: label || "Value",
-		kind:
-			schema.kind === GDT_SCHEMA_KIND.NumberSized
-				? CHANNEL_VALUE_KIND.Number
-				: CHANNEL_VALUE_KIND.Text,
+		kind,
 		value: value ? scalarValue(value) : undefined,
 	});
 }
@@ -435,15 +397,48 @@ export function resolveGdtBindingValue(
 	info: TopicInfo,
 	value: Any,
 ): GdtBindingValueResult {
-	if (!gdtSchemasMatch(binding.manualSchema, info.declaration))
-		return { status: GDT_VALUE_STATUS.SchemaMismatch };
-	const field = getGdtFieldValue(info, value, binding.fieldPath);
-	if (!field || field.value === undefined)
-		return { status: GDT_VALUE_STATUS.Unavailable };
+	return (
+		resolveGdtBindingValues([binding], info, value)[0] ?? {
+			status: GDT_VALUE_STATUS.Unavailable,
+		}
+	);
+}
+
+/** Compiles one topic update for resolving current and late-joining bindings. */
+export function createGdtBindingBatch(
+	info: TopicInfo,
+	value: Any,
+): GdtBindingBatch {
+	const actualSchema = schemaFromDeclaration(info.declaration);
+	const fieldsByPath = new Map(
+		flattenGdtTopicValue(info, value).map((field) => [field.pathKey, field]),
+	);
 	return {
-		status: GDT_VALUE_STATUS.Ready,
-		field: { ...field, value: field.value },
+		/** Resolves bindings against the compiled topic update. */
+		resolve(bindings) {
+			return bindings.map((binding) => {
+				if (!gdtSchemasMatchSchema(binding.manualSchema, actualSchema))
+					return { status: GDT_VALUE_STATUS.SchemaMismatch };
+				const field = fieldsByPath.get(gdtPathKey(binding.fieldPath));
+				if (!field || field.value === undefined)
+					return { status: GDT_VALUE_STATUS.Unavailable };
+				return {
+					status: GDT_VALUE_STATUS.Ready,
+					field: { ...field, value: field.value },
+				};
+			});
+		},
 	};
+}
+
+/** Resolves selected fields together so one topic update is flattened only once. */
+export function resolveGdtBindingValues(
+	bindings: readonly GdtTopicBinding[],
+	info: TopicInfo,
+	value: Any,
+): readonly GdtBindingValueResult[] {
+	if (bindings.length === 0) return [];
+	return createGdtBindingBatch(info, value).resolve(bindings);
 }
 
 /** Normalize user-edited schemas before saving them as JSON. */

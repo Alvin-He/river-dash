@@ -30,8 +30,8 @@ import {
 import {
 	DASHBOARD_PROVIDER_KIND,
 	type DashboardProviderKind_t,
-} from "../data/providers/providerReload";
-import { OperatorEventLog } from "./OperatorEventLog";
+} from "../contracts/dashboardProvider";
+import type { OperatorEventWriter } from "../contracts/operatorEvents";
 import { TopicUIController } from "./UIController";
 import { auditModeEntryPreconditions } from "./modeRules";
 import {
@@ -53,20 +53,20 @@ import {
 	GDT_COMMAND_NAME,
 	GDT_STAND_TOPICS,
 	GDT_VALVE_REPORTS,
-} from "./gdtStandTopicNames";
+} from "../protocol/gdtStandTopics";
 import { EVENT_KIND, EVENT_SEVERITY } from "../config/eventEnums";
-import { parseCommandResponse } from "../data/commands/pendingCommandTracker";
 import {
 	commandDeclaration,
 	uniqueVariant,
 	ambiguousPressureCommand,
-} from "../data/commands/commandDeclarations";
+} from "../protocol/commandMessages";
+import { parseCommandResponse } from "../protocol/commandMessages";
 import {
 	STREAM_ALIVE_TOPIC,
 	COMMAND_ALIVE_TOPIC,
 	connectionReportSample,
 	parseConnectionReport,
-} from "../data/connections/standConnectionTopics";
+} from "../protocol/connectionReports";
 
 /** Handles enum for mode. */
 function enumForMode(mode: OperatingMode_t, declaration?: Any): Enum {
@@ -253,7 +253,7 @@ function modeWriter(table: GlobalDataTable<Transport>): TopicRW<Any> {
 /** Connect the shared mode controls to the backend's current GDT wire topics. */
 export function createGdtStandController(
 	table: GlobalDataTable<Transport>,
-	events: OperatorEventLog,
+	events: OperatorEventWriter,
 	provider: DashboardProviderKind_t = DASHBOARD_PROVIDER_KIND.Live,
 ): TopicUIController {
 	if (!table.get_all_topics().has(GDT_STAND_TOPICS.operatorMode))

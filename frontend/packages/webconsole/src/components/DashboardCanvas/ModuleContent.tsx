@@ -1,13 +1,13 @@
 import type { GdtTopicBinding as GdtTopicBindingConfig } from "../../data/gdt/gdtBinding";
 import { MODULE_KIND, type ModuleKind_t } from "../../layout/dashboardLayout";
 import type { StandSimulator } from "../../controller/simulators/MockStand";
-import type { OperatorEventReader } from "../../controller/OperatorEventLog";
+import type { OperatorEventReader } from "../../contracts/operatorEvents";
 import type { UIController } from "../../controller/UIController";
 import {
 	DASHBOARD_PROVIDER_KIND,
 	type DashboardProviderKind_t,
-} from "../../data/providers/providerReload";
-import type { DataOrigin_t } from "../../data/telemetry/types";
+	type DashboardOrigin_t,
+} from "../../contracts/dashboardProvider";
 import { MockStandModule } from "../../modules/mock-stand/MockStandModule";
 import { ModeControlsModule } from "../../modules/mode-controls/ModeControlsModule";
 import { OperatorEventsModule } from "../../modules/operator-events/OperatorEventsModule";
@@ -27,7 +27,7 @@ interface ModuleContentProps {
 	kind: ModuleKind_t;
 	label: string;
 	settingsStorageKey?: string;
-	origin: DataOrigin_t;
+	origin: DashboardOrigin_t;
 	provider: DashboardProviderKind_t;
 	readOnly: boolean;
 	controller?: UIController;

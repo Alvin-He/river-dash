@@ -55,7 +55,7 @@ use `cargo --locked` for backend builds and `npm ci` for frontend installs.
 | [`operator-events/`](../frontend/packages/webconsole/src/modules/operator-events/) — Operator event log    | Shows searchable, filterable session events.                                       |
 | [`placeholder/`](../frontend/packages/webconsole/src/modules/placeholder/) — Placeholder                   | Minimal temporary/example panel.                                                   |
 
-Telemetry and graph panels can have multiple independent instances. The operational panels have one instance per layout. Modules use shared components for panel framing and layout; they use data-source and controller interfaces for readings and actions.
+Telemetry and graph panels can have multiple independent instances. The operational panels have one instance per layout. Modules use shared components for panel framing and layout; telemetry features use the shared GDT binding hub, while operator actions use controller interfaces.
 
 ### Frontend source map
 
@@ -78,7 +78,9 @@ src/
 ├── assets/                       # Static images and SVGs
 ├── styles/                       # Shared styles and tokens
 ├── controller/                   # Operator actions, simulators, and stand state
-├── data/                         # GDT, command, telemetry, and status domains
+├── contracts/                    # Provider and operator-event interfaces shared by layers
+├── protocol/                     # Shared GDT topic contracts and wire decoders
+├── data/                         # GDT bindings, command tracking, and status domains
 ├── layout/                       # Module geometry and saved layouts
 └── modules/                      # Dashboard feature panels
 ```
@@ -94,7 +96,6 @@ controller/
 ├── simulators/             # Demo and legacy mock stand implementations
 ├── OperatorEventLog.ts     # Session event history
 ├── topics.ts               # UI mode, valve, request, and report types
-├── gdtStandTopicNames.ts   # Shared stand topic names
 ├── valves.ts               # Valve identifiers and labels
 ├── modeRules.ts            # Advisory mode and valve rules
 ├── fireTiming.ts           # Fire timing validation
@@ -109,16 +110,16 @@ controller/
 
 ```text
 data/
-├── gdt/                       # Bindings, channel adapters, and GDT providers
+├── gdt/                       # Binding validation, shared topic hub, and Demo provider
 ├── commands/                  # Command declarations and lifecycle tracking
-├── telemetry/                 # Snapshot contracts and Live/Demo sources
+├── telemetry/                 # Provider origin labels and receipt-age formatting
 ├── connections/               # Stand connection topics and requests
 ├── providers/                 # Provider choice across reloads
 ├── status/                    # Status and communication projections
 └── */test/                    # Tests grouped with each data domain
 ```
 
-Display modules depend on the shared `DashboardDataSource` shape, so GDT and demo providers can supply readings through the same interface.
+Telemetry, graph, and P&ID panels subscribe through the shared GDT binding hub. The hub batches configured field resolution per topic update and preserves provider origin as separate metadata; it does not build dashboard-wide channel snapshots.
 
 #### [`src/layout/`](../frontend/packages/webconsole/src/layout/)
 
@@ -148,7 +149,7 @@ modules/
 ├── telemetry/
 │   ├── TelemetryModule.tsx + CSS              # Configurable telemetry table
 │   ├── telemetrySettings.ts                   # Per-instance settings
-│   ├── toTelemetryReadings.ts                 # Snapshot-to-row conversion
+│   ├── formatReceiptAge.ts                    # Local receipt-age formatting
 │   ├── useGdtTelemetryRows.ts                 # GDT telemetry hook
 │   ├── channelDrag.ts                         # Graph drag payload
 │   ├── types.ts, index.ts                     # Types and exports
@@ -158,8 +159,7 @@ modules/
 │   ├── GraphPlot.tsx                          # Plot renderer
 │   ├── graphMath.ts                           # Range and coordinate calculations
 │   ├── graphSettings.ts                       # Saved graph settings
-│   ├── toGraphSeries.ts                       # Channel-to-series conversion
-│   ├── useGdtGraphLines.ts                    # GDT graph-line hook
+│   ├── useGdtGraphLines.ts                    # Shared GDT binding-hub graph hook
 │   ├── types.ts, index.ts                     # Types and exports
 │   └── *.test.ts                              # Math, settings, drag/drop, GDT tests
 ├── CONTROL_PANELS.md                          # Control-panel behavior
@@ -210,25 +210,25 @@ The backend exposes login/setup/logout routes and protected config and WebSocket
 
 1. Backend startup opens [`backend/database/data.db`](../backend/database/data.db), initializes tables, and starts stand intake and command tasks.
 2. Intake publishes telemetry to `TopicRegistry`; `ReplicationServer` sends topic updates to browser GDT clients.
-3. Frontend data sources turn GDT updates into snapshots consumed by telemetry, graph, and P&ID modules.
+3. The shared GDT binding hub fans topic updates out to telemetry, graph, and P&ID consumers.
 4. Operator modules call the controller/provider layer to issue actions; demo mode handles them locally, while live mode uses the backend/stand path.
 5. Active layout geometry, named layout presets, and per-module display settings are stored in browser `localStorage` under role-specific keys; they are not synchronized to backend accounts. Layouts can be imported/exported. The backend `configs` routes are a separate API and are not used by this layout flow.
 
 ## Shared configuration and constants
 
-| Concern                                             | Source and when it is used                                                                                                                                                                                                                                                            |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Backend listen address, broadcast size, log targets | Constants/statics in [`backend/src/main.rs`](../backend/src/main.rs), used at startup                                                                                                                                                                                                 |
-| SQLite path and schema                              | [`backend/src/sql/mod.rs`](../backend/src/sql/mod.rs); creates [`backend/database/data.db`](../backend/database/data.db) and tables at startup                                                                                                                                        |
-| CORS and allowed WebSocket origins                  | Router setup in [`backend/src/main.rs`](../backend/src/main.rs)                                                                                                                                                                                                                       |
-| Per-run log path                                    | [`backend/src/run_dir.rs`](../backend/src/run_dir.rs); created when backend starts                                                                                                                                                                                                    |
-| Stand topic names and telemetry mappings            | [`gdtStandTopicNames.ts`](../frontend/packages/webconsole/src/controller/gdtStandTopicNames.ts), [`topics.ts`](../frontend/packages/webconsole/src/controller/topics.ts), and [`data/gdt/`](../frontend/packages/webconsole/src/data/gdt/) mappings; imported by adapters/controllers |
-| Demo/live provider choice                           | [`standProvider.ts`](../frontend/packages/webconsole/src/controller/standProvider.ts) and [`providerReload.ts`](../frontend/packages/webconsole/src/data/providers/providerReload.ts); resolved when the authenticated console starts                                                 |
-| Module kinds, catalog, and default geometry         | [`dashboardLayout.ts`](../frontend/packages/webconsole/src/layout/dashboardLayout.ts); `MODULE_KIND` supplies the identifiers used by the catalog and renderer                                                                                                                        |
-| Layout and module preferences                       | [`src/layout/`](../frontend/packages/webconsole/src/layout/) and module settings helpers; stored in browser local storage by role/instance                                                                                                                                            |
-| Branding                                            | [`branding.ts`](../frontend/packages/webconsole/src/config/branding.ts); imported by BrandMark                                                                                                                                                                                        |
-| Frontend proxy/build and dependencies               | [Vite config](../frontend/packages/webconsole/vite.config.ts), [webconsole package manifest](../frontend/packages/webconsole/package.json), [workspace manifest](../frontend/package.json), and [lockfile](../frontend/package-lock.json)                                             |
-| Rust dependencies and toolchain                     | [`backend/Cargo.toml`](../backend/Cargo.toml), committed [`backend/Cargo.lock`](../backend/Cargo.lock), [`rust-toolchain.toml`](../backend/rust-toolchain.toml), and [`rustfmt.toml`](../backend/rustfmt.toml)                                                                           |
+| Concern                                             | Source and when it is used                                                                                                                                                                                                                |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend listen address, broadcast size, log targets | Constants/statics in [`backend/src/main.rs`](../backend/src/main.rs), used at startup                                                                                                                                                     |
+| SQLite path and schema                              | [`backend/src/sql/mod.rs`](../backend/src/sql/mod.rs); creates [`backend/database/data.db`](../backend/database/data.db) and tables at startup                                                                                            |
+| CORS and allowed WebSocket origins                  | Router setup in [`backend/src/main.rs`](../backend/src/main.rs)                                                                                                                                                                           |
+| Per-run log path                                    | [`backend/src/run_dir.rs`](../backend/src/run_dir.rs); created when backend starts                                                                                                                                                        |
+| Stand wire topic names and command variants         | [`gdtStandTopics.ts`](../frontend/packages/webconsole/src/protocol/gdtStandTopics.ts), [`topics.ts`](../frontend/packages/webconsole/src/controller/topics.ts), and [`data/gdt/`](../frontend/packages/webconsole/src/data/gdt/) bindings |
+| Demo/live provider choice                           | [`standProvider.ts`](../frontend/packages/webconsole/src/controller/standProvider.ts) and [`providerReload.ts`](../frontend/packages/webconsole/src/data/providers/providerReload.ts); resolved when the authenticated console starts     |
+| Module kinds, catalog, and default geometry         | [`dashboardLayout.ts`](../frontend/packages/webconsole/src/layout/dashboardLayout.ts); `MODULE_KIND` supplies the identifiers used by the catalog and renderer                                                                            |
+| Layout and module preferences                       | [`src/layout/`](../frontend/packages/webconsole/src/layout/) and module settings helpers; stored in browser local storage by role/instance                                                                                                |
+| Branding                                            | [`branding.ts`](../frontend/packages/webconsole/src/config/branding.ts); imported by BrandMark                                                                                                                                            |
+| Frontend proxy/build and dependencies               | [Vite config](../frontend/packages/webconsole/vite.config.ts), [webconsole package manifest](../frontend/packages/webconsole/package.json), [workspace manifest](../frontend/package.json), and [lockfile](../frontend/package-lock.json) |
+| Rust dependencies and toolchain                     | [`backend/Cargo.toml`](../backend/Cargo.toml), committed [`backend/Cargo.lock`](../backend/Cargo.lock), [`rust-toolchain.toml`](../backend/rust-toolchain.toml), and [`rustfmt.toml`](../backend/rustfmt.toml)                            |
 
 Stand endpoint addresses are entered at runtime in the [connection page](../frontend/packages/webconsole/src/pages/StandConnectionPage/). The Vite proxy bridges browser requests to the loopback backend in development.
 

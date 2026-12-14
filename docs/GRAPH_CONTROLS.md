@@ -53,9 +53,9 @@ Selected channels currently share a **single Y-axis**. A `MIXED UNITS` warning a
 - `GraphPlot.tsx` — responsive SVG graph, wheel/drag/keyboard handlers.
 - `graphMath.ts` — viewport filtering, axis ticks, zoom, pan, line types.
 - `graphSettings.ts` — persistence, input validation and channel defaults.
-- `src/data/telemetry/demoDataSource.ts` — 10,000 synthetic 1 Hz samples per channel.
-- `src/data/gdt/gdtDataSource.ts` — remote GDT readings and bounded numeric history.
-- `useGdtGraphLines.ts` — configured topic subscriptions, schema checks and bounded graph histories. See [data source integration](DATA_SOURCES.md).
+- `src/data/gdt/gdtBindingHub.ts` — shared topic subscriptions and batched field resolution.
+- `src/data/gdt/gdtBinding.ts` — configured binding schema checks and stable field paths.
+- `useGdtGraphLines.ts` — graph-owned bounded history, timestamp ordering, and gap handling. See [data source integration](DATA_SOURCES.md).
 - `frontend/packages/webconsole/src/layout/layoutConfigurations.ts` — optional graph settings in portable named layouts.
 
 ## Verification instructions

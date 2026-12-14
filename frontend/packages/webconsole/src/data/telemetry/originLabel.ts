@@ -1,13 +1,16 @@
-import { DATA_ORIGIN, type DataOrigin_t } from "./types";
+import {
+	DASHBOARD_ORIGIN,
+	type DashboardOrigin_t,
+} from "../../contracts/dashboardProvider";
 
 /** A neutral label: even a live-source adapter cannot prove sensor freshness. */
-export function originLabel(origin: DataOrigin_t): string {
+export function originLabel(origin: DashboardOrigin_t): string {
 	switch (origin) {
-		case DATA_ORIGIN.Demo:
+		case DASHBOARD_ORIGIN.Demo:
 			return "Demo";
-		case DATA_ORIGIN.Live:
+		case DASHBOARD_ORIGIN.Live:
 			return "Stream";
-		case DATA_ORIGIN.Replay:
+		case DASHBOARD_ORIGIN.Replay:
 			return "Replay";
 	}
 }

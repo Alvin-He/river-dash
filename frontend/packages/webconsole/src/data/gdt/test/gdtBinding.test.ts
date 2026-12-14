@@ -16,13 +16,14 @@ import {
 import {
 	gdtChannelIdForBinding,
 	flattenGdtTopicValue,
-	listNumericGdtFields,
 	listSchemaFields,
 	parseGdtSchema,
 	parseGdtTopicBinding,
 	resolveGdtBindingValue,
+	resolveGdtBindingValues,
 	schemaFromDeclaration,
 } from "../gdtBinding";
+import { GDT_FIELD_KIND } from "../gdtFieldTypes";
 import { GDT_VALUE_STATUS } from "../../../config/gdtEnums";
 
 describe("GDT binding schema", () => {
@@ -54,8 +55,49 @@ describe("GDT binding schema", () => {
 			.add_value(new Message(), "Note", Message.TYPE);
 
 		expect(
-			listNumericGdtFields(declaration).map((field) => field.label),
+			listSchemaFields(schemaFromDeclaration(declaration))
+				.filter((field) => field.kind === GDT_FIELD_KIND.Number)
+				.map((field) => field.label),
 		).toEqual(["Count"]);
+	});
+
+	test("resolves multiple bindings from one compiled topic value", () => {
+		const declaration = new Record()
+			.add_value(F32.from(0)._unsafeUnwrap(), "Pressure", F32.TYPE)
+			.add_value(F32.from(0)._unsafeUnwrap(), "Temperature", F32.TYPE);
+		const value = new Record()
+			.add_value(F32.from(101.25)._unsafeUnwrap(), "Pressure", F32.TYPE)
+			.add_value(F32.from(293.5)._unsafeUnwrap(), "Temperature", F32.TYPE);
+		const info = {
+			name: "sensors",
+			mode: TopicOpenMode.Read,
+			type: Record.TYPE,
+			declaration,
+		};
+		const manualSchema = schemaFromDeclaration(declaration);
+		const results = resolveGdtBindingValues(
+			[
+				{
+					topicName: info.name,
+					fieldPath: [{ kind: "field", index: 0 }],
+					manualSchema,
+					unit: "kPa",
+				},
+				{
+					topicName: info.name,
+					fieldPath: [{ kind: "field", index: 1 }],
+					manualSchema,
+					unit: "K",
+				},
+			],
+			info,
+			value,
+		);
+
+		expect(results).toMatchObject([
+			{ status: GDT_VALUE_STATUS.Ready, field: { value: 101.25 } },
+			{ status: GDT_VALUE_STATUS.Ready, field: { value: 293.5 } },
+		]);
 	});
 
 	test("describes and reads nested record numeric fields", () => {

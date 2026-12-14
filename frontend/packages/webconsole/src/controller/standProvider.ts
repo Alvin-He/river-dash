@@ -4,22 +4,25 @@ import {
 	createDefaultTransport,
 } from "@river-dash/global-data-source";
 import { TransportNothing } from "@river-dash/global-data-source/network_stream";
-import { createDashboardDataSource } from "../data/telemetry/dashboardDataSource";
 import { createDemoGdtProvider } from "../data/gdt/demoGdtProvider";
 import { createCommunicationLog } from "../data/status/communicationLogSource";
 import type { StandProviderSelection } from "../data/providers/providerReload";
-import type { DashboardDataSource } from "../data/telemetry/types";
 import { statusSource } from "../data/status/statusSource";
 import { createGdtStandController } from "./gdtStandController";
 import { GdtDemoStand } from "./simulators/GdtDemoStand";
-import { OperatorEventLog, type OperatorEventReader } from "./OperatorEventLog";
+import { OperatorEventLog } from "./OperatorEventLog";
+import type { OperatorEventReader } from "../contracts/operatorEvents";
 import type { StandSimulator } from "./simulators/MockStand";
 import type { UIController } from "./UIController";
 import { ACCESS_ROLE } from "../auth/accessRole";
-import { DASHBOARD_PROVIDER_KIND } from "../data/providers/providerReload";
+import {
+	DASHBOARD_ORIGIN,
+	DASHBOARD_PROVIDER_KIND,
+	type DashboardOrigin_t,
+} from "../contracts/dashboardProvider";
 
 interface ProviderBase {
-	readonly dataSource: DashboardDataSource;
+	readonly origin: DashboardOrigin_t;
 	readonly eventLog: OperatorEventReader;
 	dispose(): void;
 }
@@ -29,18 +32,21 @@ export type StandProvider = ProviderBase &
 		| {
 				readonly role: typeof ACCESS_ROLE.Viewer;
 				readonly kind: typeof DASHBOARD_PROVIDER_KIND.Live;
+				readonly origin: typeof DASHBOARD_ORIGIN.Live;
 				readonly controller?: never;
 				readonly simulator?: never;
 		  }
 		| {
 				readonly role: typeof ACCESS_ROLE.Operator;
 				readonly kind: typeof DASHBOARD_PROVIDER_KIND.Live;
+				readonly origin: typeof DASHBOARD_ORIGIN.Live;
 				readonly controller: UIController;
 				readonly simulator?: never;
 		  }
 		| {
 				readonly role: typeof ACCESS_ROLE.Operator;
 				readonly kind: typeof DASHBOARD_PROVIDER_KIND.Demo;
+				readonly origin: typeof DASHBOARD_ORIGIN.Demo;
 				readonly controller: UIController;
 				readonly simulator: StandSimulator;
 		  }
@@ -53,7 +59,6 @@ export function createStandProvider(
 	const eventLog = new OperatorEventLog();
 	if (selection.kind === DASHBOARD_PROVIDER_KIND.Live) {
 		setGlobalTransport(createDefaultTransport());
-		const dataSource = createDashboardDataSource(GDT);
 		if (selection.role === ACCESS_ROLE.Viewer) {
 			const communicationLog = createCommunicationLog(
 				GDT,
@@ -63,7 +68,7 @@ export function createStandProvider(
 			return {
 				role: ACCESS_ROLE.Viewer,
 				kind: DASHBOARD_PROVIDER_KIND.Live,
-				dataSource,
+				origin: DASHBOARD_ORIGIN.Live,
 				eventLog,
 				/** Releases resources owned by this object. */
 				dispose: () => communicationLog.dispose(),
@@ -78,7 +83,7 @@ export function createStandProvider(
 		return {
 			role: ACCESS_ROLE.Operator,
 			kind: DASHBOARD_PROVIDER_KIND.Live,
-			dataSource,
+			origin: DASHBOARD_ORIGIN.Live,
 			controller,
 			eventLog,
 			/** Releases resources owned by this object. */
@@ -100,7 +105,7 @@ export function createStandProvider(
 	return {
 		role: ACCESS_ROLE.Operator,
 		kind: DASHBOARD_PROVIDER_KIND.Demo,
-		dataSource: demo.dataSource,
+		origin: DASHBOARD_ORIGIN.Demo,
 		controller,
 		simulator,
 		eventLog,

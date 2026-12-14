@@ -1,11 +1,7 @@
 import { useEffect, useState } from "react";
-import { subscribeToGdtTopic } from "@river-dash/global-data-source/topic_subscription";
-import {
-	gdtPathKey,
-	listSchemaFields,
-	resolveGdtBindingValue,
-} from "../../data/gdt/gdtBinding";
-import { CHANNEL_VALUE_KIND } from "../../data/telemetry/types";
+import { gdtPathKey, listSchemaFields } from "../../data/gdt/gdtBinding";
+import { getGdtBindingHub } from "../../data/gdt/gdtBindingHub";
+import { GDT_FIELD_KIND } from "../../data/gdt/gdtFieldTypes";
 import type { GraphPoint, GraphSeries } from "./types";
 import { GRAPH_PALETTE, type GdtGraphLine } from "./graphSettings";
 import { GDT_VALUE_STATUS } from "../../config/gdtEnums";
@@ -48,6 +44,7 @@ export function useGdtGraphLines(lines: readonly GdtGraphLine[]): {
 	statuses: Readonly<Record<string, string>>;
 } {
 	const configKey = JSON.stringify(lines);
+	const hub = getGdtBindingHub();
 	const [liveState, setLiveState] = useState<LiveGraphState>({
 		configKey: "",
 		series: {},
@@ -64,19 +61,14 @@ export function useGdtGraphLines(lines: readonly GdtGraphLine[]): {
 			const binding = line.binding;
 			if (!binding) return [];
 			return [
-				subscribeToGdtTopic(binding.topicName, (state) => {
+				hub.subscribeBinding(binding, (state, result) => {
 					let status: string = state.status;
 					let points: GraphPoint[] | undefined;
 					if (state.status === GDT_VALUE_STATUS.Ready) {
-						const result = resolveGdtBindingValue(
-							binding,
-							state.info,
-							state.data,
-						);
-						if (result.status !== GDT_VALUE_STATUS.Ready) {
-							status = result.status;
+						if (result?.status !== GDT_VALUE_STATUS.Ready) {
+							status = result?.status ?? GDT_VALUE_STATUS.Unavailable;
 						} else if (
-							result.field.kind === CHANNEL_VALUE_KIND.Number &&
+							result.field.kind === GDT_FIELD_KIND.Number &&
 							typeof result.field.value === "number"
 						) {
 							const point = {
@@ -110,7 +102,7 @@ export function useGdtGraphLines(lines: readonly GdtGraphLine[]): {
 			];
 		});
 		return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
-	}, [configKey]);
+	}, [configKey, hub]);
 
 	const series = lines.flatMap((line, index) => {
 		const binding = line.binding;

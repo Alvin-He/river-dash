@@ -1,28 +1,20 @@
-import type { Unsubscribe } from "./topics";
 import {
 	EVENT_KIND,
 	EVENT_SEVERITY,
 	type EventKind_t,
 	type EventSeverity_t,
 } from "../config/eventEnums";
-export interface OperatorEvent {
-	id: number;
-	occurredAt: string;
-	kind: EventKind_t;
-	severity: EventSeverity_t;
-	message: string;
-	commandId?: string;
-}
+import type {
+	OperatorEvent,
+	OperatorEventWriter,
+} from "../contracts/operatorEvents";
+
 /**
  * Session-local operator log. Entries are immutable and capped to avoid
  * unbounded browser memory use. This is NOT the required persistent stand log.
  */
-export interface OperatorEventReader {
-	snapshot(): readonly OperatorEvent[];
-	subscribe(listener: () => void): Unsubscribe;
-}
 
-export class OperatorEventLog implements OperatorEventReader {
+export class OperatorEventLog implements OperatorEventWriter {
 	private entries: OperatorEvent[] = [];
 	private listeners = new Set<() => void>();
 	private nextId = 1;
@@ -43,7 +35,7 @@ export class OperatorEventLog implements OperatorEventReader {
 		return this.entries;
 	}
 	/** Handles subscribe. */
-	subscribe(listener: () => void): Unsubscribe {
+	subscribe(listener: () => void): () => void {
 		this.listeners.add(listener);
 		return () => {
 			this.listeners.delete(listener);

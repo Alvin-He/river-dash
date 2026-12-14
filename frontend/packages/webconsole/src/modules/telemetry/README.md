@@ -8,7 +8,7 @@ to the 512-row settings limit. Numeric rows can be dragged to a graph.
 
 Each instance reads and writes its own validated settings through the storage
 key supplied by `DashboardCanvas`. The same settings can be captured in named
-layout snapshots. The AGE column measures time since browser receipt; it is
+layout configurations. The AGE column measures time since browser receipt; it is
 not sensor age, network latency, or a health indicator. Schema mismatch and
 disconnected topic states should not be read as current measurements.
 
@@ -18,7 +18,8 @@ disconnected topic states should not be read as current measurements.
   auto-discovery settings.
 - `useGdtTelemetryRows.ts` subscribes to topic fields and maps current values
   and receipt times into table rows.
-- `toTelemetryReadings.ts` formats display values and receipt age.
+- `formatReceiptAge.ts` formats local receipt age; the binding hub supplies the
+  receipt timestamp alongside each ready topic update.
 - `channelDrag.ts` defines the drag payload consumed by the graph module.
 - `types.ts` and `index.ts` expose module types and exports.
 - `TelemetryModule.module.css` owns table and Channels-panel styling.

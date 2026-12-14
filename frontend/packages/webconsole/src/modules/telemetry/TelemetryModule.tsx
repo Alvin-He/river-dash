@@ -15,17 +15,17 @@ import {
 	subscribeToGdtTopicCatalog,
 } from "@river-dash/global-data-source/topic_subscription";
 import type { TopicInfo } from "@river-dash/global-data-source/global_data_table";
-import type { DataOrigin_t } from "../../data/telemetry/types";
+import type { DashboardOrigin_t } from "../../contracts/dashboardProvider";
 import { isStandTelemetryTopic } from "../../data/gdt/nileTelemetryTopics";
 import { originLabel } from "../../data/telemetry/originLabel";
-import { CHANNEL_VALUE_KIND } from "../../data/telemetry/types";
+import { GDT_FIELD_KIND } from "../../data/gdt/gdtFieldTypes";
 import {
 	gdtPathKey,
 	listSchemaFields,
 	schemaFromDeclaration,
 } from "../../data/gdt/gdtBinding";
 import type { GdtTopicBinding as GdtTopicBindingConfig } from "../../data/gdt/gdtBinding";
-import { formatReceiptAge } from "./toTelemetryReadings";
+import { formatReceiptAge } from "./formatReceiptAge";
 import {
 	addTelemetryTopic,
 	parseTelemetrySettings,
@@ -40,7 +40,7 @@ import styles from "./TelemetryModule.module.css";
 import { TELEMETRY_GDT_FIELD_MIME } from "./channelDrag";
 
 interface TelemetryModuleProps {
-	origin: DataOrigin_t;
+	origin: DashboardOrigin_t;
 	isAffected?: boolean;
 	storageKey?: string;
 	title?: string;
@@ -198,18 +198,18 @@ export const TelemetryModule = forwardRef<
 									: "—";
 						return (
 							<div
-								className={`${styles.row} ${selectedField?.kind === CHANNEL_VALUE_KIND.Number ? styles.draggableRow : ""}`}
+								className={`${styles.row} ${selectedField?.kind === GDT_FIELD_KIND.Number ? styles.draggableRow : ""}`}
 								role="row"
 								key={row.id}
 								title={
-									selectedField?.kind === CHANNEL_VALUE_KIND.Number
+									selectedField?.kind === GDT_FIELD_KIND.Number
 										? `Drag ${row.binding.topicName} · ${fieldLabel} to a graph`
 										: `${row.binding.topicName} · ${fieldLabel}`
 								}
 								data-no-drag
-								draggable={selectedField?.kind === CHANNEL_VALUE_KIND.Number}
+								draggable={selectedField?.kind === GDT_FIELD_KIND.Number}
 								onDragStart={(event) => {
-									if (selectedField?.kind !== CHANNEL_VALUE_KIND.Number) return;
+									if (selectedField?.kind !== GDT_FIELD_KIND.Number) return;
 									event.dataTransfer.setData(
 										TELEMETRY_GDT_FIELD_MIME,
 										JSON.stringify(row.binding),

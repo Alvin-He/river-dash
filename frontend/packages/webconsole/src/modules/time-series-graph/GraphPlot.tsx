@@ -10,7 +10,7 @@ import {
 } from "./graphMath";
 import type { GraphScale } from "./graphMath";
 import type { GraphSeries } from "./types";
-import { channelDisplayName } from "../../data/telemetry/types";
+import { gdtChannelDisplayName } from "../../data/gdt/gdtFieldTypes";
 import styles from "./TimeSeriesGraphModule.module.css";
 
 interface GraphPlotProps {
@@ -119,7 +119,7 @@ export function GraphPlot({
 					series.map((currentSeries) => (
 						<span
 							key={currentSeries.channel}
-							title={`${currentSeries.displayName ?? channelDisplayName(currentSeries.channel)} (${currentSeries.unit})`}
+							title={`${currentSeries.displayName ?? gdtChannelDisplayName(currentSeries.channel)} (${currentSeries.unit})`}
 						>
 							<svg
 								className={styles.legendSwatch}
@@ -137,7 +137,7 @@ export function GraphPlot({
 								/>
 							</svg>
 							{currentSeries.displayName ??
-								channelDisplayName(currentSeries.channel)}{" "}
+								gdtChannelDisplayName(currentSeries.channel)}{" "}
 							<em>({currentSeries.unit})</em>
 						</span>
 					))

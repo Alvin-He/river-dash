@@ -21,7 +21,7 @@ import { createGdtStandController } from "../../../controller/gdtStandController
 import {
 	GDT_STAND_TOPICS,
 	GDT_VALVE_REPORTS,
-} from "../../../controller/gdtStandTopicNames";
+} from "../../../protocol/gdtStandTopics";
 import { OperatorEventLog } from "../../../controller/OperatorEventLog";
 import { OPERATING_MODE } from "../../../controller/topics";
 import { GdtDemoStand } from "../../../controller/simulators/GdtDemoStand";
@@ -31,13 +31,13 @@ import {
 	requestStandConnection,
 	validateStandAddress,
 } from "../../connections/standConnectionRequests";
+import { STREAM_ADDRESS_TOPIC } from "../../connections/standConnectionTopics";
 import {
-	STREAM_ADDRESS_TOPIC,
 	STREAM_ALIVE_TOPIC,
 	COMMAND_ALIVE_TOPIC,
-} from "../../connections/standConnectionTopics";
+} from "../../../protocol/connectionReports";
 import { isStandTelemetryTopic } from "../../gdt/nileTelemetryTopics";
-import { createDashboardDataSource } from "../../telemetry/dashboardDataSource";
+import { getGdtTopicCatalog } from "@river-dash/global-data-source/topic_subscription";
 
 /** Transport fixture records outgoing frames without opening any network connection. */
 class WireFixture implements Transport {
@@ -376,8 +376,6 @@ test("address validation accepts TCP hosts and rejects URLs, malformed IPs and i
 test("automatic telemetry discovery excludes only named operational topics", async () => {
 	const wire = new WireFixture();
 	const table = new GlobalDataTable(new NetworkTopicStream<Transport>(wire));
-	const source = createDashboardDataSource(table);
-	const stop = source.subscribe(() => {});
 	try {
 		for (const name of [
 			STREAM_ALIVE_TOPIC,
@@ -400,18 +398,13 @@ test("automatic telemetry discovery excludes only named operational topics", asy
 		}
 		await settle();
 		assert.deepEqual(
-			source
-				.getSnapshot()
-				.channels.map((channel) => channel.id)
+			getGdtTopicCatalog(table)
+				.filter(({ name }) => isStandTelemetryTopic(name))
+				.map(({ name }) => name)
 				.sort(),
-			[
-				"gdt/Pressure",
-				"gdt/Valve States",
-				"gdt/nile_stand_stream_alive_sensor",
-			].sort(),
+			["Pressure", "Valve States", "nile_stand_stream_alive_sensor"].sort(),
 		);
 	} finally {
-		stop();
 		table.dispose();
 	}
 });

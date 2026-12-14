@@ -77,7 +77,7 @@ Here's the typical steps associated with development:
 
 4. Make sure you are following the appropriate [Style Guidelines](#style-guidelines) for each section of the code; and also our [General Coding Conventions](#general-coding-conventions)
 5. After verifying the code work, commit your work with a commit message
-   - `./commit` runs `npm run check` in `frontend/`, checks Rust formatting, and compiles all backend targets with warnings denied and the checked-in lockfile. You can use it as `./commit -m "commit message"`, or run it empty to run the checks without committing.
+   - `./commit` runs frontend and backend checks. Along with applying the formatter to the codebase. You can use it as `./commit -m "commit message"`, or run it empty to run the checks and formatter without committing. 
    - **If this is the first time you are contributing to River Dash or any of it's components, PLEASE add your name and email to [contributors.md](./contributors.md) to show that you have read and agreed to this contribution guideline.**
 6. Finally, push to your forked repo or the development branch you have been given access to. Then open a pull request when you are ready to be merge into the mainline branches.
 

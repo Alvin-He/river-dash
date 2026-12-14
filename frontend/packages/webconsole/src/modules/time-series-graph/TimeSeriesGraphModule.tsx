@@ -11,8 +11,8 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { ModuleFrame, MODULE_STATUS } from "../../components/ModuleFrame";
-import type { DataOrigin_t } from "../../data/telemetry/types";
-import { CHANNEL_VALUE_KIND } from "../../data/telemetry/types";
+import type { DashboardOrigin_t } from "../../contracts/dashboardProvider";
+import { GDT_FIELD_KIND } from "../../data/gdt/gdtFieldTypes";
 import { originLabel } from "../../data/telemetry/originLabel";
 import { GraphPlot } from "./GraphPlot";
 import {
@@ -165,7 +165,7 @@ function readInitialGraphSettings(storageKey?: string): GraphSettings {
 }
 
 interface TimeSeriesGraphModuleProps {
-	origin: DataOrigin_t;
+	origin: DashboardOrigin_t;
 	isAffected?: boolean;
 	storageKey?: string;
 	title?: string;
@@ -809,7 +809,7 @@ export const TimeSeriesGraphModule = forwardRef<
 		!!draggedGdtBinding &&
 		listSchemaFields(draggedGdtBinding.manualSchema).some(
 			(field) =>
-				field.kind === CHANNEL_VALUE_KIND.Number &&
+				field.kind === GDT_FIELD_KIND.Number &&
 				field.pathKey === gdtPathKey(draggedGdtBinding.fieldPath),
 		) &&
 		settings.gdtLines.length < MAX_SAVED_CHANNELS;

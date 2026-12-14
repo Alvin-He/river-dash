@@ -1,7 +1,7 @@
 import {
 	GDT_STAND_TOPICS,
 	GDT_VALVE_REPORTS,
-} from "../../controller/gdtStandTopicNames";
+} from "../../protocol/gdtStandTopics";
 import {
 	NILE_COMMAND_TOPIC,
 	NILE_COMMAND_RESPONSE_TOPIC,
@@ -9,10 +9,12 @@ import {
 import {
 	STREAM_ADDRESS_TOPIC,
 	COMMAND_ADDRESS_TOPIC,
-	STREAM_ALIVE_TOPIC,
-	COMMAND_ALIVE_TOPIC,
 	LOG_TOPIC,
 } from "../connections/standConnectionTopics";
+import {
+	STREAM_ALIVE_TOPIC,
+	COMMAND_ALIVE_TOPIC,
+} from "../../protocol/connectionReports";
 
 // These are River Dash operational topics, not stand sensor declarations.
 const operationalTopics = new Set<string>([

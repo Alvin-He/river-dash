@@ -89,6 +89,7 @@ For more information on development setup and contribution practices, see
 - [Testing guide](./docs/TESTING.md)
 - [Authentication and access modes](./docs/AUTH_DEVELOPMENT.md)
 - [Cloudflare Quick Tunnel](./docs/CLOUDFLARE_TUNNEL.md)
+- [Release bundle and deployment requirements](./docs/DEPLOYMENT.md)
 - [Current architecture](./docs/ARCHITECTURE.md)
 - [Historical TE4 architecture proposal](./docs/TE4_%20Design%20and%20Architecture.pdf)
 - [Webconsole README](./frontend/packages/webconsole/README.md)

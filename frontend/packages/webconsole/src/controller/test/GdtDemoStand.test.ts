@@ -25,7 +25,7 @@ describe("GDT-backed demo stand", () => {
 		const simulator = new GdtDemoStand(table, false);
 		const pending = createGdtPendingCommandSource(table);
 		try {
-			expect(demo.dataSource.getSnapshot()).toBe(demo.dataSource.getSnapshot());
+			expect(demo.table).toBe(table);
 			expect(controller.getReportedMode()).toBe("SAFE");
 			expect(controller.getValveStates()).toEqual(
 				Object.fromEntries(VALVES.map(({ id }) => [id, "UNKNOWN"])),

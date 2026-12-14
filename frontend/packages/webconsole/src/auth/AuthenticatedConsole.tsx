@@ -6,11 +6,13 @@ import {
 } from "../controller/standProvider";
 import {
 	consumeProviderAfterReload,
-	DASHBOARD_PROVIDER_KIND,
 	requestProviderAfterReload,
 	resolveStartupProvider,
-	type DashboardProviderKind_t,
 } from "../data/providers/providerReload";
+import {
+	DASHBOARD_PROVIDER_KIND,
+	type DashboardProviderKind_t,
+} from "../contracts/dashboardProvider";
 import { statusSource } from "../data/status/statusSource";
 import { StandConnectionPage } from "../pages/StandConnectionPage/StandConnectionPage";
 import { DashboardPage } from "../pages/DashboardPage/DashboardPage";

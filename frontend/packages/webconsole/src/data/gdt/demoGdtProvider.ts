@@ -1,16 +1,9 @@
-import type {
-	GlobalDataTable,
-	RemoteTopicState,
-} from "@river-dash/global-data-source";
+import type { GlobalDataTable } from "@river-dash/global-data-source";
 import type { Transport } from "@river-dash/global-data-source/network_stream";
 import {
 	TopicOpenMode,
 	DataTypes,
 } from "@river-dash/global-data-source/literals";
-import {
-	EventTopicUpdate,
-	TopicRead,
-} from "@river-dash/global-data-source/topic";
 import {
 	ADT,
 	Enum,
@@ -22,27 +15,25 @@ import {
 	U64,
 } from "@river-dash/global-data-source/types";
 import { Temporal } from "temporal-polyfill";
-import { DATA_ORIGIN, SOURCE_CLOCK } from "../telemetry/types";
 import {
 	NILE_COMMAND_TOPIC,
 	NILE_COMMAND_RESPONSE_TOPIC,
 } from "../../config/nileTopics";
-import { createGdtDataSource } from "./gdtDataSource";
 import {
 	GDT_STAND_TOPICS,
 	GDT_VALVE_REPORTS,
-} from "../../controller/gdtStandTopicNames";
+} from "../../protocol/gdtStandTopics";
 import {
 	OPERATING_MODE,
 	VALVE_REPORT_NAME,
 	type ValveReportName_t,
-} from "../../controller/topics";
+} from "../../protocol/gdtStandValues";
 import {
 	GDT_COMMAND_NAME,
 	GDT_COMMAND_VARIANT,
 	GDT_VALVE_COMMAND_VARIANT,
 	GDT_VALVE_TARGET_VARIANT,
-} from "../../controller/gdtStandTopicNames";
+} from "../../protocol/gdtStandTopics";
 
 /** Stable demo sequence seed. Change explicitly when a different demo is desired. */
 export const DEMO_TELEMETRY_SEED = 238271;
@@ -271,76 +262,6 @@ export function createDemoGdtProvider(table: GlobalDataTable<Transport>) {
 			TopicOpenMode.Read,
 		);
 	});
-	const readers = FEEDS.map(
-		(feed) =>
-			table
-				.get_topic(feed.name, TopicOpenMode.Read)
-				._unsafeUnwrap() as TopicRead<F32>,
-	);
-	const topicStates: Array<RemoteTopicState | undefined> = readers.map(
-		(topic, index) => {
-			const feed = FEEDS[index];
-			const info = table.get_all_topics().get(feed.name);
-			if (!info) return undefined;
-			const value = topic.read_data();
-			const timestamp = topic.get_last_update_time();
-			return {
-				info,
-				sample: {
-					data: value.network_serialize_update(),
-					sourceTimestampMs: timestamp.epochMilliseconds,
-					sourceTimestampNs: timestamp.epochNanoseconds.toString(),
-					receivedAtMs: Date.now(),
-				},
-			};
-		},
-	);
-	/** update topic state. */
-	/** Update topic state. */
-	const updateTopicState = (index: number) => {
-		const feed = FEEDS[index];
-		const info = table.get_all_topics().get(feed.name);
-		if (!info) return;
-		const topic = readers[index];
-		const value = topic.read_data();
-		const timestamp = topic.get_last_update_time();
-		topicStates[index] = {
-			info,
-			sample: {
-				data: value.network_serialize_update(),
-				sourceTimestampMs: timestamp.epochMilliseconds,
-				sourceTimestampNs: timestamp.epochNanoseconds.toString(),
-				receivedAtMs: Date.now(),
-			},
-		};
-	};
-
-	const reader = {
-		/** Returns topics. */
-		getTopics: (): readonly RemoteTopicState[] =>
-			topicStates.flatMap((topic) => (topic ? [topic] : [])),
-		/** Handles subscribe. */
-		subscribe: (onChange: () => void) => {
-			const handlers = readers.map((topic, index) => {
-				/** Handles handler. */
-				const handler = () => {
-					updateTopicState(index);
-					onChange();
-				};
-				topic.addEventListener(EventTopicUpdate.TYPE, handler);
-				return () => topic.removeEventListener(EventTopicUpdate.TYPE, handler);
-			});
-			return () => {
-				handlers.forEach((unsubscribe) => unsubscribe());
-			};
-		},
-	};
-	const dataSource = createGdtDataSource(
-		reader,
-		SOURCE_CLOCK.Unix,
-		new Map(),
-		DATA_ORIGIN.Demo,
-	);
 	const timer = globalThis.setInterval(() => {
 		for (const [index, feed] of FEEDS.entries()) {
 			const value = F32.from(
@@ -352,7 +273,6 @@ export function createDemoGdtProvider(table: GlobalDataTable<Transport>) {
 
 	return {
 		table,
-		dataSource,
 		/** Releases resources owned by this object. */
 		dispose() {
 			globalThis.clearInterval(timer);

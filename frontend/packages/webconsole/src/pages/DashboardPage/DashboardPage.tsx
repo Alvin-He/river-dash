@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ACCESS_ROLE } from "../../auth/accessRole";
 import type { StandProvider } from "../../controller/standProvider";
-import { DASHBOARD_PROVIDER_KIND } from "../../data/providers/providerReload";
+import { DASHBOARD_PROVIDER_KIND } from "../../contracts/dashboardProvider";
 import { StatusBar } from "../../components/StatusBar/StatusBar";
 import { ConsoleMenu } from "../../components/ConsoleHeader/ConsoleMenu";
 import { matchesShiftShortcut } from "../../components/ConsoleHeader/keyboardShortcuts";
@@ -176,7 +176,7 @@ export function DashboardPage({
 				controller={provider.controller}
 				simulator={provider.simulator}
 				eventLog={provider.eventLog}
-				dataSource={provider.dataSource}
+				origin={provider.origin}
 				layoutScope={role}
 				readOnly={!isOperator}
 				provider={provider.kind}

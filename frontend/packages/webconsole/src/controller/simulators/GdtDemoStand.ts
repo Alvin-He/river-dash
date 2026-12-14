@@ -26,7 +26,7 @@ import {
 	GDT_VALVE_REPORTS,
 	GDT_VALVE_TARGET_VARIANT,
 	type GdtValveCommandVariant_t,
-} from "../gdtStandTopicNames";
+} from "../../protocol/gdtStandTopics";
 import type { FireTiming } from "../fireTiming";
 import { validateFireTiming } from "../fireTiming";
 import type {

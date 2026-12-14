@@ -11,7 +11,11 @@ export type {
 	AcceptedMockValve,
 } from "./simulators/MockStand";
 export { OperatorEventLog } from "./OperatorEventLog";
-export type { OperatorEvent } from "./OperatorEventLog";
+export type {
+	OperatorEvent,
+	OperatorEventReader,
+	OperatorEventWriter,
+} from "../contracts/operatorEvents";
 export { useStandMode } from "./useStandMode";
 /** Public controller enums and topic contracts used by frontend modules. */
 export {

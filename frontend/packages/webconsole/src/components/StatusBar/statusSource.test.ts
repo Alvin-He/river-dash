@@ -18,8 +18,8 @@ import { createStatusSource } from "../../data/status/statusSource";
 import {
 	STREAM_ALIVE_TOPIC,
 	COMMAND_ALIVE_TOPIC,
-	LOG_TOPIC,
-} from "../../data/connections/standConnectionTopics";
+} from "../../protocol/connectionReports";
+import { LOG_TOPIC } from "../../data/connections/standConnectionTopics";
 import { standConnection } from "./statusModel";
 
 /** Delivers backend-format frames through the real GDT decoder without hardware. */

@@ -1,4 +1,4 @@
-import type { ValveId_t } from "./topics";
+import type { ValveId_t } from "../contracts/valveIds";
 
 /** GDT topics used for controller-side stand state. */
 export const GDT_STAND_TOPICS = {
@@ -33,6 +33,7 @@ export const GDT_VALVE_COMMAND_VARIANT = {
 	OR: 7,
 	OV: 8,
 } as const satisfies Readonly<Record<ValveId_t, number>>;
+
 export type GdtValveCommandVariant_t =
 	(typeof GDT_VALVE_COMMAND_VARIANT)[keyof typeof GDT_VALVE_COMMAND_VARIANT];
 

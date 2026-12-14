@@ -27,6 +27,7 @@ fn now_secs_sql() -> Result<i64, sqlx::Error> {
 }
 
 impl Database {
+	/// Inserts a user row with the supplied password hash.
 	pub(super) async fn insert_user(
 		&self,
 		username: &str,

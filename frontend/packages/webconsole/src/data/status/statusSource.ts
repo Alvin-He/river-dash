@@ -15,14 +15,16 @@ import {
 	type BackendLog,
 } from "../commands/nileMessages";
 import {
-	STREAM_ALIVE_TOPIC,
-	COMMAND_ALIVE_TOPIC,
 	STREAM_ADDRESS_TOPIC,
 	COMMAND_ADDRESS_TOPIC,
 	LOG_TOPIC,
+} from "../connections/standConnectionTopics";
+import {
+	STREAM_ALIVE_TOPIC,
+	COMMAND_ALIVE_TOPIC,
 	connectionReportSample,
 	parseConnectionReport,
-} from "../connections/standConnectionTopics";
+} from "../../protocol/connectionReports";
 
 export interface StatusSnapshot {
 	readonly streamAddress?: string;

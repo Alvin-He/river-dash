@@ -16,7 +16,7 @@ import { createGdtStandController } from "../../../controller/gdtStandController
 import {
 	GDT_STAND_TOPICS,
 	GDT_VALVE_REPORTS,
-} from "../../../controller/gdtStandTopicNames";
+} from "../../../protocol/gdtStandTopics";
 import { OperatorEventLog } from "../../../controller/OperatorEventLog";
 import { OPERATING_MODE } from "../../../controller/topics";
 import { createDiagramDataSource } from "../../../modules/pid/diagramDataSource";

@@ -1,3 +1,14 @@
+import {
+	OPERATING_MODE,
+	type OperatingMode_t,
+} from "../protocol/gdtStandValues";
+
+export { OPERATING_MODE, VALVE_REPORT_NAME } from "../protocol/gdtStandValues";
+export type {
+	OperatingMode_t,
+	ValveReportName_t,
+} from "../protocol/gdtStandValues";
+
 /** Shared operator-control topic contracts. Valve IDs match nile-common. */
 export const TOPICS = {
 	reportedMode: "stand/mode",
@@ -9,15 +20,6 @@ export const TOPICS = {
 	fireRequest: "stand/fire/request/mock",
 } as const;
 
-/** Operating modes reported by the stand and accepted by control requests. */
-export const OPERATING_MODE = {
-	Safe: "SAFE",
-	Checkout: "CHECKOUT",
-	OxFill: "OX_FILL",
-	PressurizationFire: "PRESSURIZATION_FIRE",
-} as const;
-export type OperatingMode_t =
-	(typeof OPERATING_MODE)[keyof typeof OPERATING_MODE];
 /** Checks whether operating mode. */
 export function isOperatingMode(value: unknown): value is OperatingMode_t {
 	return Object.values(OPERATING_MODE).some((mode) => mode === value);
@@ -43,15 +45,6 @@ export const VALVE_STATE = {
 } as const;
 export type ValveState_t = (typeof VALVE_STATE)[keyof typeof VALVE_STATE];
 export type ValveStates = Record<ValveId_t, ValveState_t>;
-
-/** Enum labels used by GDT valve-report declarations. */
-export const VALVE_REPORT_NAME = {
-	Open: "Open",
-	Closed: "Closed",
-	Unknown: "Unknown",
-} as const;
-export type ValveReportName_t =
-	(typeof VALVE_REPORT_NAME)[keyof typeof VALVE_REPORT_NAME];
 
 /** Discriminants for operator command requests. */
 export const COMMAND_KIND = {

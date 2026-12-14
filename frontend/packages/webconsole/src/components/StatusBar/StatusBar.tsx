@@ -7,10 +7,8 @@ import {
 	type ReactNode,
 } from "react";
 import { pendingCommandSource } from "../../data/commands/pendingCommandSource";
-import {
-	mergePendingCommands,
-	type PendingCommand,
-} from "../../data/commands/pendingCommandTracker";
+import { mergePendingCommands } from "../../data/commands/pendingCommandTracker";
+import type { PendingCommand } from "../../protocol/commandMessages";
 import { VALVES } from "../../controller/valves";
 import type {
 	UIController,
@@ -21,7 +19,7 @@ import { statusSource } from "../../data/status/statusSource";
 import {
 	DASHBOARD_PROVIDER_KIND,
 	type DashboardProviderKind_t,
-} from "../../data/providers/providerReload";
+} from "../../contracts/dashboardProvider";
 import type { StatusBarPosition_t } from "../../layout/layoutConstants";
 import { EVENT_SEVERITY } from "../../config/eventEnums";
 import {

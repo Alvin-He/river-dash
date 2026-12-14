@@ -1,106 +1,16 @@
-import { Enum } from "@river-dash/global-data-source/types";
 import {
 	DataTypes,
 	TopicOpenMode,
 } from "@river-dash/global-data-source/literals";
 import {
-	commandDeclaration,
-	ambiguousPressureCommand,
-	uniqueVariant,
-} from "./commandDeclarations";
-import {
 	NILE_COMMAND_TOPIC,
 	NILE_COMMAND_RESPONSE_TOPIC,
 } from "../../config/nileTopics";
-
-/** A request whose terminal response has not been observed. */
-export interface PendingCommand {
-	readonly id: string;
-	readonly label: string;
-}
-
-const commandLabels = new Map([
-	["Valve_Fuel_Pressure", "Fuel pressure"],
-	["Valve_Fuel_Run", "Fuel run"],
-	["Valve_Fuel_Vent", "Fuel vent"],
-	["Valve_Ox_Fill", "Oxidizer fill"],
-	["Valve_Ox_Pressure", "Oxidizer pressure"],
-	["Valve_Ox_Run", "Oxidizer run"],
-	["Valve_Ox_Vent", "Oxidizer vent"],
-]);
-
-/** Handles field. */
-function field(value: unknown, key: string): unknown {
-	return value !== null && typeof value === "object"
-		? (value as Record<string, unknown>)[key]
-		: undefined;
-}
-
-/** Handles command id. */
-function commandId(value: unknown): string | undefined {
-	const id = field(value, "str");
-	return typeof id === "string" && id.trim() !== "" ? id : undefined;
-}
-
-/** Wire Group: [{str: id}, {variant: discriminant, value: payload}]. */
-export function parseCommandRequest(
-	data: unknown,
-	declaration?: unknown,
-): PendingCommand | undefined {
-	if (!Array.isArray(data) || data.length !== 2) return undefined;
-	const id = commandId(data[0]);
-	const variant = field(data[1], "variant");
-	if (!id || typeof variant !== "number" || !Number.isInteger(variant))
-		return undefined;
-	const command = commandDeclaration(declaration);
-	const declared = command?.get_variant(variant);
-	if (!command || !declared) return { id, label: `Command variant ${variant}` };
-	if (
-		!uniqueVariant(command, declared.name) ||
-		ambiguousPressureCommand(command, declared.name)
-	) {
-		return { id, label: `Ambiguous command variant ${variant}` };
-	}
-	const name = commandLabels.get(declared.name) ?? declared.name;
-	const action = field(field(data[1], "value"), "variant");
-	const actionName =
-		declared.value instanceof Enum && typeof action === "number"
-			? declared.value.get_variant(action)?.name
-			: undefined;
-	const label =
-		actionName === undefined
-			? name
-			: `${name}: ${actionName === "Closed" ? "Close" : actionName}`;
-	return { id, label };
-}
-
-/** Wire Group: [{str: id}, {int: status_code}, {str: message}].
- * Only HTTP-style terminal responses (200–599) resolve a request.
- */
-export function parseCommandResponse(
-	data: unknown,
-):
-	{ id: string; code: number; accepted: boolean; message: string } | undefined {
-	if (!Array.isArray(data) || data.length !== 3) return undefined;
-	const id = commandId(data[0]);
-	const code = field(data[1], "int");
-	const message = field(data[2], "str");
-	if (
-		!id ||
-		typeof code !== "number" ||
-		!Number.isInteger(code) ||
-		code < 200 ||
-		code > 599 ||
-		typeof message !== "string"
-	)
-		return undefined;
-	return { id, code, accepted: code >= 200 && code < 300, message };
-}
-
-/** Handles terminal response id. */
-export function terminalResponseId(data: unknown): string | undefined {
-	return parseCommandResponse(data)?.id;
-}
+import {
+	parseCommandRequest,
+	terminalResponseId,
+	type PendingCommand,
+} from "../../protocol/commandMessages";
 
 export interface PendingCommandTopicState {
 	readonly info: {

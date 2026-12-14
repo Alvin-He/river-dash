@@ -29,7 +29,7 @@ import { MODULE_WINDOW_SOURCE } from "../ModuleWindow/moduleWindowSource";
 import { FloatingModule } from "../FloatingModule";
 import type { UIController } from "../../controller/UIController";
 import type { StandSimulator } from "../../controller/simulators/MockStand";
-import type { OperatorEventReader } from "../../controller/OperatorEventLog";
+import type { OperatorEventReader } from "../../contracts/operatorEvents";
 import { type TelemetryModuleHandle } from "../../modules/telemetry";
 import { TELEMETRY_SETTINGS_KEY } from "../../modules/telemetry/telemetrySettings";
 import { type TimeSeriesGraphHandle } from "../../modules/time-series-graph";
@@ -40,14 +40,11 @@ import {
 import type { TelemetrySettings } from "../../modules/telemetry/telemetrySettings";
 import type { GdtTopicBinding as GdtTopicBindingConfig } from "../../data/gdt/gdtBinding";
 import {
-	DATA_ORIGIN,
-	type DashboardDataSource,
-} from "../../data/telemetry/types";
-import {
+	DASHBOARD_ORIGIN,
 	DASHBOARD_PROVIDER_KIND,
+	type DashboardOrigin_t,
 	type DashboardProviderKind_t,
-} from "../../data/providers/providerReload";
-import { useDataSnapshot } from "../../data/telemetry/useDataSnapshot";
+} from "../../contracts/dashboardProvider";
 import { ModuleContent } from "./ModuleContent";
 import styles from "./DashboardCanvas.module.css";
 
@@ -67,7 +64,7 @@ interface DashboardCanvasProps {
 	controller?: UIController;
 	simulator?: StandSimulator;
 	eventLog: OperatorEventReader;
-	dataSource: DashboardDataSource;
+	origin: DashboardOrigin_t;
 	layoutScope: LayoutScope_t;
 	readOnly?: boolean;
 	provider?: DashboardProviderKind_t;
@@ -96,14 +93,13 @@ export const DashboardCanvas = forwardRef<
 		controller,
 		simulator,
 		eventLog,
-		dataSource,
+		origin,
 		layoutScope,
 		readOnly = false,
 		provider = DASHBOARD_PROVIDER_KIND.Demo,
 	},
 	ref,
 ) {
-	const snapshot = useDataSnapshot(dataSource);
 	const canvasRef = useRef<HTMLElement>(null);
 	const graphRefs = useRef(new Map<string, TimeSeriesGraphHandle>());
 	const telemetryRefs = useRef(new Map<string, TelemetryModuleHandle>());
@@ -302,7 +298,7 @@ export const DashboardCanvas = forwardRef<
 						<ModuleWindow
 							label={label}
 							source={
-								snapshot.origin === DATA_ORIGIN.Live
+								origin === DASHBOARD_ORIGIN.Live
 									? MODULE_WINDOW_SOURCE.Live
 									: MODULE_WINDOW_SOURCE.Simulation
 							}
@@ -319,7 +315,7 @@ export const DashboardCanvas = forwardRef<
 										? settingsKey(id, kind, layoutScope)
 										: undefined
 								}
-								origin={snapshot.origin}
+								origin={origin}
 								provider={provider}
 								readOnly={readOnly}
 								controller={controller}

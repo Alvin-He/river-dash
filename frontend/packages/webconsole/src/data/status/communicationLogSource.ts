@@ -4,7 +4,7 @@ import {
 	type RemoteTopicState,
 } from "@river-dash/global-data-source";
 import type { Transport } from "@river-dash/global-data-source/network_stream";
-import { OperatorEventLog } from "../../controller/OperatorEventLog";
+import type { OperatorEventWriter } from "../../contracts/operatorEvents";
 import { EVENT_KIND, EVENT_SEVERITY } from "../../config/eventEnums";
 import {
 	NILE_COMMAND_TOPIC,
@@ -13,7 +13,7 @@ import {
 import {
 	parseCommandRequest,
 	parseCommandResponse,
-} from "../commands/pendingCommandTracker";
+} from "../../protocol/commandMessages";
 import { LOG_TOPIC } from "../connections/standConnectionTopics";
 import { messageString, parseNileLog } from "../commands/nileMessages";
 
@@ -35,7 +35,7 @@ function receiptTime(state: RemoteTopicState): string {
 /** Records live wire traffic and connection transitions for the session log. */
 export function createCommunicationLog(
 	table: GlobalDataTable<Transport>,
-	log: OperatorEventLog,
+	log: OperatorEventWriter,
 	status: {
 		getSnapshot(): { streamConnected?: boolean; commandConnected?: boolean };
 		subscribe(listener: () => void): () => void;

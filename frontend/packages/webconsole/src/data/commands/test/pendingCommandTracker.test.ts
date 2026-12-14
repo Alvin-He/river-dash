@@ -10,11 +10,11 @@ import {
 	NILE_COMMAND_TOPIC,
 	NILE_COMMAND_RESPONSE_TOPIC,
 } from "../../../config/nileTopics";
+import { createPendingCommandSource } from "../pendingCommandTracker";
 import {
-	createPendingCommandSource,
 	parseCommandRequest,
 	terminalResponseId,
-} from "../pendingCommandTracker";
+} from "../../../protocol/commandMessages";
 
 const request = (id: string, variant = 0, value: object = { int: 0 }) => [
 	{ str: id },

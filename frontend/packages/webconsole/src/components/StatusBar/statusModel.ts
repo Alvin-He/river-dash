@@ -1,7 +1,9 @@
 import type { PendingSnapshot } from "../../data/commands/pendingCommandTracker";
-import type { DashboardProviderKind_t } from "../../data/providers/providerReload";
-import { DASHBOARD_PROVIDER_KIND } from "../../data/providers/providerReload";
-export { parseConnectionReport } from "../../data/connections/standConnectionTopics";
+import {
+	DASHBOARD_PROVIDER_KIND,
+	type DashboardProviderKind_t,
+} from "../../contracts/dashboardProvider";
+export { parseConnectionReport } from "../../protocol/connectionReports";
 
 /** Both command and telemetry clients must report success for a connected stand. */
 export function standConnection(

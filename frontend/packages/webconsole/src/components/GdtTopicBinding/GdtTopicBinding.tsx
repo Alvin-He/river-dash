@@ -13,7 +13,7 @@ import {
 	type GdtTopicBinding as Binding,
 } from "../../data/gdt/gdtBinding";
 import type { GdtSchemaKind_t } from "../../config/gdtEnums";
-import { CHANNEL_VALUE_KIND } from "../../data/telemetry/types";
+import { GDT_FIELD_KIND } from "../../data/gdt/gdtFieldTypes";
 import styles from "./GdtTopicBinding.module.css";
 
 /** Handles blank schema. */
@@ -328,7 +328,7 @@ export function GdtTopicBinding({
 	const fields = useMemo(
 		() =>
 			listSchemaFields(activeSchema).filter(
-				(field) => !numericOnly || field.kind === CHANNEL_VALUE_KIND.Number,
+				(field) => !numericOnly || field.kind === GDT_FIELD_KIND.Number,
 			),
 		[activeSchema, numericOnly],
 	);
@@ -352,7 +352,7 @@ export function GdtTopicBinding({
 		const nextSchema = schemaFromDeclaration(topic.declaration);
 		setSchema(nextSchema);
 		const available = listSchemaFields(nextSchema).filter(
-			(field) => !numericOnly || field.kind === CHANNEL_VALUE_KIND.Number,
+			(field) => !numericOnly || field.kind === GDT_FIELD_KIND.Number,
 		);
 		setPathKey(available[0]?.pathKey ?? "");
 		setError("");
