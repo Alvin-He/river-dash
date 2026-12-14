@@ -160,6 +160,81 @@ describe("GDT binding hub", () => {
 			table.dispose();
 		}
 	});
+
+	test("re-resolves bindings when a topic declaration is replaced", () => {
+		const table = createTable();
+		let sourceListener: ((state: GdtTopicState) => void) | undefined;
+		const stopSource = vi.fn();
+		const hub = createGdtBindingHub(table, (_name, listener) => {
+			sourceListener = listener;
+			listener({ status: "missing" });
+			return stopSource;
+		});
+		const declaration = F32.from(0)._unsafeUnwrap();
+		const binding: GdtTopicBinding = {
+			topicName: "replaceable-topic",
+			fieldPath: [],
+			manualSchema: schemaFromDeclaration(declaration),
+			unit: "kPa",
+		};
+		const results: Array<string | undefined> = [];
+		const stop = hub.subscribeBinding(binding, (state, result) => {
+			results.push(result?.status ?? state.status);
+		});
+		const initialInfo = {
+			name: binding.topicName,
+			mode: TopicOpenMode.Read,
+			type: DataTypes.F32,
+			declaration,
+		};
+		const replacementDeclaration = new Record().add_value(
+			F32.from(0)._unsafeUnwrap(),
+			"Pressure",
+			DataTypes.F32,
+		);
+
+		try {
+			sourceListener?.({
+				status: "ready",
+				info: initialInfo,
+				data: F32.from(101.25)._unsafeUnwrap(),
+				timestamp: Temporal.Now.instant(),
+			});
+			sourceListener?.({
+				status: "declared",
+				info: {
+					...initialInfo,
+					type: DataTypes.Record,
+					declaration: replacementDeclaration,
+				},
+			});
+			sourceListener?.({
+				status: "ready",
+				info: {
+					...initialInfo,
+					type: DataTypes.Record,
+					declaration: replacementDeclaration,
+				},
+				data: new Record().add_value(
+					F32.from(102.5)._unsafeUnwrap(),
+					"Pressure",
+					DataTypes.F32,
+				),
+				timestamp: Temporal.Now.instant(),
+			});
+
+			expect(results).toEqual([
+				"missing",
+				GDT_VALUE_STATUS.Ready,
+				"declared",
+				GDT_VALUE_STATUS.SchemaMismatch,
+			]);
+		} finally {
+			stop();
+			table.dispose();
+		}
+		expect(stopSource).toHaveBeenCalledOnce();
+	});
 });
 
 /** Creates an isolated GDT table for subscription-registry tests. */

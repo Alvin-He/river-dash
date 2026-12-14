@@ -1,7 +1,11 @@
 import { describe, expect, test } from "vitest";
-import { TopicOpenMode } from "@river-dash/global-data-source/literals";
+import {
+	DataTypes,
+	TopicOpenMode,
+} from "@river-dash/global-data-source/literals";
 import {
 	Enum,
+	ADT,
 	F32,
 	F64,
 	I16,
@@ -9,6 +13,7 @@ import {
 	I64,
 	Message,
 	Record,
+	Group,
 	U16,
 	U32,
 	U64,
@@ -98,6 +103,80 @@ describe("GDT binding schema", () => {
 			{ status: GDT_VALUE_STATUS.Ready, field: { value: 101.25 } },
 			{ status: GDT_VALUE_STATUS.Ready, field: { value: 293.5 } },
 		]);
+	});
+
+	test("batch resolution matches individual resolution for variants and invalid paths", () => {
+		const declaration = new ADT().associate(
+			7,
+			"Pressure",
+			new Group()
+				.add_value(F32.from(0)._unsafeUnwrap(), "Reading", F32.TYPE)
+				.add_value(F32.from(0)._unsafeUnwrap(), "Reading", F32.TYPE),
+			Group.TYPE,
+		);
+		const activeGroup = new Group()
+			.add_value(F32.from(101.25)._unsafeUnwrap(), "Reading", F32.TYPE)
+			.add_value(F32.from(293.5)._unsafeUnwrap(), "Reading", F32.TYPE);
+		const value = new ADT().associate(7, "Pressure", activeGroup, Group.TYPE);
+		value.set_active(7)._unsafeUnwrap();
+		const info = {
+			name: "variant-sensors",
+			mode: TopicOpenMode.Read,
+			type: DataTypes.ADT,
+			declaration,
+		};
+		const manualSchema = schemaFromDeclaration(declaration);
+		const variantPath = { kind: "variant" as const, discriminant: 7 };
+		const firstBinding = {
+			topicName: info.name,
+			fieldPath: [variantPath, { kind: "field" as const, index: 0 }],
+			manualSchema,
+			unit: "kPa",
+		};
+		const secondBinding = {
+			...firstBinding,
+			fieldPath: [variantPath, { kind: "field" as const, index: 1 }],
+		};
+		const missingBinding = {
+			...firstBinding,
+			fieldPath: [variantPath, { kind: "field" as const, index: 2 }],
+		};
+		const mismatchedBinding = {
+			...firstBinding,
+			manualSchema: { kind: "message" as const },
+		};
+		const bindings = [
+			firstBinding,
+			secondBinding,
+			missingBinding,
+			mismatchedBinding,
+		];
+		const batched = resolveGdtBindingValues(bindings, info, value);
+		const individual = bindings.map((binding) =>
+			resolveGdtBindingValue(binding, info, value),
+		);
+
+		expect(batched).toEqual(individual);
+		expect(batched.map(({ status }) => status)).toEqual([
+			GDT_VALUE_STATUS.Ready,
+			GDT_VALUE_STATUS.Ready,
+			GDT_VALUE_STATUS.Unavailable,
+			GDT_VALUE_STATUS.SchemaMismatch,
+		]);
+		expect(batched[0]).toMatchObject({ field: { value: 101.25 } });
+		expect(batched[1]).toMatchObject({ field: { value: 293.5 } });
+		expect(gdtChannelIdForBinding(firstBinding)).not.toBe(
+			gdtChannelIdForBinding(secondBinding),
+		);
+
+		const replacement = F32.from(0)._unsafeUnwrap();
+		expect(
+			resolveGdtBindingValues(
+				bindings.slice(0, 1),
+				{ ...info, type: DataTypes.F32, declaration: replacement },
+				replacement,
+			)[0]?.status,
+		).toBe(GDT_VALUE_STATUS.SchemaMismatch);
 	});
 
 	test("describes and reads nested record numeric fields", () => {

@@ -405,6 +405,20 @@ test("graph settings preserve axis validation and trace add/remove behavior", as
 	await page.getByRole("button", { name: "Settings", exact: true }).click();
 	const settings = page.getByRole("complementary", { name: "Graph settings" });
 	await expect(settings).toBeVisible();
+	await expect(
+		settings.getByRole("button", { name: "Pause X-axis" }),
+	).toBeEnabled();
+	await settings.getByRole("button", { name: "Pause X-axis" }).click();
+	await expect(
+		settings.getByRole("button", { name: "Resume live X-axis" }),
+	).toBeVisible();
+	await settings.getByRole("button", { name: "Resume live X-axis" }).click();
+
+	const windowInput = settings.getByLabel("Time window (seconds)");
+	await windowInput.fill("120");
+	await windowInput.press("Enter");
+	await settings.getByRole("button", { name: "Reset view" }).click();
+	await expect(settings.getByLabel("Time window (seconds)")).toHaveValue("60");
 
 	await settings.getByLabel("Y minimum").fill("10");
 	await settings.getByLabel("Y maximum").fill("0");
@@ -424,7 +438,29 @@ test("graph settings preserve axis validation and trace add/remove behavior", as
 	const initialUnconfiguredCount = await unconfiguredLines.count();
 	await settings.getByRole("button", { name: "Add GDT topic" }).click();
 	await expect(unconfiguredLines).toHaveCount(initialUnconfiguredCount + 1);
-	await unconfiguredLines.last().click();
+	const newTraceRow = unconfiguredLines.last().locator("xpath=..");
+	await newTraceRow.getByRole("button", { name: /GDT field/ }).click();
+	const topicDialog = page.getByRole("dialog", { name: "Select GDT field" });
+	await topicDialog.getByLabel("Topic name").fill("Demo/GraphEditorTestTopic");
+	await expect(topicDialog.getByLabel("Enter a manual schema")).toBeChecked();
+	await topicDialog.locator("select").last().selectOption({ label: "Value" });
+	await topicDialog.getByRole("button", { name: "Save" }).click();
+	const configuredTraceRow = settings
+		.locator('[class*="gdtMeasurementRow"]')
+		.filter({ hasText: "Demo/GraphEditorTestTopic" })
+		.first();
+	await expect(
+		configuredTraceRow.getByRole("button", {
+			name: /GDT field Demo\/GraphEditorTestTopic/,
+		}),
+	).toBeVisible();
+	await configuredTraceRow.getByLabel("Color").fill("#aabbcc");
+	await configuredTraceRow.getByLabel("Line").selectOption("dash");
+	await expect(configuredTraceRow.getByLabel("Color")).toHaveValue("#aabbcc");
+	await expect(configuredTraceRow.getByLabel("Line")).toHaveValue("dash");
+	await configuredTraceRow
+		.getByRole("button", { name: /Remove Demo\/GraphEditorTestTopic/ })
+		.click();
 	await expect(unconfiguredLines).toHaveCount(initialUnconfiguredCount);
 	await settings.getByRole("button", { name: "Close graph settings" }).click();
 
@@ -445,6 +481,47 @@ test("graph settings preserve axis validation and trace add/remove behavior", as
 		const windowInput = graphSettings.getByLabel("Time window (seconds)");
 		await windowInput.fill(String(seconds));
 		await windowInput.press("Enter");
+		await graphSettings
+			.getByRole("button", { name: "Close graph settings" })
+			.click();
+	}
+
+	await openMenu(page);
+	const menu = page.getByRole("dialog", { name: "Console menu" });
+	await menu.getByLabel("Configuration name").fill("Graph settings test");
+	await menu.getByRole("button", { name: "Save", exact: true }).click();
+	await expect(
+		menu.getByText("Graph settings test", { exact: true }),
+	).toBeVisible();
+	await page
+		.getByRole("button", { name: "Toggle console menu (Shift+M)" })
+		.click();
+
+	await settingsButtons.first().click();
+	const firstGraphSettings = page.getByRole("complementary", {
+		name: "Graph settings",
+	});
+	const firstWindowInput = firstGraphSettings.getByLabel(
+		"Time window (seconds)",
+	);
+	await firstWindowInput.fill("60");
+	await firstWindowInput.press("Enter");
+	await firstGraphSettings
+		.getByRole("button", { name: "Close graph settings" })
+		.click();
+	await openMenu(page);
+	await page
+		.getByRole("dialog", { name: "Console menu" })
+		.getByRole("button", { name: "Load", exact: true })
+		.click();
+	for (const [index, seconds] of [120, 300].entries()) {
+		await settingsButtons.nth(index).click();
+		const graphSettings = page.getByRole("complementary", {
+			name: "Graph settings",
+		});
+		await expect(graphSettings.getByLabel("Time window (seconds)")).toHaveValue(
+			String(seconds),
+		);
 		await graphSettings
 			.getByRole("button", { name: "Close graph settings" })
 			.click();

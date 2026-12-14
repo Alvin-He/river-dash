@@ -66,6 +66,8 @@ interface DashboardCanvasProps {
 	eventLog: OperatorEventReader;
 	origin: DashboardOrigin_t;
 	layoutScope: LayoutScope_t;
+	/** Optional observer used by the canvas isolation browser regression. */
+	onRenderObserver?: () => void;
 	readOnly?: boolean;
 	provider?: DashboardProviderKind_t;
 }
@@ -95,11 +97,15 @@ export const DashboardCanvas = forwardRef<
 		eventLog,
 		origin,
 		layoutScope,
+		onRenderObserver,
 		readOnly = false,
 		provider = DASHBOARD_PROVIDER_KIND.Demo,
 	},
 	ref,
 ) {
+	useEffect(() => {
+		onRenderObserver?.();
+	});
 	const canvasRef = useRef<HTMLElement>(null);
 	const graphRefs = useRef(new Map<string, TimeSeriesGraphHandle>());
 	const telemetryRefs = useRef(new Map<string, TelemetryModuleHandle>());
@@ -139,7 +145,7 @@ export const DashboardCanvas = forwardRef<
 				parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
 			const verticalPadding =
 				parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
-			setViewport({
+			const measuredViewport = {
 				width: Math.max(
 					MIN_SURFACE_WIDTH,
 					Math.floor(element.clientWidth - horizontalPadding),
@@ -148,7 +154,13 @@ export const DashboardCanvas = forwardRef<
 					280,
 					Math.floor(element.clientHeight - verticalPadding),
 				),
-			});
+			};
+			setViewport((current) =>
+				current.width === measuredViewport.width &&
+				current.height === measuredViewport.height
+					? current
+					: measuredViewport,
+			);
 		};
 		const observer = new ResizeObserver(measure);
 		observer.observe(element);
