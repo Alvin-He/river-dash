@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { subscribeToGdtTopic } from "@river-dash/global-data-source/topic_subscription";
-import { getGdtFieldValue, gdtSchemasMatch } from "../../data/gdt/gdtBinding";
+import { resolveGdtBindingValue } from "../../data/gdt/gdtBinding";
 import type { NumericTextKind_t } from "../../data/telemetry/types";
 import type { TelemetryDisplayRow } from "./telemetrySettings";
 import { GDT_VALUE_STATUS } from "../../config/gdtEnums";
@@ -32,26 +32,19 @@ export function useGdtTelemetryRows(rows: readonly TelemetryDisplayRow[]) {
 			subscribeToGdtTopic(row.binding.topicName, (state) => {
 				let next: GdtTelemetryRowValue = { status: state.status };
 				if (state.status === GDT_VALUE_STATUS.Ready) {
-					if (
-						!gdtSchemasMatch(row.binding.manualSchema, state.info.declaration)
-					) {
-						next = { status: GDT_VALUE_STATUS.SchemaMismatch };
-					} else {
-						const field = getGdtFieldValue(
-							state.info,
-							state.data,
-							row.binding.fieldPath,
-						);
-						next =
-							field?.value !== undefined
-								? {
-										status: "ready",
-										value: field.value,
-										kind: field.kind,
-										receivedAtMs: Date.now(),
-									}
-								: { status: GDT_VALUE_STATUS.Unavailable };
-					}
+					const result = resolveGdtBindingValue(
+						row.binding,
+						state.info,
+						state.data,
+					);
+					if (result.status === GDT_VALUE_STATUS.Ready)
+						next = {
+							status: GDT_VALUE_STATUS.Ready,
+							value: result.field.value,
+							kind: result.field.kind,
+							receivedAtMs: Date.now(),
+						};
+					else next = { status: result.status };
 				}
 				setSnapshot((current) => {
 					const base = current.configKey === configKey ? current.values : {};

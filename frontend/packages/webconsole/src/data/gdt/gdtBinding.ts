@@ -1,7 +1,11 @@
 import type { TopicInfo } from "@river-dash/global-data-source/global_data_table";
 import { DataTypes } from "@river-dash/global-data-source/literals";
 import { CHANNEL_VALUE_KIND, type NumericTextKind_t } from "../telemetry/types";
-import { GDT_PATH_SEGMENT_KIND, GDT_SCHEMA_KIND } from "../../config/gdtEnums";
+import {
+	GDT_PATH_SEGMENT_KIND,
+	GDT_SCHEMA_KIND,
+	GDT_VALUE_STATUS,
+} from "../../config/gdtEnums";
 import {
 	ADT,
 	Enum,
@@ -89,6 +93,14 @@ export interface GdtSelectableField {
 export interface GdtFieldValue extends GdtSelectableField {
 	readonly value: number | string | undefined;
 }
+
+export type GdtBindingValueResult =
+	| {
+			readonly status: typeof GDT_VALUE_STATUS.Ready;
+			readonly field: GdtFieldValue & { readonly value: number | string };
+	  }
+	| { readonly status: typeof GDT_VALUE_STATUS.SchemaMismatch }
+	| { readonly status: typeof GDT_VALUE_STATUS.Unavailable };
 
 /** Handles gdt path key. */
 export function gdtPathKey(path: readonly GdtPathSegment[]): string {
@@ -415,6 +427,23 @@ export function getGdtFieldValue(
 	return flattenGdtTopicValue(info, value).find(
 		(field) => field.pathKey === key,
 	);
+}
+
+/** Validates a binding's schema and resolves its selected scalar value. */
+export function resolveGdtBindingValue(
+	binding: GdtTopicBinding,
+	info: TopicInfo,
+	value: Any,
+): GdtBindingValueResult {
+	if (!gdtSchemasMatch(binding.manualSchema, info.declaration))
+		return { status: GDT_VALUE_STATUS.SchemaMismatch };
+	const field = getGdtFieldValue(info, value, binding.fieldPath);
+	if (!field || field.value === undefined)
+		return { status: GDT_VALUE_STATUS.Unavailable };
+	return {
+		status: GDT_VALUE_STATUS.Ready,
+		field: { ...field, value: field.value },
+	};
 }
 
 /** Normalize user-edited schemas before saving them as JSON. */

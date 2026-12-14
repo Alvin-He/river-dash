@@ -2,19 +2,21 @@ import { useState, type RefObject } from "react";
 import type { AccessRole_t } from "../auth/accessRole";
 import type { DashboardCanvasHandle } from "../components/DashboardCanvas/DashboardCanvas";
 import {
-	MAX_LAYOUT_IMPORT_BYTES,
 	addLayoutConfiguration,
 	parseImportedLayoutConfiguration,
 	readLayoutConfigurations,
 	serializeLayoutConfiguration,
 	writeLayoutConfigurations,
 } from "./layoutConfigurations";
-import { LAYOUT_IMPORT_SIZE_LABEL } from "./layoutConstants";
+import {
+	LAYOUT_IMPORT_SIZE_LABEL,
+	MAX_LAYOUT_IMPORT_BYTES,
+	type StatusBarPosition_t,
+} from "./layoutConstants";
 import {
 	LAYOUT_MESSAGE_TYPE,
 	type LayoutMessageType_t,
 } from "./layoutMessageType";
-import type { StatusBarPosition_t } from "./layoutConstants";
 
 const EXPORTED_LAYOUT_URL_REVOKE_DELAY_MS = 1000;
 

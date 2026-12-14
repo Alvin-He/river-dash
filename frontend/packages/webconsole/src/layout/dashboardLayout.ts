@@ -10,6 +10,18 @@ export interface ModulePosition {
 export const MODULE_GAP = 16;
 export const MIN_WIDTH = 260;
 export const MIN_SURFACE_WIDTH = 420;
+const MIN_MODULE_WIDTH = 300;
+const ORTHOGONAL_SNAP_DISTANCE = 64;
+
+/** Edge directions used by move and resize calculations. */
+const RESIZE_DIRECTION = {
+	Left: "left",
+	Right: "right",
+	Top: "top",
+	Bottom: "bottom",
+} as const;
+type ResizeDirection_t =
+	(typeof RESIZE_DIRECTION)[keyof typeof RESIZE_DIRECTION];
 
 /** Stable identifiers for the dashboard's registered module kinds. */
 export const MODULE_KIND = {
@@ -22,14 +34,6 @@ export const MODULE_KIND = {
 } as const;
 export type ModuleKind_t = (typeof MODULE_KIND)[keyof typeof MODULE_KIND];
 
-const MIN_WIDTH_BY_MODULE: Record<ModuleKind_t, number> = {
-	[MODULE_KIND.Telemetry]: 300,
-	[MODULE_KIND.Controls]: 300,
-	[MODULE_KIND.Pid]: 300,
-	[MODULE_KIND.Graphs]: 300,
-	[MODULE_KIND.Pressure]: 300,
-	[MODULE_KIND.Events]: 300,
-};
 /** Content region of a 1920 x 1080 (16:9) dashboard, after 16px canvas padding on each side. */
 export const DEFAULT_SURFACE = { width: 1888, height: 1048 };
 const MIN_HEIGHT = 150;
@@ -90,7 +94,7 @@ export type ManagedModule = { id: string; kind: ModuleKind_t; label: string };
 
 const REPEATABLE_MODULE_ID_PATTERN = /^([a-z]+)(?:-([1-9][0-9]{0,2}))?$/;
 
-/** Handles repeatable module kind. */
+/** Returns the repeatable module kind encoded in an instance ID. */
 export function repeatableModuleKind(
 	id: string,
 ): RepeatableModuleKind_t | null {
@@ -101,7 +105,7 @@ export function repeatableModuleKind(
 	return null;
 }
 
-/** Handles module kind. */
+/** Resolves a module or repeatable instance ID to its registered kind. */
 export function moduleKind(id: string): ModuleKind_t | null {
 	return (
 		repeatableModuleKind(id) ??
@@ -110,7 +114,7 @@ export function moduleKind(id: string): ModuleKind_t | null {
 	);
 }
 
-/** Lists modules. */
+/** Returns module instances with their display labels. */
 export function listModules(layout: DashboardLayout): ManagedModule[] {
 	return Object.keys(layout).flatMap((id) => {
 		const kind = moduleKind(id);
@@ -179,7 +183,7 @@ export function addDashboardModule(
 	return { id, layout: { ...layout, [id]: candidate } };
 }
 
-/** Renders the removeDashboardModule component. */
+/** Removes a registered module instance from the layout. */
 export function removeDashboardModule(
 	layout: DashboardLayout,
 	id: string,
@@ -190,34 +194,34 @@ export function removeDashboardModule(
 	delete next[id];
 	return next;
 }
-/** Handles min height for. */
+/** Returns the minimum height for a module instance. */
 export function minHeightFor(id: string): number {
 	const kind = repeatableModuleKind(id) ?? moduleKind(id);
 	return (kind ? MIN_HEIGHT_BY_MODULE[kind] : undefined) ?? MIN_HEIGHT;
 }
-/** Handles min width for. */
+/** Returns the minimum width for a registered module instance. */
 export function minWidthFor(id: string): number {
 	const kind = repeatableModuleKind(id) ?? moduleKind(id);
-	return kind ? MIN_WIDTH_BY_MODULE[kind] : MIN_WIDTH;
+	return kind ? MIN_MODULE_WIDTH : MIN_WIDTH;
 }
-/** Handles copy. */
+/** Copies a layout and each module's geometry. */
 const copy = (layout: DashboardLayout): DashboardLayout =>
 	Object.fromEntries(
 		Object.entries(layout).map(([id, geometry]) => [id, { ...geometry }]),
 	);
-/** Handles clamp. */
+/** Clamps a number between the supplied bounds. */
 const clamp = (value: number, min: number, max: number) =>
 	Math.min(Math.max(value, min), Math.max(min, max));
-/** Handles close. */
+/** Checks whether two module positions have identical geometry. */
 const close = (a: ModulePosition, b: ModulePosition) =>
 	a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 
-/** Creates initial layout. */
+/** Returns a fresh copy of the default module arrangement. */
 export function createInitialLayout(): DashboardLayout {
 	return copy(defaults);
 }
 
-/** Handles inside surface. */
+/** Checks whether finite module geometry fits within the surface bounds. */
 export function insideSurface(
 	p: ModulePosition,
 	bounds: SurfaceBounds = DEFAULT_SURFACE,
@@ -230,7 +234,7 @@ export function insideSurface(
 		p.y + p.height <= bounds.height + 0.001
 	);
 }
-/** Handles overlaps with gap. */
+/** Checks whether two module rectangles overlap, including the required gap. */
 export function overlapsWithGap(a: ModulePosition, b: ModulePosition): boolean {
 	return (
 		a.x < b.x + b.width + MODULE_GAP &&
@@ -239,7 +243,7 @@ export function overlapsWithGap(a: ModulePosition, b: ModulePosition): boolean {
 		a.y + a.height + MODULE_GAP > b.y
 	);
 }
-/** Handles layout is valid. */
+/** Checks that all modules fit within bounds and do not overlap. */
 export function layoutIsValid(
 	layout: DashboardLayout,
 	bounds: SurfaceBounds = DEFAULT_SURFACE,
@@ -258,7 +262,7 @@ export function layoutIsValid(
 	);
 }
 
-/** Handles clamp move. */
+/** Clamps a module's size and position to valid surface bounds. */
 function clampMove(
 	p: ModulePosition,
 	id: string,
@@ -273,7 +277,7 @@ function clampMove(
 		height,
 	};
 }
-/** Handles distance. */
+/** Measures the combined horizontal and vertical distance between positions. */
 const distance = (a: ModulePosition, b: ModulePosition) =>
 	Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
@@ -310,10 +314,10 @@ function getSnapResult(
 		const right = other.x + other.width + MODULE_GAP;
 		const above = other.y - p.height - MODULE_GAP;
 		const below = other.y + other.height + MODULE_GAP;
-		offer(otherId, left, other.y, SNAP_DISTANCE, 64);
-		offer(otherId, right, other.y, SNAP_DISTANCE, 64);
-		offer(otherId, other.x, above, 64, SNAP_DISTANCE);
-		offer(otherId, other.x, below, 64, SNAP_DISTANCE);
+		offer(otherId, left, other.y, SNAP_DISTANCE, ORTHOGONAL_SNAP_DISTANCE);
+		offer(otherId, right, other.y, SNAP_DISTANCE, ORTHOGONAL_SNAP_DISTANCE);
+		offer(otherId, other.x, above, ORTHOGONAL_SNAP_DISTANCE, SNAP_DISTANCE);
+		offer(otherId, other.x, below, ORTHOGONAL_SNAP_DISTANCE, SNAP_DISTANCE);
 		// Single-axis edge snaps must share an edge span, not just one coordinate.
 		if (p.y < other.y + other.height && p.y + p.height > other.y) {
 			offer(otherId, left, p.y, SNAP_DISTANCE, 0);
@@ -325,8 +329,10 @@ function getSnapResult(
 		}
 		// Line up near top edges without also changing horizontal placement.
 		if (
-			Math.abs(p.x + p.width + MODULE_GAP - other.x) <= 64 ||
-			Math.abs(other.x + other.width + MODULE_GAP - p.x) <= 64
+			Math.abs(p.x + p.width + MODULE_GAP - other.x) <=
+				ORTHOGONAL_SNAP_DISTANCE ||
+			Math.abs(other.x + other.width + MODULE_GAP - p.x) <=
+				ORTHOGONAL_SNAP_DISTANCE
 		) {
 			offer(otherId, p.x, other.y, 0, ALIGN_DISTANCE);
 		}
@@ -345,7 +351,7 @@ function getSnapResult(
 	};
 }
 
-/** Handles moved past. */
+/** Places a neighboring module beyond the resized edge. */
 function movedPast(
 	a: ModulePosition,
 	b: ModulePosition,
@@ -359,16 +365,6 @@ function movedPast(
 		return { ...b, y: a.y + a.height + MODULE_GAP };
 	return { ...b, y: a.y - b.height - MODULE_GAP };
 }
-/** Edge directions used by move and resize calculations. */
-const RESIZE_DIRECTION = {
-	Left: "left",
-	Right: "right",
-	Top: "top",
-	Bottom: "bottom",
-} as const;
-type ResizeDirection_t =
-	(typeof RESIZE_DIRECTION)[keyof typeof RESIZE_DIRECTION];
-
 /** Push colliding modules in the provided draft layout; the caller discards it on failure. */
 function pushCollisions(
 	layout: DashboardLayout,
@@ -409,7 +405,7 @@ function pushBounds(
 	return { ...bounds, height: bounds.height + extraHeight };
 }
 
-/** Handles movement direction. */
+/** Chooses the dominant axis and direction of a requested move. */
 function movementDirection(
 	old: ModulePosition,
 	requested: ModulePosition,
@@ -468,7 +464,7 @@ function nearestFree(
 	return best;
 }
 
-/** Returns module position. */
+/** Moves a module to the requested position while resolving snaps and collisions. */
 export function resolveModulePosition(
 	id: string,
 	requested: ModulePosition,
@@ -538,7 +534,7 @@ function requestForEdge(
 	return { ...original, y: original.y + original.height - height, height };
 }
 
-/** Handles grow into neighbors. */
+/** Resizes overlapping neighbors or pushes them to make room for a growing module. */
 function growIntoNeighbors(
 	id: string,
 	target: ModulePosition,
@@ -599,7 +595,7 @@ function growIntoNeighbors(
 	return layoutIsValid(next, bounds) ? next : null;
 }
 
-/** Handles resize edge. */
+/** Resizes one module edge and limits growth to the available space. */
 function resizeEdge(
 	id: string,
 	requested: ModulePosition,
@@ -647,7 +643,7 @@ function resizeEdge(
 	return best;
 }
 
-/** Handles resize with neighbors. */
+/** Resizes a module edge or corner while preserving valid neighboring geometry. */
 export function resizeWithNeighbors(
 	id: string,
 	requested: ModulePosition,
@@ -670,7 +666,7 @@ export function resizeWithNeighbors(
 	return result;
 }
 
-/** Returns changed neighbor ids. */
+/** Lists modules whose geometry changed, excluding the actively moved module. */
 export function findChangedNeighborIds(
 	id: string,
 	before: DashboardLayout,
@@ -683,7 +679,7 @@ export function findChangedNeighborIds(
 			!close(before[otherId], after[otherId]),
 	);
 }
-/** Returns move guide. */
+/** Returns the neighboring module that the proposed move would snap to. */
 export function findMoveGuide(
 	id: string,
 	p: ModulePosition,
@@ -699,7 +695,7 @@ export function findMoveGuide(
 	).anchors;
 	return anchor ? { moduleId: anchor } : null;
 }
-/** Returns move affected modules. */
+/** Lists neighboring modules displaced or targeted by a proposed move. */
 export function findMoveAffectedModules(
 	id: string,
 	requested: ModulePosition,
@@ -833,7 +829,7 @@ export function fitLayoutToWidth(
 	return packed;
 }
 
-/** Handles required surface height. */
+/** Returns enough scrollable height to contain every module. */
 export function requiredSurfaceHeight(
 	layout: DashboardLayout,
 	minimumHeight = DEFAULT_SURFACE.height,

@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { subscribeToGdtTopic } from "@river-dash/global-data-source/topic_subscription";
 import {
-	getGdtFieldValue,
-	gdtSchemasMatch,
+	gdtPathKey,
 	listSchemaFields,
+	resolveGdtBindingValue,
 } from "../../data/gdt/gdtBinding";
 import { CHANNEL_VALUE_KIND } from "../../data/telemetry/types";
 import type { GraphPoint, GraphSeries } from "./types";
@@ -68,34 +68,31 @@ export function useGdtGraphLines(lines: readonly GdtGraphLine[]): {
 					let status: string = state.status;
 					let points: GraphPoint[] | undefined;
 					if (state.status === GDT_VALUE_STATUS.Ready) {
-						if (
-							!gdtSchemasMatch(binding.manualSchema, state.info.declaration)
+						const result = resolveGdtBindingValue(
+							binding,
+							state.info,
+							state.data,
+						);
+						if (result.status !== GDT_VALUE_STATUS.Ready) {
+							status = result.status;
+						} else if (
+							result.field.kind === CHANNEL_VALUE_KIND.Number &&
+							typeof result.field.value === "number"
 						) {
-							status = GDT_VALUE_STATUS.SchemaMismatch;
-						} else {
-							const field = getGdtFieldValue(
-								state.info,
-								state.data,
-								binding.fieldPath,
+							const point = {
+								timestamp: state.timestamp.epochMilliseconds,
+								value: result.field.value,
+							};
+							points = appendPoint(
+								histories.get(line.id) ?? [],
+								point,
+								gaps.delete(line.id),
 							);
-							if (
-								field?.kind === CHANNEL_VALUE_KIND.Number &&
-								typeof field.value === "number"
-							) {
-								const point = {
-									timestamp: state.timestamp.epochMilliseconds,
-									value: field.value,
-								};
-								points = appendPoint(
-									histories.get(line.id) ?? [],
-									point,
-									gaps.delete(line.id),
-								);
-								histories.set(line.id, points);
-							} else status = GDT_VALUE_STATUS.Unavailable;
-						}
+							histories.set(line.id, points);
+						} else status = GDT_VALUE_STATUS.Unavailable;
 					}
-					if (status !== "ready" && histories.has(line.id)) gaps.add(line.id);
+					if (status !== GDT_VALUE_STATUS.Ready && histories.has(line.id))
+						gaps.add(line.id);
 					setLiveState((current) => {
 						const base =
 							current.configKey === configKey
@@ -116,18 +113,17 @@ export function useGdtGraphLines(lines: readonly GdtGraphLine[]): {
 	}, [configKey]);
 
 	const series = lines.flatMap((line, index) => {
-		if (!line.binding) return [];
+		const binding = line.binding;
+		if (!binding) return [];
 		const fieldLabel =
-			listSchemaFields(line.binding.manualSchema).find(
-				(field) =>
-					JSON.stringify(field.path) ===
-					JSON.stringify(line.binding?.fieldPath),
+			listSchemaFields(binding.manualSchema).find(
+				(field) => field.pathKey === gdtPathKey(binding.fieldPath),
 			)?.label ?? "Value";
 		return [
 			{
 				channel: `gdt-line:${line.id}`,
-				displayName: `${line.binding.topicName} · ${fieldLabel}`,
-				unit: line.binding.unit,
+				displayName: `${binding.topicName} · ${fieldLabel}`,
+				unit: binding.unit,
 				color: GRAPH_PALETTE[index % GRAPH_PALETTE.length],
 				points: [...(currentState?.series[line.id] ?? [])],
 			},

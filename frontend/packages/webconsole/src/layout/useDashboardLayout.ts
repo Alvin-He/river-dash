@@ -30,7 +30,7 @@ import {
 type ResizeStart = { moduleId: string; layout: DashboardLayout };
 type DragPreview = { moduleId: string; position: ModulePosition };
 
-/** Handles persist layout. */
+/** Saves committed layout geometry and its reference width to browser storage. */
 function persistLayout(
 	storageKey: string,
 	layout: DashboardLayout,
@@ -46,7 +46,7 @@ function persistLayout(
 	}
 }
 
-/** Returns layout. */
+/** Restores saved geometry and falls back to the default layout when invalid. */
 function loadLayout(storageKey: string): {
 	layout: DashboardLayout;
 	referenceWidth: number;
@@ -117,7 +117,7 @@ export function useDashboardLayout(
 				: [],
 	);
 
-	/** Clear interaction. */
+	/** Clears active drag and resize previews. */
 	function clearInteraction() {
 		setDragPreview(null);
 		setLiveResize(null);
@@ -126,21 +126,19 @@ export function useDashboardLayout(
 		setResizeStart(null);
 	}
 
-	/** Handles commit layout. */
+	/** Commits geometry, clears transient interactions, and persists the result. */
 	function commitLayout(layout: DashboardLayout, referenceWidth: number) {
 		clearInteraction();
 		setSaved({ layout, referenceWidth });
 		persistLayout(storageKey, layout, referenceWidth);
 	}
 
-	/** update position. */
-	/** Update position. */
+	/** Commits a drag position for one module. */
 	const updatePosition = (moduleId: string) => (requested: ModulePosition) => {
 		const next = resolveModulePosition(moduleId, requested, positions, bounds);
 		commitLayout(next, viewport.width);
 	};
-	/** update resize. */
-	/** Update resize. */
+	/** Previews a resize against the layout captured when resizing began. */
 	const updateResize =
 		(moduleId: string) => (requested: ModulePosition, direction: string) => {
 			const baseline =
@@ -157,13 +155,12 @@ export function useDashboardLayout(
 			liveResizeRef.current = next;
 			setLiveResize(next);
 		};
-	/** Handles preview move. */
+	/** Stores the proposed drag position for affected-module highlighting. */
 	const previewMove = (moduleId: string) => (position: ModulePosition) =>
 		setDragPreview({ moduleId, position });
-	/** clear drag preview. */
-	/** Clear drag preview. */
+	/** Clears the active drag preview. */
 	const clearDragPreview = () => setDragPreview(null);
-	/** Handles begin resize. */
+	/** Captures the starting layout and clears any drag preview. */
 	const beginResize = (moduleId: string) => () => {
 		setDragPreview(null);
 		const snapshot = { moduleId, layout: positions };
@@ -172,12 +169,11 @@ export function useDashboardLayout(
 		liveResizeRef.current = null;
 		setLiveResize(null);
 	};
-	/** Handles end resize. */
+	/** Commits the final resize geometry. */
 	const endResize = () => {
 		commitLayout(liveResizeRef.current ?? positions, viewport.width);
 	};
-	/** Capture the committed (potentially wider) arrangement, not responsive packing. */
-	/** Returns layout snapshot. */
+	/** Captures saved geometry rather than viewport-specific packing. */
 	const getLayoutSnapshot = (): LayoutSnapshot => ({
 		version: 1,
 		referenceWidth: saved.referenceWidth,
@@ -185,7 +181,7 @@ export function useDashboardLayout(
 			Object.entries(committed).map(([id, p]) => [id, { ...p }]),
 		),
 	});
-	/** Handles apply layout snapshot. */
+	/** Validates and commits an imported layout snapshot. */
 	const applyLayoutSnapshot = (input: LayoutSnapshot): LayoutSnapshot => {
 		const snapshot = parseLayoutSnapshot(input);
 		if (!snapshot)
@@ -193,21 +189,18 @@ export function useDashboardLayout(
 		commitLayout(snapshot.layout, snapshot.referenceWidth);
 		return snapshot;
 	};
-	/** Renders the addModule component. */
-	/** Add module. */
+	/** Adds a module using the current viewport width. */
 	const addModule = (kind: ModuleKind_t): string => {
 		// Place additions in the current viewport, including narrow layouts.
 		const result = addDashboardModule(positions, kind, viewport.width);
 		commitLayout(result.layout, viewport.width);
 		return result.id;
 	};
-	/** Renders the removeModule component. */
-	/** Remove module. */
+	/** Removes a module and persists the resulting layout. */
 	const removeModule = (id: string) => {
 		commitLayout(removeDashboardModule(committed, id), saved.referenceWidth);
 	};
-	/** reset layout. */
-	/** Reset layout. */
+	/** Restores and persists the default module arrangement. */
 	const resetLayout = () => {
 		commitLayout(createInitialLayout(), DEFAULT_SURFACE.width);
 	};

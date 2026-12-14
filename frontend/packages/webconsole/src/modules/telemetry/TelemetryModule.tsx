@@ -20,6 +20,7 @@ import { isStandTelemetryTopic } from "../../data/gdt/nileTelemetryTopics";
 import { originLabel } from "../../data/telemetry/originLabel";
 import { CHANNEL_VALUE_KIND } from "../../data/telemetry/types";
 import {
+	gdtPathKey,
 	listSchemaFields,
 	schemaFromDeclaration,
 } from "../../data/gdt/gdtBinding";
@@ -186,8 +187,7 @@ export const TelemetryModule = forwardRef<
 							row.binding.manualSchema,
 						).find(
 							(candidate) =>
-								JSON.stringify(candidate.path) ===
-								JSON.stringify(row.binding.fieldPath),
+								candidate.pathKey === gdtPathKey(row.binding.fieldPath),
 						);
 						const fieldLabel = selectedField?.label ?? "Value";
 						const value =

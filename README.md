@@ -77,7 +77,7 @@ For more information on development setup and contribution practices, see
 [module developer guide](./docs/MODULE_DEVELOPER_GUIDE.md).
 
 ## Documentation
-
+- [UI Prototype](https://www.figma.com/design/N2w7BuE5Pob8i7cKS4CPO8/NILE-Dashboard)
 - [Dashboard data inputs](./docs/DATA_SOURCES.md)
 - [Time-series graph controls](./docs/GRAPH_CONTROLS.md)
 - [Telemetry display configuration](./docs/TELEMETRY_CHANNELS.md)

@@ -20,8 +20,10 @@ import {
 	listSchemaFields,
 	parseGdtSchema,
 	parseGdtTopicBinding,
+	resolveGdtBindingValue,
 	schemaFromDeclaration,
 } from "../gdtBinding";
+import { GDT_VALUE_STATUS } from "../../../config/gdtEnums";
 
 describe("GDT binding schema", () => {
 	test("classifies only the eight concrete numeric GDT declarations as numeric", () => {
@@ -103,6 +105,42 @@ describe("GDT binding schema", () => {
 		expect(flattenGdtTopicValue(info, value)[0]?.value).toBe(
 			"9007199254740993",
 		);
+	});
+
+	test("resolves a selected bound field and reports mismatches or missing values", () => {
+		const declaration = F32.from(0)._unsafeUnwrap();
+		const value = F32.from(101.25)._unsafeUnwrap();
+		const info = {
+			name: "pressure",
+			mode: TopicOpenMode.Read,
+			type: F32.TYPE,
+			declaration,
+		};
+		const binding = {
+			topicName: "pressure",
+			fieldPath: [],
+			manualSchema: schemaFromDeclaration(declaration),
+			unit: "kPa",
+		};
+
+		expect(resolveGdtBindingValue(binding, info, value)).toMatchObject({
+			status: GDT_VALUE_STATUS.Ready,
+			field: { value: 101.25 },
+		});
+		expect(
+			resolveGdtBindingValue(
+				{ ...binding, manualSchema: { kind: "message" } },
+				info,
+				value,
+			).status,
+		).toBe(GDT_VALUE_STATUS.SchemaMismatch);
+		expect(
+			resolveGdtBindingValue(
+				{ ...binding, fieldPath: [{ kind: "field", index: 0 }] },
+				info,
+				value,
+			).status,
+		).toBe(GDT_VALUE_STATUS.Unavailable);
 	});
 
 	test("parses bounded nested schemas and topic bindings from JSON", () => {

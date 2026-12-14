@@ -1,4 +1,5 @@
 import {
+	gdtPathKey,
 	listSchemaFields,
 	parseGdtTopicBinding,
 	type GdtTopicBinding,
@@ -75,13 +76,12 @@ export function addTelemetryTopic(
 ): TelemetrySettings {
 	const existing = new Set(
 		settings.rows.map(
-			(row) =>
-				`${row.binding.topicName}:${JSON.stringify(row.binding.fieldPath)}`,
+			(row) => `${row.binding.topicName}:${gdtPathKey(row.binding.fieldPath)}`,
 		),
 	);
 	const additions = listSchemaFields(binding.manualSchema).flatMap(
 		(field): TelemetryDisplayRow[] => {
-			const key = `${binding.topicName}:${JSON.stringify(field.path)}`;
+			const key = `${binding.topicName}:${gdtPathKey(field.path)}`;
 			if (existing.has(key)) return [];
 			existing.add(key);
 			return [

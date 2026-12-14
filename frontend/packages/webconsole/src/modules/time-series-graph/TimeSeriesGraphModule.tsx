@@ -52,8 +52,10 @@ import { TELEMETRY_GDT_FIELD_MIME } from "../telemetry/channelDrag";
 import { getGdtTopicCatalog } from "@river-dash/global-data-source/topic_subscription";
 import { DataTypes } from "@river-dash/global-data-source/literals";
 import { GdtTopicBinding } from "../../components/GdtTopicBinding/GdtTopicBinding";
+import { GDT_VALUE_STATUS } from "../../config/gdtEnums";
 import type { GdtTopicBinding as GdtTopicBindingConfig } from "../../data/gdt/gdtBinding";
 import {
+	gdtPathKey,
 	gdtChannelIdForBinding,
 	listSchemaFields,
 	parseGdtTopicBinding,
@@ -62,6 +64,12 @@ import {
 import { useGdtGraphLines } from "./useGdtGraphLines";
 
 const MAX_AUTO_DISCOVERED_LINES = 5;
+const LINE_STYLES: { label: string; value: GraphLineStyle_t }[] = [
+	{ label: "Solid", value: GRAPH_LINE_STYLE.Solid },
+	{ label: "Dashed", value: GRAPH_LINE_STYLE.Dash },
+	{ label: "Dotted", value: GRAPH_LINE_STYLE.Dot },
+	{ label: "Dash-dot", value: GRAPH_LINE_STYLE.DashDot },
+];
 const NUMERIC_GDT_TYPES = new Set<string>([
 	DataTypes.U16,
 	DataTypes.U32,
@@ -72,6 +80,13 @@ const NUMERIC_GDT_TYPES = new Set<string>([
 	DataTypes.F32,
 	DataTypes.F64,
 ]);
+
+/** Creates a graph line ID using the browser UUID API when available. */
+function createGraphLineId(): string {
+	return typeof crypto !== "undefined" && "randomUUID" in crypto
+		? crypto.randomUUID()
+		: `line-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
 
 /** Take one GDT catalog snapshot when a graph is created and save its initial lines. */
 function readInitialGraphSettings(storageKey?: string): GraphSettings {
@@ -724,13 +739,6 @@ function GraphChartArea({
 	);
 }
 
-const LINE_STYLES: { label: string; value: GraphLineStyle_t }[] = [
-	{ label: "Solid", value: GRAPH_LINE_STYLE.Solid },
-	{ label: "Dashed", value: GRAPH_LINE_STYLE.Dash },
-	{ label: "Dotted", value: GRAPH_LINE_STYLE.Dot },
-	{ label: "Dash-dot", value: GRAPH_LINE_STYLE.DashDot },
-];
-
 export const TimeSeriesGraphModule = forwardRef<
 	TimeSeriesGraphHandle,
 	TimeSeriesGraphModuleProps
@@ -793,15 +801,16 @@ export const TimeSeriesGraphModule = forwardRef<
 		[availableSeries, plotSettings],
 	);
 	const unavailableLines = selectedSeries.filter(
-		(line) => lineStatuses[line.channel.slice("gdt-line:".length)] !== "ready",
+		(line) =>
+			lineStatuses[line.channel.slice("gdt-line:".length)] !==
+			GDT_VALUE_STATUS.Ready,
 	).length;
 	const acceptsDraggedGdtBinding =
 		!!draggedGdtBinding &&
 		listSchemaFields(draggedGdtBinding.manualSchema).some(
 			(field) =>
 				field.kind === CHANNEL_VALUE_KIND.Number &&
-				JSON.stringify(field.path) ===
-					JSON.stringify(draggedGdtBinding.fieldPath),
+				field.pathKey === gdtPathKey(draggedGdtBinding.fieldPath),
 		) &&
 		settings.gdtLines.length < MAX_SAVED_CHANNELS;
 	const showDropGlow = dragHover && acceptsDraggedGdtBinding;
@@ -900,10 +909,7 @@ export const TimeSeriesGraphModule = forwardRef<
 
 	/** Adds an empty graph line for a future GDT binding. */
 	function addGdtLine() {
-		const id =
-			typeof crypto !== "undefined" && "randomUUID" in crypto
-				? crypto.randomUUID()
-				: `line-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+		const id = createGraphLineId();
 		changeSettings((current) => ({
 			...current,
 			gdtLines: [{ id }, ...current.gdtLines].slice(0, MAX_SAVED_CHANNELS),
@@ -1064,10 +1070,7 @@ export const TimeSeriesGraphModule = forwardRef<
 					JSON.stringify(binding) === JSON.stringify(draggedGdtBinding)
 				) {
 					event.preventDefault();
-					const id =
-						typeof crypto !== "undefined" && "randomUUID" in crypto
-							? crypto.randomUUID()
-							: `line-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+					const id = createGraphLineId();
 					changeSettings((current) => ({
 						...current,
 						gdtLines: [{ id, binding }, ...current.gdtLines].slice(

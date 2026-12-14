@@ -7,8 +7,6 @@ import {
 } from "./dashboardLayout";
 import {
 	addLayoutConfiguration,
-	LAYOUT_CONFIGURATIONS_KEY,
-	MAX_LAYOUT_CONFIGURATIONS,
 	normalizeLayoutName,
 	parseImportedLayoutConfiguration,
 	parseLayoutSnapshot,
@@ -19,7 +17,10 @@ import {
 	writeLayoutConfigurations,
 	type LayoutSnapshot,
 } from "./layoutConfigurations";
-
+import {
+	LAYOUT_CONFIGURATIONS_KEY,
+	MAX_LAYOUT_CONFIGURATIONS,
+} from "./layoutConstants";
 import { layoutStorageKey } from "./layoutStorage";
 
 const snapshot = (): LayoutSnapshot => ({

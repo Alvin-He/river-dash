@@ -29,21 +29,14 @@ import {
 	type StatusBarPosition_t,
 } from "./layoutConstants";
 
-/** Browser-local named layouts are separate from the current auto-saved layout. */
-export {
-	LAYOUT_CONFIGURATIONS_KEY,
-	MAX_LAYOUT_CONFIGURATIONS,
-	MAX_LAYOUT_IMPORT_BYTES,
-} from "./layoutConstants";
-
-/** Checks whether status bar position. */
+/** Accepts only the supported status-bar positions. */
 function isStatusBarPosition(value: unknown): value is StatusBarPosition_t {
 	return (
 		value === STATUS_BAR_POSITION.Top || value === STATUS_BAR_POSITION.Bottom
 	);
 }
 
-/** Reads status bar position. */
+/** Reads the saved status-bar position, defaulting to the bottom. */
 export function readStatusBarPosition(
 	scope: LayoutScope_t = ACCESS_ROLE.Operator,
 ): StatusBarPosition_t {
@@ -59,7 +52,7 @@ export function readStatusBarPosition(
 	}
 }
 
-/** Writes status bar position. */
+/** Saves the selected status-bar position when browser storage is available. */
 export function writeStatusBarPosition(
 	position: StatusBarPosition_t,
 	scope: LayoutScope_t = ACCESS_ROLE.Operator,
@@ -95,12 +88,12 @@ export interface LayoutConfiguration {
 	snapshot: LayoutSnapshot;
 }
 
-/** Checks whether record. */
+/** Checks whether a value is a non-array object. */
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-/** Normalize layout name. */
+/** Trims and validates a saved layout name. */
 export function normalizeLayoutName(input: string): string {
 	const name = input.trim().replace(/\s+/g, " ");
 	if (!name) throw new Error("Enter a name for this layout.");
@@ -193,7 +186,7 @@ export function parseLayoutSnapshot(value: unknown): LayoutSnapshot | null {
 	};
 }
 
-/** Parses configuration. */
+/** Validates a saved layout record and parses its snapshot. */
 function parseConfiguration(value: unknown): LayoutConfiguration | null {
 	if (
 		!isRecord(value) ||
@@ -218,7 +211,7 @@ function parseConfiguration(value: unknown): LayoutConfiguration | null {
 	}
 }
 
-/** Reads layout configurations. */
+/** Reads valid, unique named layouts from browser storage. */
 export function readLayoutConfigurations(
 	scope: LayoutScope_t = ACCESS_ROLE.Operator,
 ): LayoutConfiguration[] {
@@ -249,7 +242,7 @@ export function readLayoutConfigurations(
 	}
 }
 
-/** Writes layout configurations. */
+/** Persists named layouts in browser storage. */
 export function writeLayoutConfigurations(
 	items: LayoutConfiguration[],
 	scope: LayoutScope_t = ACCESS_ROLE.Operator,
@@ -324,7 +317,7 @@ export function serializeLayoutConfiguration(
 	);
 }
 
-/** Parses imported layout configuration. */
+/** Parses and validates an imported layout JSON document. */
 export function parseImportedLayoutConfiguration(text: string): {
 	name: string;
 	snapshot: LayoutSnapshot;
