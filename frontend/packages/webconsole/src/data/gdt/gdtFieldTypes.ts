@@ -2,6 +2,7 @@
 export const GDT_FIELD_KIND = {
 	Number: "number",
 	Text: "text",
+	/** Reserved kind; Boolean field resolution is not implemented. */
 	Boolean: "boolean",
 } as const;
 

@@ -1,5 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { ACCESS_ROLE, type AccessRole_t } from "../accessRole";
+import {
+	COMMAND_ALIVE_TOPIC,
+	STREAM_ALIVE_TOPIC,
+} from "../../protocol/nileTopics";
 
 async function mockAccess(
 	page: Page,
@@ -60,10 +64,7 @@ test("viewer ignores a saved demo selection and observes the stream without publ
 	const outgoing: unknown[] = [];
 	await page.routeWebSocket("ws://127.0.0.1:9090/stream/ws", (socket) => {
 		socket.onMessage((message) => outgoing.push(message));
-		for (const name of [
-			"nile_stand_stream_alive",
-			"nile_stand_command_alive",
-		]) {
+		for (const name of [STREAM_ALIVE_TOPIC, COMMAND_ALIVE_TOPIC]) {
 			socket.send(
 				JSON.stringify({
 					name,

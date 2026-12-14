@@ -1,19 +1,14 @@
 import type { ValveId_t } from "../contracts/valveIds";
+import { NILE_TOPICS, NILE_VALVE_REPORT_TOPICS } from "./nileTopics";
 
 /** GDT topics used for controller-side stand state. */
 export const GDT_STAND_TOPICS = {
-	operatorMode: "nile_operator_mode",
+	operatorMode: NILE_TOPICS.operatorMode,
 } as const;
 
 /** Backend report topic associated with each stable valve identifier. */
 export const GDT_VALVE_REPORTS = {
-	OP: "Valve_Ox_Pressure",
-	OV: "Valve_Ox_Vent",
-	OR: "Valve_Ox_Run",
-	OF: "Valve_Ox_Fill",
-	FP: "Valve_Fuel_Pressure",
-	FV: "Valve_Fuel_Vent",
-	FR: "Valve_Fuel_Run",
+	...NILE_VALVE_REPORT_TOPICS,
 } as const satisfies Readonly<Record<ValveId_t, string>>;
 
 /** Numeric GDT ADT variants reserved for mode, fire, and ping commands. */

@@ -23,6 +23,10 @@ import { createDiagramDataSource } from "../../../modules/pid/diagramDataSource"
 import { createDemoGdtProvider } from "../demoGdtProvider";
 import { GdtDemoStand } from "../../../controller/simulators/GdtDemoStand";
 import type { Reading } from "@de-nile/pid-viewer";
+import {
+	COMMAND_ALIVE_TOPIC,
+	STREAM_ALIVE_TOPIC,
+} from "../../../protocol/nileTopics";
 
 /** In-memory backend reports; no stand, network or command execution. */
 class Reports implements Transport {
@@ -99,8 +103,8 @@ test("live controls do not use cached or local stand reports after disconnect", 
 	const observed: (string | null)[] = [];
 	const stop = controller.subscribeToMode((value) => observed.push(value));
 	function connections(value = 1) {
-		reports.report("nile_stand_stream_alive", "U32", {}, { int: value });
-		reports.report("nile_stand_command_alive", "U32", {}, { int: value });
+		reports.report(STREAM_ALIVE_TOPIC, "U32", {}, { int: value });
+		reports.report(COMMAND_ALIVE_TOPIC, "U32", {}, { int: value });
 	}
 	try {
 		assert.equal(controller.getReportedMode(), null);

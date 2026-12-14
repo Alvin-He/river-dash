@@ -6,37 +6,37 @@ import {
 	VALVES,
 	useStandMode,
 	type OperatingMode_t,
-	type PendingMockRequest,
-	type AcceptedMockMode,
-	type AcceptedMockValve,
-	type StandSimulator,
+	type DemoStandPendingRequest,
+	type DemoStandAcceptedMode,
+	type DemoStandAcceptedValve,
+	type DemoStandSimulator,
 	type UIController,
 	type ValveId_t,
 	type ValveState_t,
 	VALVE_STATE,
 } from "../../controller";
-import styles from "./MockStandModule.module.css";
+import styles from "./DemoStandModule.module.css";
 
 interface Props {
 	controller: UIController;
-	simulator: StandSimulator;
+	simulator: DemoStandSimulator;
 	isAffected?: boolean;
 }
 
 /** Describe request. */
-function describeRequest(command: PendingMockRequest): string {
+function describeRequest(command: DemoStandPendingRequest): string {
 	switch (command.kind) {
 		case COMMAND_KIND.Mode:
 			return `${command.id}: Request ${command.mode}`;
 		case COMMAND_KIND.Valve:
 			return `${command.id}: ${command.valve} → ${command.target}`;
 		case COMMAND_KIND.Fire:
-			return `${command.id}: Mock Fire timing request (no hardware)`;
+			return `${command.id}: Demo Fire timing request (no hardware)`;
 	}
 }
 
 /** Manual simulator controls; never represent actual NILE stand operations. */
-export function MockStandModule({
+export function DemoStandModule({
 	controller,
 	simulator,
 	isAffected = false,
@@ -47,14 +47,14 @@ export function MockStandModule({
 	);
 	const [valve, setValve] = useState<ValveId_t>(VALVES[0].id);
 	const [state, setState] = useState<ValveState_t>(VALVE_STATE.Closed);
-	const [pending, setPending] = useState<readonly PendingMockRequest[]>(() =>
-		simulator.getPendingRequests(),
+	const [pending, setPending] = useState<readonly DemoStandPendingRequest[]>(
+		() => simulator.getPendingRequests(),
 	);
 	const [acceptedModes, setAcceptedModes] = useState<
-		readonly AcceptedMockMode[]
+		readonly DemoStandAcceptedMode[]
 	>(() => simulator.getAcceptedModeReports());
 	const [acceptedValves, setAcceptedValves] = useState<
-		readonly AcceptedMockValve[]
+		readonly DemoStandAcceptedValve[]
 	>(() => simulator.getAcceptedValveReports());
 	const [feedback, setFeedback] = useState("");
 
@@ -74,7 +74,7 @@ export function MockStandModule({
 		setAutoProcessing(enabled);
 		setFeedback(
 			enabled
-				? "Auto demo enabled: requests receive mock responses and later simulated reports"
+				? "Auto demo enabled: requests receive simulated responses and later reports"
 				: "Manual demo enabled: evaluate requests and publish reports separately",
 		);
 	}
@@ -107,7 +107,7 @@ export function MockStandModule({
 
 	return (
 		<ModuleFrame
-			title="Mock stand simulator"
+			title="Demo stand simulator"
 			status={MODULE_STATUS.Warning}
 			statusLabel="Simulation"
 			className={isAffected ? "affected-module" : ""}
@@ -123,7 +123,7 @@ export function MockStandModule({
 						checked={autoProcessing}
 						onChange={(event) => changeAutoProcessing(event.target.checked)}
 					/>
-					Auto-process mock commands and publish simulated reports
+					Auto-process Demo commands and publish simulated reports
 				</label>
 				<p>
 					{autoProcessing
@@ -131,9 +131,9 @@ export function MockStandModule({
 						: "Manual mode: evaluate requests, then publish accepted reports to update the UI."}
 				</p>
 
-				<label htmlFor="mock-stand-mode">Reported mode</label>
+				<label htmlFor="demo-stand-mode">Reported mode</label>
 				<select
-					id="mock-stand-mode"
+					id="demo-stand-mode"
 					value={mode ?? ""}
 					onChange={(event) =>
 						simulator.reportMode(event.target.value as OperatingMode_t)
@@ -193,13 +193,13 @@ export function MockStandModule({
 
 				{autoProcessing ? (
 					<p role="status">
-						Mock processing: {pending.length} queued,{" "}
+						Demo processing: {pending.length} queued,{" "}
 						{acceptedModes.length + acceptedValves.length} awaiting separate
 						reports.
 					</p>
 				) : (
 					<>
-						<label>Queued mock commands ({pending.length})</label>
+						<label>Queued Demo commands ({pending.length})</label>
 						<p role="status">
 							{pending.length > 0
 								? pending.map(describeRequest).join(" · ")
@@ -210,14 +210,14 @@ export function MockStandModule({
 							disabled={pending.length === 0}
 							onClick={() => respond(true)}
 						>
-							Evaluate next request (mock)
+							Evaluate next request (Demo)
 						</button>
 						<button
 							type="button"
 							disabled={pending.length === 0}
 							onClick={() => respond(false)}
 						>
-							Reject next request (mock)
+							Reject next request (Demo)
 						</button>
 						<label>
 							Accepted modes awaiting reports ({acceptedModes.length})
@@ -234,7 +234,7 @@ export function MockStandModule({
 							disabled={acceptedModes.length === 0}
 							onClick={reportAcceptedMode}
 						>
-							Publish accepted mode report (mock)
+							Publish accepted mode report (Demo)
 						</button>
 						<label>
 							Accepted valves awaiting reports ({acceptedValves.length})
@@ -254,7 +254,7 @@ export function MockStandModule({
 							disabled={acceptedValves.length === 0}
 							onClick={reportAcceptedValve}
 						>
-							Publish accepted valve report (mock)
+							Publish accepted valve report (Demo)
 						</button>
 					</>
 				)}

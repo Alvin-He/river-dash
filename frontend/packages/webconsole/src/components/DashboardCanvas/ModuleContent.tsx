@@ -1,6 +1,6 @@
 import type { GdtTopicBinding as GdtTopicBindingConfig } from "../../data/gdt/gdtBinding";
 import { MODULE_KIND, type ModuleKind_t } from "../../layout/dashboardLayout";
-import type { StandSimulator } from "../../controller/simulators/MockStand";
+import type { DemoStandSimulator } from "../../controller/simulators/standSimulator";
 import type { OperatorEventReader } from "../../contracts/operatorEvents";
 import type { UIController } from "../../controller/UIController";
 import {
@@ -8,7 +8,7 @@ import {
 	type DashboardProviderKind_t,
 	type DashboardOrigin_t,
 } from "../../contracts/dashboardProvider";
-import { MockStandModule } from "../../modules/mock-stand/MockStandModule";
+import { DemoStandModule } from "../../modules/demo-stand/DemoStandModule";
 import { ModeControlsModule } from "../../modules/mode-controls/ModeControlsModule";
 import { OperatorEventsModule } from "../../modules/operator-events/OperatorEventsModule";
 import { PlaceholderModule } from "../../modules/placeholder";
@@ -31,7 +31,7 @@ interface ModuleContentProps {
 	provider: DashboardProviderKind_t;
 	readOnly: boolean;
 	controller?: UIController;
-	simulator?: StandSimulator;
+	simulator?: DemoStandSimulator;
 	eventLog: OperatorEventReader;
 	isAffected: boolean;
 	draggedBinding: GdtTopicBindingConfig | null;
@@ -142,7 +142,7 @@ function renderOperationalModule({
 				);
 			if (simulator && controller)
 				return (
-					<MockStandModule
+					<DemoStandModule
 						controller={controller}
 						simulator={simulator}
 						isAffected={isAffected}

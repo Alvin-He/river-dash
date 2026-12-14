@@ -65,7 +65,6 @@ This compact map covers the webconsole source. Domain tests live in each area's 
 src/
 ├── App.tsx, App.css              # Route selection and app styling
 ├── main.tsx, index.css           # React entry point and global styles
-├── api/configs.ts                # Unused example wrapper for the separate backend configs API
 ├── auth/
 │   ├── authApi.ts, useAuthentication.ts # Browser auth API and session state
 │   ├── AuthenticatedConsole.tsx  # Provider startup for an authenticated role
@@ -137,7 +136,7 @@ layout/
 
 ```text
 modules/
-├── mock-stand/MockStandModule.tsx + CSS       # Demo stand simulator controls
+├── demo-stand/DemoStandModule.tsx + CSS       # Demo stand simulator controls
 ├── mode-controls/ModeControlsModule.tsx + CSS # Mode, valve, and fire controls
 ├── operator-events/OperatorEventsModule.tsx  # Session event history
 ├── pid/
@@ -204,7 +203,7 @@ backend/src/
 └── run_dir.rs                  # Per-run log directory path
 ```
 
-The backend exposes login/setup/logout routes and protected config and WebSocket routes. SQLite stores account/session data and a separate `configs` API payload; the active dashboard named layouts, geometry, and module settings are browser-local. The config API wrapper at [`src/api/configs.ts`](../frontend/packages/webconsole/src/api/configs.ts) is currently unused by dashboard persistence. CORS and WebSocket origin checks are set when the router is built in [`main.rs`](../backend/src/main.rs).
+The backend exposes login/setup/logout routes and protected config and WebSocket routes. SQLite stores account/session data and a separate `configs` API payload; the active dashboard named layouts, geometry, and module settings are browser-local. The webconsole does not consume `/api/configs` for layout persistence. CORS and WebSocket origin checks are set when the router is built in [`main.rs`](../backend/src/main.rs).
 
 ## Runtime flow
 

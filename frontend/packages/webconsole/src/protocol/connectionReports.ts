@@ -7,9 +7,6 @@ import {
 	TopicOpenMode,
 } from "@river-dash/global-data-source/literals";
 
-export const STREAM_ALIVE_TOPIC = "nile_stand_stream_alive";
-export const COMMAND_ALIVE_TOPIC = "nile_stand_command_alive";
-
 /** Returns a current read-only U32 sample that can establish connectivity. */
 export function connectionReportSample(
 	topic: RemoteTopicState | undefined,

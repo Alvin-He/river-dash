@@ -29,6 +29,17 @@ async function openMenu(page: Page) {
 		.click();
 }
 
+/** Docks a popup while tolerating the browser closing it during the click. */
+async function dockPopup(popup: Page, title: string): Promise<void> {
+	try {
+		await popup
+			.getByRole("button", { name: `Dock ${title}`, exact: true })
+			.click();
+	} catch (error) {
+		if (!popup.isClosed()) throw error;
+	}
+}
+
 const labels = [
 	"Stand simulator",
 	"Telemetry overview",
@@ -74,7 +85,7 @@ test("operator can detach and dock every module without duplicating it", async (
 }) => {
 	await openDashboard(page, "operator", "/?telemetrySource=demo");
 	const panelTitles = [
-		"Mock stand simulator",
+		"Demo stand simulator",
 		"Telemetry overview 1",
 		"P&ID",
 		"Mode & valve control",
@@ -96,9 +107,7 @@ test("operator can detach and dock every module without duplicating it", async (
 		await expect(
 			page.getByRole("heading", { name: title, exact: true }),
 		).toHaveCount(0);
-		await popup
-			.getByRole("button", { name: `Dock ${title}`, exact: true })
-			.click();
+		await dockPopup(popup, title);
 		await expect(
 			page.getByRole("heading", { name: title, exact: true }),
 		).toBeVisible();

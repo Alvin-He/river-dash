@@ -4,7 +4,7 @@ import type {
 	TopicValues,
 	TopicWriter,
 	Unsubscribe,
-} from "./topics";
+} from "../topics";
 
 type Listener = (value: TopicValues[TopicName_t] | undefined) => void;
 

@@ -9,12 +9,13 @@ import { describe, expect, it } from "vitest";
 import {
 	NILE_COMMAND_TOPIC,
 	NILE_COMMAND_RESPONSE_TOPIC,
-} from "../../../config/nileTopics";
+} from "../../../protocol/nileTopics";
 import { createPendingCommandSource } from "../pendingCommandTracker";
 import {
 	parseCommandRequest,
 	terminalResponseId,
 } from "../../../protocol/commandMessages";
+import { GDT_VALVE_REPORTS } from "../../../protocol/gdtStandTopics";
 
 const request = (id: string, variant = 0, value: object = { int: 0 }) => [
 	{ str: id },
@@ -74,9 +75,9 @@ describe("pending command observation", () => {
 		const commands = new ADT();
 		commands
 			.associate(14, "Safe", U32.from(0)._unsafeUnwrap(), U32.TYPE)
-			.associate(27, "Valve_Ox_Run", action, Enum.TYPE)
-			.associate(2, "Valve_Fuel_Pressure", action, Enum.TYPE)
-			.associate(60, "Valve_Ox_Pressure", action, Enum.TYPE)
+			.associate(27, GDT_VALVE_REPORTS.OR, action, Enum.TYPE)
+			.associate(2, GDT_VALVE_REPORTS.FP, action, Enum.TYPE)
+			.associate(60, GDT_VALVE_REPORTS.OP, action, Enum.TYPE)
 			.associate(9, "Ping", new Message(""), Message.TYPE);
 		const declaration = new Group()
 			.add_value(new Message(""), "id", Message.TYPE)

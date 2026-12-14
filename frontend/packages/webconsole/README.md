@@ -14,7 +14,7 @@ npm run build -w @river-dash/webconsole
 npm run lint -w @river-dash/webconsole
 ```
 
-During development, `/login` provides a mock sign-in and `/dashboard` shows the console. The mock authentication behavior and its security limitations are documented in [AUTH_DEVELOPMENT.md](../../../docs/AUTH_DEVELOPMENT.md).
+During development, `/login` uses the browser authentication and gateway flow described in [AUTH_DEVELOPMENT.md](../../../docs/AUTH_DEVELOPMENT.md). Backend `/api/configs` routes are server-side configuration endpoints; named dashboard layouts are stored locally in the browser.
 
 ## Remote viewing
 

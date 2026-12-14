@@ -5,16 +5,16 @@ import {
 import {
 	NILE_COMMAND_TOPIC,
 	NILE_COMMAND_RESPONSE_TOPIC,
-} from "../../config/nileTopics";
+} from "../../protocol/nileTopics";
 import {
 	STREAM_ADDRESS_TOPIC,
 	COMMAND_ADDRESS_TOPIC,
 	LOG_TOPIC,
-} from "../connections/standConnectionTopics";
+} from "../../protocol/nileTopics";
 import {
 	STREAM_ALIVE_TOPIC,
 	COMMAND_ALIVE_TOPIC,
-} from "../../protocol/connectionReports";
+} from "../../protocol/nileTopics";
 
 // These are River Dash operational topics, not stand sensor declarations.
 const operationalTopics = new Set<string>([

@@ -6,7 +6,7 @@ implementing drag/resize behavior or duplicating the standard visual shell.
 
 ## Current modules
 
-- `mock-stand/` — Demo-only simulator controls for mock command responses and
+- `demo-stand/` — Demo-only simulator controls for simulated command responses and
   stand reports. It never sends commands to stand hardware.
 - `mode-controls/` — operator requests for mode, valve, and Fire operations.
   Displayed state follows received reports; acceptance is not physical feedback.

@@ -5,7 +5,7 @@ import {
 import {
 	NILE_COMMAND_TOPIC,
 	NILE_COMMAND_RESPONSE_TOPIC,
-} from "../../config/nileTopics";
+} from "../../protocol/nileTopics";
 import {
 	parseCommandRequest,
 	terminalResponseId,

@@ -8,7 +8,7 @@ import { Message } from "@river-dash/global-data-source/types";
 import {
 	STREAM_ADDRESS_TOPIC,
 	COMMAND_ADDRESS_TOPIC,
-} from "./standConnectionTopics";
+} from "../../protocol/nileTopics";
 
 type AddressTopic = typeof STREAM_ADDRESS_TOPIC | typeof COMMAND_ADDRESS_TOPIC;
 

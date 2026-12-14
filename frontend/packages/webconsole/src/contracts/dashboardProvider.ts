@@ -11,6 +11,7 @@ export type DashboardProviderKind_t =
 export const DASHBOARD_ORIGIN = {
 	Live: "live",
 	Demo: "demo",
+	/** Reserved origin; replay behavior is not implemented. */
 	Replay: "replay",
 } as const;
 

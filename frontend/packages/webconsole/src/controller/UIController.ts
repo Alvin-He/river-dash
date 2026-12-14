@@ -8,7 +8,7 @@ import {
 	COMMAND_STATUS,
 	OPERATING_MODE,
 	VALVE_TARGET,
-	type MockCommandResponse,
+	type DemoCommandResponse,
 	type CommandActivityStatus_t,
 	type CommandStatus_t,
 	type OperatingMode_t,
@@ -354,7 +354,7 @@ export class TopicUIController implements UIController {
 		this.events.record(
 			EVENT_KIND.Request,
 			this.provider === DASHBOARD_PROVIDER_KIND.Demo
-				? `Mock Fire timing request: burn=${timing.burn_time_micros}µs, ignition offset=${timing.ignition_offset_micros}µs, propellant offset=${timing.propellants_offset_micros}µs (no hardware)`
+				? `Demo Fire timing request: burn=${timing.burn_time_micros}µs, ignition offset=${timing.ignition_offset_micros}µs, propellant offset=${timing.propellants_offset_micros}µs (no hardware)`
 				: `Live Fire command requested: burn=${timing.burn_time_micros}µs, ignition offset=${timing.ignition_offset_micros}µs, propellant offset=${timing.propellants_offset_micros}µs`,
 			EVENT_SEVERITY.Info,
 			id,
@@ -493,7 +493,7 @@ export class TopicUIController implements UIController {
 	}
 
 	/** Handles record response. */
-	private recordResponse(response: MockCommandResponse): void {
+	private recordResponse(response: DemoCommandResponse): void {
 		const activity = this.pending.get(response.id);
 		if (activity) {
 			if (response.accepted) {

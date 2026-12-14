@@ -4,6 +4,7 @@ import {
 	ADT,
 	Message,
 } from "@river-dash/global-data-source/types";
+import { GDT_VALVE_REPORTS } from "./gdtStandTopics";
 
 /** A command request decoded from the NILE wire representation. */
 export interface PendingCommand {
@@ -42,22 +43,29 @@ export function uniqueVariant(declaration: ADT | Enum, name: string) {
 
 /** Detects incomplete legacy declarations for the paired pressure commands. */
 export function ambiguousPressureCommand(command: ADT, name: string): boolean {
-	const pressureNames = ["Valve_Fuel_Pressure", "Valve_Ox_Pressure"];
+	const pressureNames: readonly string[] = [
+		GDT_VALVE_REPORTS.FP,
+		GDT_VALVE_REPORTS.OP,
+	];
 	return (
 		pressureNames.includes(name) &&
 		pressureNames.some((label) => !uniqueVariant(command, label))
 	);
 }
 
-const commandLabels = new Map([
-	["Valve_Fuel_Pressure", "Fuel pressure"],
-	["Valve_Fuel_Run", "Fuel run"],
-	["Valve_Fuel_Vent", "Fuel vent"],
-	["Valve_Ox_Fill", "Oxidizer fill"],
-	["Valve_Ox_Pressure", "Oxidizer pressure"],
-	["Valve_Ox_Run", "Oxidizer run"],
-	["Valve_Ox_Vent", "Oxidizer vent"],
-]);
+/** Formats known valve wire names without maintaining a second label table. */
+function commandLabel(name: string): string {
+	const valveTopic = Object.values(GDT_VALVE_REPORTS).some(
+		(topic) => topic === name,
+	);
+	if (!valveTopic) return name;
+	return name
+		.replace(/^Valve_Ox_/, "Oxidizer ")
+		.replace(/^Valve_Fuel_/, "Fuel ")
+		.replaceAll("_", " ")
+		.toLowerCase()
+		.replace(/^(.)/, (letter) => letter.toUpperCase());
+}
 
 /** Reads a named field from a decoded GDT wire object. */
 function field(value: unknown, key: string): unknown {
@@ -90,7 +98,7 @@ export function parseCommandRequest(
 		ambiguousPressureCommand(command, declared.name)
 	)
 		return { id, label: `Ambiguous command variant ${variant}` };
-	const name = commandLabels.get(declared.name) ?? declared.name;
+	const name = commandLabel(declared.name);
 	const action = field(field(data[1], "value"), "variant");
 	const actionName =
 		declared.value instanceof Enum && typeof action === "number"

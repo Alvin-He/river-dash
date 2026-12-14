@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-/** These browser tests act on visible controls, not React state or mock internals. */
+/** These browser tests act on visible controls, not React state or simulator internals. */
 test.beforeEach(async ({ page }) => {
 	await page.goto("/controller-test.html");
 });
@@ -26,12 +26,12 @@ test("operator sees sent, acknowledged, and then separately reported valve statu
 	).toBeVisible();
 
 	await simulator
-		.getByRole("button", { name: "Evaluate next request (mock)" })
+		.getByRole("button", { name: "Evaluate next request (Demo)" })
 		.click();
 	await expect(controls.getByRole("status")).toContainText(
 		"Valve OF OPEN: accepted",
 	);
-	// The mock acceptance alone must not change the reported valve position.
+	// Demo acceptance alone must not change the reported valve position.
 	await expect(
 		controls
 			.getByText("Reported:", { exact: false })
@@ -39,7 +39,7 @@ test("operator sees sent, acknowledged, and then separately reported valve statu
 	).toBeVisible();
 
 	await simulator
-		.getByRole("button", { name: "Publish accepted valve report (mock)" })
+		.getByRole("button", { name: "Publish accepted valve report (Demo)" })
 		.click();
 	await expect(controls.getByRole("status")).toContainText(
 		"Valve OF OPEN: matching state report",
@@ -72,16 +72,17 @@ test("operator cannot manually operate valves in SAFE and sees a rejected reques
 	).toHaveCount(0);
 
 	await controls.getByRole("button", { name: /Checkout\s+Available/ }).click();
+	await controls
+		.getByRole("button", { name: /Open Oxidizer fill; Available/ })
+		.click();
 	await simulator
-		.getByRole("button", { name: "Reject next request (mock)" })
+		.getByRole("button", { name: "Reject next request (Demo)" })
 		.click();
 	await expect(controls.getByRole("status")).toContainText(
-		"Mode CHECKOUT: rejected",
+		"Valve OF OPEN: rejected",
 	);
 	await expect(
-		controls.getByText(
-			"Manual valve controls unavailable in this reported mode.",
-		),
+		controls.getByRole("button", { name: /Open Oxidizer fill; Available/ }),
 	).toBeVisible();
 });
 

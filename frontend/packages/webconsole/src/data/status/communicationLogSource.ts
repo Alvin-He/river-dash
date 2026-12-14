@@ -9,12 +9,12 @@ import { EVENT_KIND, EVENT_SEVERITY } from "../../config/eventEnums";
 import {
 	NILE_COMMAND_TOPIC,
 	NILE_COMMAND_RESPONSE_TOPIC,
-} from "../../config/nileTopics";
+} from "../../protocol/nileTopics";
 import {
 	parseCommandRequest,
 	parseCommandResponse,
 } from "../../protocol/commandMessages";
-import { LOG_TOPIC } from "../connections/standConnectionTopics";
+import { LOG_TOPIC } from "../../protocol/nileTopics";
 import { messageString, parseNileLog } from "../commands/nileMessages";
 
 /** Handles sample. */

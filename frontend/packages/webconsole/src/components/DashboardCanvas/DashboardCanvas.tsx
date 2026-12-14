@@ -28,7 +28,7 @@ import { ModuleWindow } from "../ModuleWindow/ModuleWindow";
 import { MODULE_WINDOW_SOURCE } from "../ModuleWindow/moduleWindowSource";
 import { FloatingModule } from "../FloatingModule";
 import type { UIController } from "../../controller/UIController";
-import type { StandSimulator } from "../../controller/simulators/MockStand";
+import type { DemoStandSimulator } from "../../controller/simulators/standSimulator";
 import type { OperatorEventReader } from "../../contracts/operatorEvents";
 import { type TelemetryModuleHandle } from "../../modules/telemetry";
 import { TELEMETRY_SETTINGS_KEY } from "../../modules/telemetry/telemetrySettings";
@@ -62,7 +62,7 @@ interface DashboardCanvasProps {
 	resetSequence: number;
 	onModulesChange?: (modules: ManagedModule[]) => void;
 	controller?: UIController;
-	simulator?: StandSimulator;
+	simulator?: DemoStandSimulator;
 	eventLog: OperatorEventReader;
 	origin: DashboardOrigin_t;
 	layoutScope: LayoutScope_t;

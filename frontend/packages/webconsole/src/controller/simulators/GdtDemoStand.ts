@@ -17,8 +17,8 @@ import {
 import {
 	NILE_COMMAND_TOPIC,
 	NILE_COMMAND_RESPONSE_TOPIC,
-} from "../../config/nileTopics";
-import { canRequestValve } from "../modeRules";
+} from "../../protocol/nileTopics";
+import { canRequestValve, evaluateModeTransition } from "../modeRules";
 import {
 	GDT_COMMAND_VARIANT,
 	GDT_STAND_TOPICS,
@@ -29,12 +29,13 @@ import {
 } from "../../protocol/gdtStandTopics";
 import type { FireTiming } from "../fireTiming";
 import { validateFireTiming } from "../fireTiming";
+import { DEMO_STAND_AUTO_PROCESS_DEFAULT } from "../../config/demoStand";
 import type {
-	AcceptedMockMode,
-	AcceptedMockValve,
-	PendingMockRequest,
-	StandSimulator,
-} from "./MockStand";
+	DemoStandAcceptedMode,
+	DemoStandAcceptedValve,
+	DemoStandPendingRequest,
+	DemoStandSimulator,
+} from "./standSimulator";
 import {
 	OPERATING_MODE,
 	VALVES,
@@ -45,10 +46,10 @@ import {
 	type OperatingMode_t,
 	type ValveId_t,
 	type ValveState_t,
-	type MockCommandResponse,
+	type DemoCommandResponse,
 	type Unsubscribe,
 } from "../topics";
-import { MOCK_STAND_AUTO_STEP_DELAY_MS } from "./mockStandConstants";
+import { DEMO_STAND_AUTO_STEP_DELAY_MS } from "../../config/demoStand";
 
 const VALVE_BY_COMMAND = new Map<GdtValveCommandVariant_t, ValveId_t>(
 	Object.entries(GDT_VALVE_COMMAND_VARIANT).map(([id, variant]) => [
@@ -112,15 +113,15 @@ function numberAt(values: unknown[], index: number): number | undefined {
 }
 
 /** Simulates the backend command/report topics locally inside GDT. */
-export class GdtDemoStand implements StandSimulator {
+export class GdtDemoStand implements DemoStandSimulator {
 	private readonly table: GlobalDataTable<Transport>;
 	private readonly commandReader: TopicRead<Any>;
 	private readonly modeWriter: TopicRW<Any>;
 	private readonly responseWriter: TopicRW<Any>;
 	private readonly valveWriters: Record<ValveId_t, TopicRW<Any>>;
-	private readonly requests: PendingMockRequest[] = [];
-	private readonly acceptedModes: AcceptedMockMode[] = [];
-	private readonly acceptedValves: AcceptedMockValve[] = [];
+	private readonly requests: DemoStandPendingRequest[] = [];
+	private readonly acceptedModes: DemoStandAcceptedMode[] = [];
+	private readonly acceptedValves: DemoStandAcceptedValve[] = [];
 	private readonly seenIds = new Set<string>();
 	private readonly queueListeners = new Set<() => void>();
 	/** Handles command. */
@@ -130,7 +131,10 @@ export class GdtDemoStand implements StandSimulator {
 	private disposed = false;
 
 	/** Initializes the instance. */
-	constructor(table: GlobalDataTable<Transport>, autoProcess = true) {
+	constructor(
+		table: GlobalDataTable<Transport>,
+		autoProcess = DEMO_STAND_AUTO_PROCESS_DEFAULT,
+	) {
 		this.table = table;
 		this.commandReader = table
 			.get_topic(NILE_COMMAND_TOPIC, TopicOpenMode.Read)
@@ -193,31 +197,27 @@ export class GdtDemoStand implements StandSimulator {
 			writer.write_data(enumValue(Object.values(VALVE_REPORT_NAME), -1));
 	}
 	/** Returns pending requests. */
-	getPendingRequests(): readonly PendingMockRequest[] {
+	getPendingRequests(): readonly DemoStandPendingRequest[] {
 		return [...this.requests];
 	}
 	/** Returns accepted mode reports. */
-	getAcceptedModeReports(): readonly AcceptedMockMode[] {
+	getAcceptedModeReports(): readonly DemoStandAcceptedMode[] {
 		return [...this.acceptedModes];
 	}
 	/** Returns accepted valve reports. */
-	getAcceptedValveReports(): readonly AcceptedMockValve[] {
+	getAcceptedValveReports(): readonly DemoStandAcceptedValve[] {
 		return [...this.acceptedValves];
 	}
-	/** Subscribes to to queue. */
+	/** Subscribes to queue changes and immediately emits the current snapshot. */
 	subscribeToQueue(listener: () => void): Unsubscribe {
 		this.queueListeners.add(listener);
 		listener();
 		return () => this.queueListeners.delete(listener);
 	}
 
-	/** Respond to pending. */
-	respondToPending(shouldAccept: boolean): MockCommandResponse | null {
-		const index = this.requests.findIndex(
-			(request) =>
-				request.kind === COMMAND_KIND.Mode &&
-				request.mode === OPERATING_MODE.Safe,
-		);
+	/** Resolves one queued request without publishing its later simulated report. */
+	respondToPending(shouldAccept: boolean): DemoCommandResponse | null {
+		const index = this.nextRequestIndex();
 		const [command] = this.requests.splice(index >= 0 ? index : 0, 1);
 		if (!command) return null;
 		const reason = shouldAccept
@@ -229,10 +229,17 @@ export class GdtDemoStand implements StandSimulator {
 			accepted,
 			message: accepted
 				? command.kind === COMMAND_KIND.Fire
-					? "Mock Fire request acknowledged; NO firing sequence executed"
-					: `Mock accepted ${this.describe(command)}; no hardware action performed`
-				: `Mock rejected ${this.describe(command)}: ${reason}`,
+					? "Demo Fire request acknowledged; NO firing sequence executed"
+					: `Demo accepted ${this.describe(command)}; no hardware action performed`
+				: `Demo rejected ${this.describe(command)}: ${reason}`,
 		};
+		if (
+			accepted &&
+			command.kind === COMMAND_KIND.Mode &&
+			command.mode === OPERATING_MODE.Safe &&
+			this.autoProcessing
+		)
+			this.cancelSupersededBySafe();
 		if (accepted && command.kind === COMMAND_KIND.Mode)
 			this.acceptedModes.push({ id: command.id, mode: command.mode });
 		if (accepted && command.kind === COMMAND_KIND.Valve)
@@ -247,14 +254,14 @@ export class GdtDemoStand implements StandSimulator {
 	}
 
 	/** Publish accepted mode report. */
-	publishAcceptedModeReport(): AcceptedMockMode | null {
+	publishAcceptedModeReport(): DemoStandAcceptedMode | null {
 		const accepted = this.acceptedModes.shift();
 		if (accepted) this.reportMode(accepted.mode);
 		this.notifyQueue();
 		return accepted ?? null;
 	}
 	/** Publish accepted valve report. */
-	publishAcceptedValveReport(): AcceptedMockValve | null {
+	publishAcceptedValveReport(): DemoStandAcceptedValve | null {
 		const accepted = this.acceptedValves.shift();
 		if (accepted) this.reportValve(accepted.valve, accepted.target);
 		this.notifyQueue();
@@ -275,20 +282,21 @@ export class GdtDemoStand implements StandSimulator {
 	/** Receive command. */
 	private receiveCommand(): void {
 		const fields = groupValues(this.commandReader.read_data());
-		if (!fields || fields.length !== 2) return;
+		if (!fields || fields.length === 0) return;
 		const id = primitive(fields[0]);
-		const command = fields[1];
-		if (
-			typeof id !== "string" ||
-			!id ||
-			this.seenIds.has(id) ||
-			!(command instanceof ADT)
-		)
-			return;
+		if (typeof id !== "string" || !id || this.seenIds.has(id)) return;
 		this.seenIds.add(id);
+		if (fields.length !== 2 || !(fields[1] instanceof ADT)) {
+			this.publishResponse(id, 400, "Unrecognized demo command payload");
+			return;
+		}
+		const command = fields[1];
 		const active = command.get_active();
-		if (!active) return;
-		let request: PendingMockRequest | undefined;
+		if (!active) {
+			this.publishResponse(id, 400, "Unrecognized demo command payload");
+			return;
+		}
+		let request: DemoStandPendingRequest | undefined;
 		if (active.discriminant === GDT_COMMAND_VARIANT.Safe)
 			request = { kind: COMMAND_KIND.Mode, id, mode: OPERATING_MODE.Safe };
 		else if (
@@ -354,7 +362,7 @@ export class GdtDemoStand implements StandSimulator {
 	}
 
 	/** Handles rejection reason. */
-	private rejectionReason(command: PendingMockRequest): string | null {
+	private rejectionReason(command: DemoStandPendingRequest): string | null {
 		const modeTopic = this.table.get_topic(
 			GDT_STAND_TOPICS.operatorMode,
 			TopicOpenMode.Read,
@@ -362,10 +370,16 @@ export class GdtDemoStand implements StandSimulator {
 		const mode = modeTopic.isOk()
 			? modeFromTopic(modeTopic._unsafeUnwrap().read_data())
 			: null;
-		if (command.kind === COMMAND_KIND.Mode) return null;
+		if (command.kind === COMMAND_KIND.Mode) {
+			const valveStates = Object.fromEntries(
+				VALVES.map(({ id }) => [id, this.valveState(id)]),
+			) as Record<ValveId_t, ValveState_t>;
+			const result = evaluateModeTransition(mode, command.mode, valveStates);
+			return result.eligible ? null : result.reasons.join("; ");
+		}
 		if (command.kind === COMMAND_KIND.Fire) {
 			if (mode !== OPERATING_MODE.PressurizationFire)
-				return `Mock Fire request unavailable in reported mode ${mode ?? VALVE_STATE.Unknown}`;
+				return `Fire request unavailable in reported mode ${mode ?? VALVE_STATE.Unknown}`;
 			const errors = validateFireTiming(command as FireTiming);
 			return errors.length > 0 ? errors.join("; ") : null;
 		}
@@ -388,7 +402,7 @@ export class GdtDemoStand implements StandSimulator {
 		return enumValue(operatingModes, operatingModes.indexOf(mode));
 	}
 	/** Handles describe. */
-	private describe(command: PendingMockRequest): string {
+	private describe(command: DemoStandPendingRequest): string {
 		if (command.kind === COMMAND_KIND.Mode) return `mode ${command.mode}`;
 		if (command.kind === COMMAND_KIND.Valve)
 			return `valve ${command.valve} ${command.target}`;
@@ -413,10 +427,58 @@ export class GdtDemoStand implements StandSimulator {
 		this.autoTimer = setTimeout(() => {
 			this.autoTimer = null;
 			if (this.disposed || !this.autoProcessing) return;
-			if (this.requests.length > 0) this.respondToPending(true);
+			if (this.hasSafeRequest()) this.respondToPending(true);
 			else if (this.acceptedModes.length > 0) this.publishAcceptedModeReport();
-			else this.publishAcceptedValveReport();
+			else if (this.acceptedValves.length > 0)
+				this.publishAcceptedValveReport();
+			else if (this.requests.length > 0) this.respondToPending(true);
 			this.scheduleAutoStep();
-		}, MOCK_STAND_AUTO_STEP_DELAY_MS);
+		}, DEMO_STAND_AUTO_STEP_DELAY_MS);
+	}
+
+	/** Selects SAFE first while preserving arrival order for other requests. */
+	private nextRequestIndex(): number {
+		const safeIndex = this.requests.findIndex(
+			(request) =>
+				request.kind === COMMAND_KIND.Mode &&
+				request.mode === OPERATING_MODE.Safe,
+		);
+		return safeIndex >= 0 ? safeIndex : this.requests.length > 0 ? 0 : -1;
+	}
+
+	/** Reports whether SAFE is waiting so auto-processing gives it priority. */
+	private hasSafeRequest(): boolean {
+		return this.requests.some(
+			(request) =>
+				request.kind === COMMAND_KIND.Mode &&
+				request.mode === OPERATING_MODE.Safe,
+		);
+	}
+
+	/** Automatic SAFE supersedes older queued/accepted work so stale reports cannot follow it. */
+	private cancelSupersededBySafe(): void {
+		const canceled = [...this.requests];
+		this.requests.length = 0;
+		this.acceptedModes.length = 0;
+		this.acceptedValves.length = 0;
+		for (const request of canceled) {
+			this.publishResponse(request.id, 400, "Demo request superseded by SAFE");
+		}
+	}
+
+	/** Decodes one current valve report, treating absent/unknown values conservatively. */
+	private valveState(id: ValveId_t): ValveState_t {
+		const topic = this.table.get_topic(
+			GDT_VALVE_REPORTS[id],
+			TopicOpenMode.Read,
+		);
+		if (!topic.isOk()) return VALVE_STATE.Unknown;
+		const report = topic._unsafeUnwrap().read_data();
+		if (report instanceof Enum) {
+			const active = report.get_active()?.discriminant;
+			if (active === GDT_VALVE_TARGET_VARIANT.Open) return VALVE_STATE.Open;
+			if (active === GDT_VALVE_TARGET_VARIANT.Closed) return VALVE_STATE.Closed;
+		}
+		return VALVE_STATE.Unknown;
 	}
 }

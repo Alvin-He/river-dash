@@ -18,7 +18,12 @@ import { Temporal } from "temporal-polyfill";
 import {
 	NILE_COMMAND_TOPIC,
 	NILE_COMMAND_RESPONSE_TOPIC,
-} from "../../config/nileTopics";
+	NILE_VALVE_REPORT_TOPICS,
+} from "../../protocol/nileTopics";
+import {
+	DEMO_TELEMETRY_PERIOD_MS,
+	DEMO_TELEMETRY_SEED,
+} from "../../config/demoStand";
 import {
 	GDT_STAND_TOPICS,
 	GDT_VALVE_REPORTS,
@@ -34,10 +39,6 @@ import {
 	GDT_VALVE_COMMAND_VARIANT,
 	GDT_VALVE_TARGET_VARIANT,
 } from "../../protocol/gdtStandTopics";
-
-/** Stable demo sequence seed. Change explicitly when a different demo is desired. */
-export const DEMO_TELEMETRY_SEED = 238271;
-export const DEMO_TELEMETRY_PERIOD_MS = 500;
 
 const FEEDS = [
 	{
@@ -143,43 +144,43 @@ function demoCommandSeed(): Group {
 	);
 	command.associate(
 		GDT_VALVE_COMMAND_VARIANT.FP,
-		"Valve_Fuel_Pressure",
+		NILE_VALVE_REPORT_TOPICS.FP,
 		valve,
 		DataTypes.Enum,
 	);
 	command.associate(
 		GDT_VALVE_COMMAND_VARIANT.FR,
-		"Valve_Fuel_Run",
+		NILE_VALVE_REPORT_TOPICS.FR,
 		valve,
 		DataTypes.Enum,
 	);
 	command.associate(
 		GDT_VALVE_COMMAND_VARIANT.FV,
-		"Valve_Fuel_Vent",
+		NILE_VALVE_REPORT_TOPICS.FV,
 		valve,
 		DataTypes.Enum,
 	);
 	command.associate(
 		GDT_VALVE_COMMAND_VARIANT.OF,
-		"Valve_Ox_Fill",
+		NILE_VALVE_REPORT_TOPICS.OF,
 		valve,
 		DataTypes.Enum,
 	);
 	command.associate(
 		GDT_VALVE_COMMAND_VARIANT.OP,
-		"Valve_Ox_Pressure",
+		NILE_VALVE_REPORT_TOPICS.OP,
 		valve,
 		DataTypes.Enum,
 	);
 	command.associate(
 		GDT_VALVE_COMMAND_VARIANT.OR,
-		"Valve_Ox_Run",
+		NILE_VALVE_REPORT_TOPICS.OR,
 		valve,
 		DataTypes.Enum,
 	);
 	command.associate(
 		GDT_VALVE_COMMAND_VARIANT.OV,
-		"Valve_Ox_Vent",
+		NILE_VALVE_REPORT_TOPICS.OV,
 		valve,
 		DataTypes.Enum,
 	);

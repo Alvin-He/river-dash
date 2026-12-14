@@ -12,7 +12,7 @@ import { createGdtStandController } from "./gdtStandController";
 import { GdtDemoStand } from "./simulators/GdtDemoStand";
 import { OperatorEventLog } from "./OperatorEventLog";
 import type { OperatorEventReader } from "../contracts/operatorEvents";
-import type { StandSimulator } from "./simulators/MockStand";
+import type { DemoStandSimulator } from "./simulators/standSimulator";
 import type { UIController } from "./UIController";
 import { ACCESS_ROLE } from "../auth/accessRole";
 import {
@@ -48,7 +48,7 @@ export type StandProvider = ProviderBase &
 				readonly kind: typeof DASHBOARD_PROVIDER_KIND.Demo;
 				readonly origin: typeof DASHBOARD_ORIGIN.Demo;
 				readonly controller: UIController;
-				readonly simulator: StandSimulator;
+				readonly simulator: DemoStandSimulator;
 		  }
 	);
 

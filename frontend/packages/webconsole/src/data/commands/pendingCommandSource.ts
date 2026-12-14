@@ -1,16 +1,16 @@
 import { GDT, type GlobalDataTable } from "@river-dash/global-data-source";
 import type { Transport } from "@river-dash/global-data-source/network_stream";
-import { subscribeToGdtTopic } from "@river-dash/global-data-source/topic_subscription";
 import {
 	NILE_COMMAND_TOPIC,
 	NILE_COMMAND_RESPONSE_TOPIC,
-} from "../../config/nileTopics";
+} from "../../protocol/nileTopics";
 import {
 	createPendingCommandSource,
 	type PendingCommandTopicState,
 } from "./pendingCommandTracker";
+import { getGdtBindingHub, type GdtBindingHub } from "../gdt/gdtBindingHub";
 
-/** Serializes update. */
+/** Serializes a GDT update into the wire-compatible shape used by decoders. */
 function serializeUpdate(data: unknown): unknown {
 	if (data === null || typeof data !== "object") return data;
 	const serialize = (data as { network_serialize_update?: unknown })
@@ -21,6 +21,7 @@ function serializeUpdate(data: unknown): unknown {
 /** Observe pending requests from the shared GDT topics in either provider. */
 export function createGdtPendingCommandSource(
 	table: GlobalDataTable<Transport> = GDT,
+	hub: GdtBindingHub = getGdtBindingHub(table),
 ) {
 	const states = new Map<string, PendingCommandTopicState>();
 	return createPendingCommandSource(
@@ -30,23 +31,19 @@ export function createGdtPendingCommandSource(
 				NILE_COMMAND_TOPIC,
 				NILE_COMMAND_RESPONSE_TOPIC,
 			].map((name) =>
-				subscribeToGdtTopic(
-					name,
-					(state) => {
-						if (state.status === "missing" || state.status === "disconnected") {
-							states.delete(name);
-						} else if (state.status === "declared") {
-							states.set(name, { info: state.info });
-						} else {
-							states.set(name, {
-								info: state.info,
-								sample: { data: serializeUpdate(state.data) },
-							});
-						}
-						refresh();
-					},
-					table,
-				),
+				hub.subscribeTopic(name, (state) => {
+					if (state.status === "missing" || state.status === "disconnected") {
+						states.delete(name);
+					} else if (state.status === "declared") {
+						states.set(name, { info: state.info });
+					} else {
+						states.set(name, {
+							info: state.info,
+							sample: { data: serializeUpdate(state.data) },
+						});
+					}
+					refresh();
+				}),
 			);
 			return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
 		},

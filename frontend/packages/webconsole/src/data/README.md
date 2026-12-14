@@ -6,7 +6,12 @@ observed command and connection state into UI-facing contracts.
 - [`gdt/`](./gdt/) contains GDT binding validation, the shared topic/binding
   registry, telemetry topic declarations, field types, and the local Demo
   topic provider.
-- [`commands/`](./commands/) contains pending-command tracking.
+- [`commands/`](./commands/) contains pending-command tracking. The GDT-backed
+  observer uses `GdtBindingHub.subscribeTopic`, sharing lifecycle ownership
+  with other consumers of the same table/topic.
+- [`../protocol/nileTopics.ts`](../protocol/nileTopics.ts) is the canonical
+  source for NILE/GDT wire topic names; status decoders remain in focused
+  protocol modules.
 - [`telemetry/`](./telemetry/) contains provider origin labels and receipt-age
   formatting.
 - [`connections/`](./connections/) contains stand connection topics and request

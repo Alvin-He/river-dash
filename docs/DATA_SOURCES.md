@@ -16,6 +16,10 @@ transport still honors the internal `experimentalStream=0` URL marker to
 explicitly disable its live socket; this is not a supported way to select Demo
 data or configure a stand endpoint.
 
+Pending-command observation uses the table-scoped binding hub as well. The hub
+remains limited to shared topic and binding consumers; status, controller,
+command, and catalog lifecycle owners retain their current scopes.
+
 ```text
 StandProvider (live or demo)
   ├─ origin metadata ─ DashboardCanvas / module labels
@@ -32,10 +36,13 @@ Source paths below are relative to `frontend/packages/webconsole/src/`:
 | `contracts/dashboardProvider.ts`                 | Provider modes and display origins.                                          |
 | `contracts/valveIds.ts`                          | Stable valve identifiers shared by protocol and controller code.             |
 | `protocol/commandMessages.ts`                    | Shared NILE command declaration and message decoding.                        |
-| `protocol/connectionReports.ts`                  | Live/command Alive topic names and connection-report decoding.               |
+| `protocol/nileTopics.ts`                         | Canonical NILE/GDT wire topic names, including valve report topics.          |
+| `protocol/connectionReports.ts`                  | Connection-report sample validation and payload decoding.                    |
 | `protocol/gdtStandTopics.ts`                     | Stand GDT topic names and command variant declarations.                      |
 | `protocol/gdtStandValues.ts`                     | Operating-mode and valve-report wire enums.                                  |
 | `controller/standProvider.ts`                    | Selects Live or Demo, supplies origin metadata, and owns provider resources. |
+| `controller/simulators/GdtDemoStand.ts`          | The only runtime Demo simulator; publishes distinct responses and reports. |
+| `config/demoStand.ts`                            | Demo processing default, step delay, and deterministic telemetry settings. |
 | `data/gdt/gdtBindingHub.ts`                      | Shares topic subscriptions and batches binding results per update.           |
 | `data/gdt/gdtBinding.ts`                         | Validates schemas and resolves nested field paths and scalar values.         |
 | `data/gdt/gdtFieldTypes.ts`                      | Shared GDT field kinds and display-name helper.                              |
@@ -89,7 +96,10 @@ metadata, so units are left blank rather than inferred from names.
 
 ## Demo behavior
 
-Demo initializes local stand-control topics and four seeded telemetry topics
+`GdtDemoStand` is the only runtime Demo simulator. Request acceptance and later
+simulated reports are separate GDT updates, and the manual Demo panel can
+inject or clear simulated reports. Demo data is software-generated and is not
+hardware evidence. Demo initializes local stand-control topics and four seeded telemetry topics
 (`Demo/ChamberPressure`, `Demo/FuelPressure`, `Demo/OxidizerPressure`, and
 `Demo/Temperature`). It updates those values every 500 ms. The source is local
 to the browser and does not send commands or telemetry to hardware. Telemetry

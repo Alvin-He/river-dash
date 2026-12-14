@@ -18,10 +18,12 @@ import {
 	STREAM_ADDRESS_TOPIC,
 	COMMAND_ADDRESS_TOPIC,
 	LOG_TOPIC,
-} from "../connections/standConnectionTopics";
+} from "../../protocol/nileTopics";
 import {
 	STREAM_ALIVE_TOPIC,
 	COMMAND_ALIVE_TOPIC,
+} from "../../protocol/nileTopics";
+import {
 	connectionReportSample,
 	parseConnectionReport,
 } from "../../protocol/connectionReports";

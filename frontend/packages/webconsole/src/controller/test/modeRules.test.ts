@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MockTopicStore } from "../MockTopicStore";
+import { MockTopicStore } from "../testing/MockTopicStore";
 import { OperatorEventLog } from "../OperatorEventLog";
 import { TopicUIController } from "../UIController";
 import { evaluateModeTransition } from "../modeRules";

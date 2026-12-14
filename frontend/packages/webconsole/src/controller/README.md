@@ -13,23 +13,24 @@ interlock.
 
 ## Structure
 
-| Component               | Responsibility                                                             |
-| ----------------------- | -------------------------------------------------------------------------- |
-| `topics.ts`             | Typed UI-level request and report values.                                  |
-| `valves.ts`             | NILE's seven two-character valve handles and descriptive groups.           |
-| `modeRules.ts`          | Pure, advisory mode transition checks and manual valve permissions.        |
-| `fireTiming.ts`         | Field definitions and input validation for Fire requests.                  |
-| `UIController.ts`       | Frontend API for reports, requests, lifecycle status, and event recording. |
-| `MockTopicStore.ts`     | In-memory topic snapshots used by controller unit tests.                   |
-| `simulators/`           | Browser-side stand simulators; see its README for implementation roles.    |
-| `standProvider.ts`      | Role-specific provider construction and disposal.                          |
-| `gdtStandController.ts` | Maps the shared controls to live or local GDT topics.                      |
-| `OperatorEventLog.ts`   | Bounded, session-only records of requests, responses and reports.          |
-| `useStandMode.ts`       | React subscription wrapper for reported mode changes.                      |
+| Component                   | Responsibility                                                             |
+| --------------------------- | -------------------------------------------------------------------------- |
+| `topics.ts`                 | Typed UI-level request and report values.                                  |
+| `valves.ts`                 | NILE's seven two-character valve handles and descriptive groups.           |
+| `modeRules.ts`              | Pure, advisory mode transition checks and manual valve permissions.        |
+| `fireTiming.ts`             | Field definitions and input validation for Fire requests.                  |
+| `UIController.ts`           | Frontend API for reports, requests, lifecycle status, and event recording. |
+| `testing/MockTopicStore.ts` | In-memory topic snapshots used by controller unit tests.                   |
+| `simulators/`               | Browser-side stand simulators; see its README for implementation roles.    |
+| `standProvider.ts`          | Role-specific provider construction and disposal.                          |
+| `gdtStandController.ts`     | Maps the shared controls to live or local GDT topics.                      |
+| `OperatorEventLog.ts`       | Bounded, session-only records of requests, responses and reports.          |
+| `useStandMode.ts`           | React subscription wrapper for reported mode changes.                      |
 
 React modules consume the `UIController` interface. In demo mode, the simulator
 reads backend-shaped command updates from GDT and writes response and valve
-report updates back to GDT.
+report updates back to GDT. Acceptance and later simulated report publication
+remain separate observable updates.
 
 ## Mode policy
 

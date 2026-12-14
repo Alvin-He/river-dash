@@ -79,11 +79,8 @@ export type ValveCommand = {
 };
 export type ModeCommand = { id: string; mode: OperatingMode_t };
 export type FireCommand = { id: string } & FireTiming;
-/**
- * Browser-only acknowledgment shape. This is NOT nile-common's wire-level
- * CommandResponse, which uses CommandResponseKind and command-type IDs.
- */
-export type MockCommandResponse = {
+/** Browser projection of terminal responses; it is not a NILE wire message. */
+export type DemoCommandResponse = {
 	id: string;
 	accepted: boolean;
 	message: string;
@@ -94,7 +91,7 @@ export type TopicValues = {
 	[TOPICS.valveStates]: ValveStates;
 	[TOPICS.valveRequest]: ValveCommand;
 	[TOPICS.fireRequest]: FireCommand;
-	[TOPICS.commandResponse]: MockCommandResponse;
+	[TOPICS.commandResponse]: DemoCommandResponse;
 };
 export type TopicName_t = keyof TopicValues;
 export type Unsubscribe = () => void;

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { MockTopicStore } from "../MockTopicStore";
+import { MockTopicStore } from "../testing/MockTopicStore";
 import { OperatorEventLog } from "../OperatorEventLog";
 import { TOPICS, type ValveStates } from "../topics";
 import { TopicUIController } from "../UIController";

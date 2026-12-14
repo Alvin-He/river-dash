@@ -2,7 +2,7 @@ import { useState, useSyncExternalStore } from "react";
 import {
 	COMMAND_ADDRESS_TOPIC,
 	STREAM_ADDRESS_TOPIC,
-} from "../../data/connections/standConnectionTopics";
+} from "../../protocol/nileTopics";
 import { requestStandConnection } from "../../data/connections/standConnectionRequests";
 import { EntryScreen } from "../EntryScreen/EntryScreen";
 import entryStyles from "../EntryScreen/EntryScreen.module.css";

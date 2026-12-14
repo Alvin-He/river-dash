@@ -16,7 +16,7 @@ import { Enum, Message } from "@river-dash/global-data-source/types";
 import {
 	NILE_COMMAND_TOPIC,
 	NILE_COMMAND_RESPONSE_TOPIC,
-} from "../../../config/nileTopics";
+} from "../../../protocol/nileTopics";
 import { createGdtStandController } from "../../../controller/gdtStandController";
 import {
 	GDT_STAND_TOPICS,
@@ -31,13 +31,17 @@ import {
 	requestStandConnection,
 	validateStandAddress,
 } from "../../connections/standConnectionRequests";
-import { STREAM_ADDRESS_TOPIC } from "../../connections/standConnectionTopics";
+import { STREAM_ADDRESS_TOPIC } from "../../../protocol/nileTopics";
 import {
 	STREAM_ALIVE_TOPIC,
 	COMMAND_ALIVE_TOPIC,
-} from "../../../protocol/connectionReports";
+} from "../../../protocol/nileTopics";
 import { isStandTelemetryTopic } from "../../gdt/nileTelemetryTopics";
-import { getGdtTopicCatalog } from "@river-dash/global-data-source/topic_subscription";
+import {
+	getGdtTopicCatalog,
+	subscribeToGdtTopic,
+} from "@river-dash/global-data-source/topic_subscription";
+import { createGdtBindingHub } from "../../gdt/gdtBindingHub";
 
 /** Transport fixture records outgoing frames without opening any network connection. */
 class WireFixture implements Transport {
@@ -110,7 +114,10 @@ const commandDeclaration = [
 		value: {
 			variants: [
 				[51, { name: "Safe", type: "U32", value: {} }],
-				[92, { name: "Valve_Ox_Fill", type: "Enum", value: valveDeclaration }],
+				[
+					92,
+					{ name: GDT_VALVE_REPORTS.OF, type: "Enum", value: valveDeclaration },
+				],
 				[44, { name: "Ping", type: "Message", value: {} }],
 			],
 		},
@@ -436,6 +443,33 @@ test("local demo commands still use the synchronous simulator and declaration-dr
 		pending.dispose();
 		controller.dispose();
 		simulator.dispose();
+		demo.dispose();
+		table.dispose();
+	}
+});
+
+test("pending commands share one underlying lifecycle listener per topic", () => {
+	const table = new GlobalDataTable(
+		new NetworkTopicStream<Transport>(new TransportNothing()),
+	);
+	const listenerStarts = new Map<string, number>();
+	const hub = createGdtBindingHub(table, (name, listener, sourceTable) => {
+		listenerStarts.set(name, (listenerStarts.get(name) ?? 0) + 1);
+		return subscribeToGdtTopic(name, listener, sourceTable);
+	});
+	const pending = createGdtPendingCommandSource(table, hub);
+	const otherSubscriber = hub.subscribeTopic(
+		NILE_COMMAND_TOPIC,
+		() => undefined,
+	);
+	const demo = createDemoGdtProvider(table);
+	try {
+		assert.equal(pending.getSnapshot().available, true);
+		assert.equal(listenerStarts.get(NILE_COMMAND_TOPIC), 1);
+		assert.equal(listenerStarts.get(NILE_COMMAND_RESPONSE_TOPIC), 1);
+	} finally {
+		otherSubscriber();
+		pending.dispose();
 		demo.dispose();
 		table.dispose();
 	}

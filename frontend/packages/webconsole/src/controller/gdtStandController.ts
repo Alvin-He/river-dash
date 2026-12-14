@@ -26,7 +26,7 @@ import { Temporal } from "temporal-polyfill";
 import {
 	NILE_COMMAND_TOPIC,
 	NILE_COMMAND_RESPONSE_TOPIC,
-} from "../config/nileTopics";
+} from "../protocol/nileTopics";
 import {
 	DASHBOARD_PROVIDER_KIND,
 	type DashboardProviderKind_t,
@@ -62,11 +62,13 @@ import {
 } from "../protocol/commandMessages";
 import { parseCommandResponse } from "../protocol/commandMessages";
 import {
-	STREAM_ALIVE_TOPIC,
-	COMMAND_ALIVE_TOPIC,
 	connectionReportSample,
 	parseConnectionReport,
 } from "../protocol/connectionReports";
+import {
+	STREAM_ALIVE_TOPIC,
+	COMMAND_ALIVE_TOPIC,
+} from "../protocol/nileTopics";
 
 /** Handles enum for mode. */
 function enumForMode(mode: OperatingMode_t, declaration?: Any): Enum {
@@ -373,7 +375,8 @@ export function createGdtStandController(
 					table.get_all_topics().get(GDT_STAND_TOPICS.operatorMode)
 						?.declaration,
 				);
-				modeWriter(table).write_data(mode);
+				if (!demo || request.mode !== OPERATING_MODE.Safe)
+					modeWriter(table).write_data(mode);
 				if (request.mode === OPERATING_MODE.Safe)
 					return sendCommand(
 						request.id,
