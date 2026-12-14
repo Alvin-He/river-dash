@@ -45,21 +45,20 @@ use `cargo --locked` for backend builds and `npm ci` for frontend installs.
 
 [`DashboardCanvas`](../frontend/packages/webconsole/src/components/DashboardCanvas/DashboardCanvas.tsx) maps module kinds to React panels in [`src/modules/`](../frontend/packages/webconsole/src/modules/).
 
-| Module                                                                                                     | What it displays or does                                                           |
-| ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| [`telemetry/`](../frontend/packages/webconsole/src/modules/telemetry/) — Telemetry overview                | Selects and displays stand channels; numeric channels can be dragged into a graph. |
-| [`time-series-graph/`](../frontend/packages/webconsole/src/modules/time-series-graph/) — Time-series graph | Plots channels with trace, range, and saved-view controls.                         |
-| [`pid/`](../frontend/packages/webconsole/src/modules/pid/) — P&ID                                          | Shows the stand piping and instrumentation diagram with data bindings.             |
-| [`mode-controls/`](../frontend/packages/webconsole/src/modules/mode-controls/) — Mode & valve controls     | Sends operator mode, valve, and fire requests through the controller.              |
-| [`mock-stand/`](../frontend/packages/webconsole/src/modules/mock-stand/) — Stand simulator                 | Injects simulated reports and command outcomes in demo mode.                       |
-| [`operator-events/`](../frontend/packages/webconsole/src/modules/operator-events/) — Operator event log    | Shows searchable, filterable session events.                                       |
-| [`placeholder/`](../frontend/packages/webconsole/src/modules/placeholder/) — Placeholder                   | Minimal temporary/example panel.                                                   |
+| Module                                                                                                         | What it displays or does                                                           |
+| -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| [`telemetry/`](../frontend/packages/webconsole/src/modules/telemetry/) — Telemetry overview                    | Selects and displays stand channels; numeric channels can be dragged into a graph. |
+| [`time-series-graph/`](../frontend/packages/webconsole/src/modules/time-series-graph/) — Time-series graph     | Plots channels with trace, range, and saved-view controls.                         |
+| [`pid/`](../frontend/packages/webconsole/src/modules/pid/) — P&ID                                              | Shows the stand piping and instrumentation diagram with data bindings.             |
+| [`mode-controls/`](../frontend/packages/webconsole/src/modules/mode-controls/) — Stand controls / monitoring  | Displays reported state and sends operator requests through the controller.        |
+| [`demo-stand/`](../frontend/packages/webconsole/src/modules/demo-stand/) — Stand simulator                    | Injects simulated reports and command outcomes in Demo mode.                       |
+| [`operator-events/`](../frontend/packages/webconsole/src/modules/operator-events/) — Communication log         | Shows searchable, filterable session events.                                       |
 
-Telemetry and graph panels can have multiple independent instances. The operational panels have one instance per layout. Modules use shared components for panel framing and layout; telemetry features use the shared GDT binding hub, while operator actions use controller interfaces.
+Telemetry and graph panels can have up to eight independent instances each; the other catalog panels have one instance each. Every catalog panel can be added or removed while layout editing is unlocked. The placeholder component is a renderer fallback, not a catalog entry. Modules use shared components for panel framing and layout; telemetry features use the shared GDT binding hub, while operator actions use controller interfaces.
 
 ### Frontend source map
 
-This compact map covers the webconsole source. Domain tests live in each area's `test/` folder.
+This compact map covers the webconsole source. Tests are grouped by feature under `test/` directories or colocated with the implementation; browser UI specs live under `test/e2e/`.
 
 ```text
 src/
@@ -91,8 +90,8 @@ controller/
 ├── UIController.ts         # Command/report lifecycle API
 ├── standProvider.ts        # Creates and disposes live/demo providers
 ├── gdtStandController.ts   # Maps controls to GDT topics
-├── MockTopicStore.ts       # In-memory test topic state
-├── simulators/             # Demo and legacy mock stand implementations
+├── testing/MockTopicStore.ts # In-memory test topic state
+├── simulators/             # Browser-side Demo simulator
 ├── OperatorEventLog.ts     # Session event history
 ├── topics.ts               # UI mode, valve, request, and report types
 ├── valves.ts               # Valve identifiers and labels
@@ -100,7 +99,7 @@ controller/
 ├── fireTiming.ts           # Fire timing validation
 ├── useStandMode.ts         # React mode subscription hook
 ├── index.ts                # Public exports
-├── testing/                # Shared React test harness
+├── testing/                # Shared React test harness and mock topic store
 ├── test/                   # Controller/provider/simulator/rule tests
 └── README.md               # Behavior and limitations
 ```

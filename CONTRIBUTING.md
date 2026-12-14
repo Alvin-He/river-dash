@@ -4,7 +4,7 @@ Hello there, welcome to the contributing guide & guidelines for contributing to 
 
 First off, thank you for your interest in working on River Dash and all of it's associated components. Welcome!
 
-This file describes pretty much all you need to know to begin contributing to River Dash. The River Dash project is governed by our [Contributor License Agreement](##Contributor-License-Agreement). **_Please Please Please_** make sure you read this agreement before contributing. You can find out more details in the [How to Contribute](##how-to-contribute) section.
+This file describes pretty much all you need to know to begin contributing to River Dash. The River Dash project is governed by our [Contributor License Agreement](#contributor-license-agreement). **_Please Please Please_** make sure you read this agreement before contributing. You can find out more details in the [How to Contribute](#how-to-contribute) section.
 
 **If this is the first time you are contributing to River Dash or any of it's components, PLEASE add your name and email to [contributors.md](./contributors.md) to show that you have read and agreed to this contribution guideline.**
 

@@ -32,7 +32,7 @@ hosting machine needs `cloudflared`; viewers use a browser.
    the operator dashboard:
 
    ```sh
-   npm install
+   npm ci
    npm run build -w @river-dash/global-data-source
    npm run dev -w @river-dash/webconsole
    ```
@@ -97,7 +97,7 @@ $env:RIVER_DASH_CLOUDFLARED_PATH = "C:\tools\cloudflared.exe"
 On 64-bit x86 or ARM Linux, the first Enable normally needs no manual
 installation. River Dash downloads the native standalone executable, so no
 system package, administrator privileges, or system service is required.
-If automatic installation fails, follow the [official Linux installation instructions](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/)
+If automatic installation fails, follow the [official Linux installation instructions](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/)
 and make `cloudflared` available on PATH. Alternatively, place the official
 standalone executable in `tools/cloudflared` and grant execute permission
 with `chmod +x tools/cloudflared` from the repository root. The explicit
@@ -171,7 +171,7 @@ stop remote viewing, delete only the cached connector, and enable again.
 - **Error about cloudflared:** check GitHub access, executable permissions, and
   the host architecture. Use the manual installation or explicit executable
   override above if the download or checksum verification fails.
-- **Build failure:** run `npm install` from `frontend/` and check the displayed
+- **Build failure:** run `npm ci` from `frontend/` and check the displayed
   error. The viewer bundle rebuilds on every enable; the operator build is
   untouched.
 - **Viewer port occupied:** stop any manually launched `preview:tunnel` on 4174.

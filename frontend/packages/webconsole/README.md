@@ -4,7 +4,7 @@ React, TypeScript, Vite, and `react-rnd` frontend for the NILE test-stand dashbo
 
 ## Run locally
 
-From `frontend/`, install dependencies with `npm install` and build the GDT
+From `frontend/`, install the committed dependency set with `npm ci` and build the GDT
 workspace before the webconsole (its imports resolve to compiled files):
 
 ```sh
@@ -32,7 +32,7 @@ for automatic installation, manual fallbacks, and viewer access restrictions.
 - [Repository-wide module developer guide](../../../docs/MODULE_DEVELOPER_GUIDE.md)
 
 The dashboard fills its browser window. Its default geometry uses a 1920 × 1080 reference; smaller windows adapt panel sizes and reflow when minimum panel dimensions require it.
-Navigation is in the status bar menu (`Shift+M`). Operators and viewers start with layout editing unlocked. Graph and telemetry panels can be added, removed, and repeated; operational panels remain fixed. Use the pop-out arrow in a module header to open it in a separate browser window. Closing the window docks the module again. The header X removes repeatable panels when layout editing is unlocked. Detached modules open without a header; press Shift+H in the window to toggle it. Detached windows remain open when the dashboard enters fullscreen, but their visibility is controlled by the browser and OS. Named layouts, active geometry, module settings, and status bar placement are browser-local and separated by role. Viewers cannot issue stand commands or operate the simulator.
+Navigation is in the status bar menu (`Shift+M`). Operators and viewers start with layout editing unlocked. Every catalog panel can be added and removed; graph and telemetry panels can also have multiple instances, while other panel types are limited to one instance. Use the pop-out arrow in a module header to open it in a separate browser window. Closing the window docks the module again. The header X removes a panel when layout editing is unlocked. Detached modules open without a header; press Shift+H in the window to toggle it. Detached windows remain open when the dashboard enters fullscreen, but their visibility is controlled by the browser and OS. Named layouts, active geometry, module settings, and status bar placement are browser-local and separated by role. Viewers cannot issue stand commands or operate the simulator.
 
 The local operator session opens **Connect to NILE** to configure telemetry and command endpoints and view the backend's latest connection reports. Enter a host and port (DNS, IPv4, or bracketed IPv6). Submitted addresses are not proof of an established connection; the latest backend report is displayed separately. Select **Open live dashboard** to monitor the stand, even if a connection is not yet reported, or **Open demo mode** to use the simulator. Operators can reopen the connection screen from the console menu. Authenticated viewers enter live monitoring directly, regardless of a previous provider selection. Viewer sessions do not construct a command controller or simulator. Live data availability depends on the existing transport restrictions and backend connection; frontend role checks do not replace backend authorization.
 The telemetry table and graph configure GDT topic fields directly through the

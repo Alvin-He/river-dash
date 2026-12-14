@@ -60,7 +60,7 @@ Selected channels currently share a **single Y-axis**. A `MIXED UNITS` warning a
 
 ## Verification instructions
 
-From `frontend/` after a fresh `npm install`:
+From `frontend/` after `npm ci`:
 
 ```sh
 npx tsc --noEmit -p packages/webconsole/tsconfig.app.json

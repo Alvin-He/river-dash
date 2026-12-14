@@ -80,7 +80,9 @@ For more information on development setup and contribution practices, see
 
 ## Documentation
 
+- [SRD](./docs/SRD_Template.docx)
 - [UI Prototype](https://www.figma.com/design/N2w7BuE5Pob8i7cKS4CPO8/NILE-Dashboard)
+- [Customer Initial Spec](./docs/NILE%20Console%20Spec-1.pdf)
 - [Dashboard data inputs](./docs/DATA_SOURCES.md)
 - [Time-series graph controls](./docs/GRAPH_CONTROLS.md)
 - [Telemetry display configuration](./docs/TELEMETRY_CHANNELS.md)
@@ -90,8 +92,8 @@ For more information on development setup and contribution practices, see
 - [Authentication and access modes](./docs/AUTH_DEVELOPMENT.md)
 - [Cloudflare Quick Tunnel](./docs/CLOUDFLARE_TUNNEL.md)
 - [Release bundle and deployment requirements](./docs/DEPLOYMENT.md)
-- [Current architecture](./docs/ARCHITECTURE.md)
-- [Historical TE4 architecture proposal](./docs/TE4_%20Design%20and%20Architecture.pdf)
+- [In-depth Architecture Documentation](./docs/ARCHITECTURE.md)
+- [TE4 General Architecture](./docs/TE4_%20Design%20and%20Architecture.pdf)
 - [Webconsole README](./frontend/packages/webconsole/README.md)
 - [Global Data Table README](./frontend/packages/global_data_source/README.md)
 
