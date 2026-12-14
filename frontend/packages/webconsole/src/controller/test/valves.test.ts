@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MockStand } from "../MockStand";
+import { MockStand } from "../simulators/MockStand";
 import { MockTopicStore } from "../MockTopicStore";
 import { canRequestValve } from "../UIController";
 import { TOPICS, type ValveId_t } from "../topics";

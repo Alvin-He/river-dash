@@ -14,12 +14,12 @@ npm run build -w @river-dash/webconsole
 npm run lint -w @river-dash/webconsole
 ```
 
-During development, `/login` provides a mock sign-in and `/dashboard` shows the console. The mock authentication behavior and its security limitations are documented in [AUTH_DEVELOPMENT.md](./AUTH_DEVELOPMENT.md).
+During development, `/login` provides a mock sign-in and `/dashboard` shows the console. The mock authentication behavior and its security limitations are documented in [AUTH_DEVELOPMENT.md](../../../docs/AUTH_DEVELOPMENT.md).
 
 ## Remote viewing
 
 The local operator can enable a temporary Cloudflare viewer link on macOS,
-Windows, or Linux hosts. See [Cloudflare Quick Tunnel setup](./CLOUDFLARE_TUNNEL.md)
+Windows, or Linux hosts. See [Cloudflare Quick Tunnel setup](../../../docs/CLOUDFLARE_TUNNEL.md)
 for automatic installation, manual fallbacks, and viewer access restrictions.
 
 ## Dashboard modules and layout

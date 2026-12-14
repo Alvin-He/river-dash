@@ -1,4 +1,4 @@
-import { ACCESS_ROLE } from "../../accessRole";
+import { ACCESS_ROLE } from "../auth/accessRole";
 import { layoutStorageKey, type LayoutScope_t } from "./layoutStorage";
 import {
 	parseTelemetrySettings,
@@ -9,6 +9,7 @@ import {
 	type GraphSettings,
 } from "../modules/time-series-graph/graphSettings";
 import {
+	MODULE_KIND,
 	MIN_SURFACE_WIDTH,
 	repeatableModuleKind,
 	parseSavedLayout,
@@ -172,7 +173,7 @@ export function parseLayoutSnapshot(value: unknown): LayoutSnapshot | null {
 			if (!kind || !Object.hasOwn(layout, id) || !isRecord(rawSettings))
 				return null;
 			moduleSettings[id] =
-				kind === "graphs"
+				kind === MODULE_KIND.Graphs
 					? parseGraphSettings(rawSettings)
 					: parseTelemetrySettings(rawSettings);
 		}

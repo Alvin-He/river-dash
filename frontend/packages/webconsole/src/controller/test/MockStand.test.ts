@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MockStand } from "../MockStand";
+import { MockStand } from "../simulators/MockStand";
 import { MockTopicStore } from "../MockTopicStore";
 import { OperatorEventLog } from "../OperatorEventLog";
 import { TopicUIController } from "../UIController";

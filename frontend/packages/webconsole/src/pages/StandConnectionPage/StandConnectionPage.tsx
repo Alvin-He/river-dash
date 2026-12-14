@@ -2,8 +2,8 @@ import { useState, useSyncExternalStore } from "react";
 import {
 	COMMAND_ADDRESS_TOPIC,
 	STREAM_ADDRESS_TOPIC,
-} from "../../data/standConnectionTopics";
-import { requestStandConnection } from "../../data/standConnectionRequests";
+} from "../../data/connections/standConnectionTopics";
+import { requestStandConnection } from "../../data/connections/standConnectionRequests";
 import { EntryScreen } from "../EntryScreen/EntryScreen";
 import entryStyles from "../EntryScreen/EntryScreen.module.css";
 import styles from "./StandConnectionPage.module.css";

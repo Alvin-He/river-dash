@@ -11,9 +11,9 @@ import {
 	schemaFromDeclaration,
 	type GdtSchema,
 	type GdtTopicBinding as Binding,
-} from "../../data/gdtBinding";
+} from "../../data/gdt/gdtBinding";
 import type { GdtSchemaKind_t } from "../../config/gdtEnums";
-import { CHANNEL_VALUE_KIND } from "../../data/types";
+import { CHANNEL_VALUE_KIND } from "../../data/telemetry/types";
 import styles from "./GdtTopicBinding.module.css";
 
 /** Handles blank schema. */

@@ -13,6 +13,7 @@ import {
 } from "../../layout/layoutStorage";
 import {
 	DEFAULT_SURFACE,
+	MODULE_KIND,
 	MIN_SURFACE_WIDTH,
 	listModules,
 	minWidthFor,
@@ -27,34 +28,27 @@ import { ModuleWindow } from "../ModuleWindow/ModuleWindow";
 import { MODULE_WINDOW_SOURCE } from "../ModuleWindow/moduleWindowSource";
 import { FloatingModule } from "../FloatingModule";
 import type { UIController } from "../../controller/UIController";
-import type { StandSimulator } from "../../controller/MockStand";
+import type { StandSimulator } from "../../controller/simulators/MockStand";
 import type { OperatorEventReader } from "../../controller/OperatorEventLog";
-import { MockStandModule } from "../../modules/mock-stand/MockStandModule";
-import { ModeControlsModule } from "../../modules/mode-controls/ModeControlsModule";
-import { OperatorEventsModule } from "../../modules/operator-events/OperatorEventsModule";
-import { PlaceholderModule } from "../../modules/placeholder";
-import { PIDModule } from "../../modules/pid/PIDModule";
-import {
-	TelemetryModule,
-	type TelemetryModuleHandle,
-} from "../../modules/telemetry";
+import { type TelemetryModuleHandle } from "../../modules/telemetry";
 import { TELEMETRY_SETTINGS_KEY } from "../../modules/telemetry/telemetrySettings";
-import {
-	TimeSeriesGraphModule,
-	type TimeSeriesGraphHandle,
-} from "../../modules/time-series-graph";
+import { type TimeSeriesGraphHandle } from "../../modules/time-series-graph";
 import {
 	GRAPH_SETTINGS_KEY,
 	type GraphSettings,
 } from "../../modules/time-series-graph/graphSettings";
 import type { TelemetrySettings } from "../../modules/telemetry/telemetrySettings";
-import type { GdtTopicBinding as GdtTopicBindingConfig } from "../../data/gdtBinding";
-import { DATA_ORIGIN, type DashboardDataSource } from "../../data/types";
+import type { GdtTopicBinding as GdtTopicBindingConfig } from "../../data/gdt/gdtBinding";
+import {
+	DATA_ORIGIN,
+	type DashboardDataSource,
+} from "../../data/telemetry/types";
 import {
 	DASHBOARD_PROVIDER_KIND,
 	type DashboardProviderKind_t,
-} from "../../data/providerReload";
-import { useDataSnapshot } from "../../data/useDataSnapshot";
+} from "../../data/providers/providerReload";
+import { useDataSnapshot } from "../../data/telemetry/useDataSnapshot";
+import { ModuleContent } from "./ModuleContent";
 import styles from "./DashboardCanvas.module.css";
 
 export type { ManagedModule } from "../../layout/dashboardLayout";
@@ -79,13 +73,14 @@ interface DashboardCanvasProps {
 	provider?: DashboardProviderKind_t;
 }
 
-/** Handles settings key. */
+/** Resolves the settings storage key for one repeatable module instance. */
 function settingsKey(
 	id: string,
 	kind: RepeatableModuleKind_t,
 	scope: LayoutScope_t,
 ): string {
-	const base = kind === "graphs" ? GRAPH_SETTINGS_KEY : TELEMETRY_SETTINGS_KEY;
+	const base =
+		kind === MODULE_KIND.Graphs ? GRAPH_SETTINGS_KEY : TELEMETRY_SETTINGS_KEY;
 	return layoutStorageKey(id === kind ? base : `${base}:${id}`, scope);
 }
 
@@ -118,10 +113,30 @@ export const DashboardCanvas = forwardRef<
 	const [draggedBinding, setDraggedBinding] =
 		useState<GdtTopicBindingConfig | null>(null);
 
+	/** Adds or removes a graph's imperative settings handle from the registry. */
+	function updateGraphRef(id: string, handle: TimeSeriesGraphHandle | null) {
+		if (handle) graphRefs.current.set(id, handle);
+		else graphRefs.current.delete(id);
+	}
+
+	/** Adds or removes a telemetry panel's imperative settings handle. */
+	function updateTelemetryRef(
+		id: string,
+		handle: TelemetryModuleHandle | null,
+	) {
+		if (handle) telemetryRefs.current.set(id, handle);
+		else telemetryRefs.current.delete(id);
+	}
+
+	/** Clears the active graph drag binding after the drag ends. */
+	function clearDraggedBinding() {
+		setDraggedBinding(null);
+	}
+
 	useEffect(() => {
 		const element = canvasRef.current;
 		if (!element) return;
-		/** Handles measure. */
+		/** Measures the padded canvas area used for dashboard layout bounds. */
 		const measure = () => {
 			const style = getComputedStyle(element);
 			const horizontalPadding =
@@ -178,13 +193,14 @@ export const DashboardCanvas = forwardRef<
 		const perModule = snapshot.moduleSettings ?? {};
 		for (const [id, handle] of graphRefs.current) {
 			const settings =
-				perModule[id] ?? (id === "graphs" ? snapshot.graphSettings : undefined);
+				perModule[id] ??
+				(id === MODULE_KIND.Graphs ? snapshot.graphSettings : undefined);
 			if (settings) handle.applySettings(settings as GraphSettings);
 		}
 		for (const [id, handle] of telemetryRefs.current) {
 			const settings =
 				perModule[id] ??
-				(id === "telemetry" ? snapshot.telemetrySettings : undefined);
+				(id === MODULE_KIND.Telemetry ? snapshot.telemetrySettings : undefined);
 			if (settings) handle.applySettings(settings as TelemetrySettings);
 		}
 	}, [settingsApplySequence]);
@@ -217,7 +233,7 @@ export const DashboardCanvas = forwardRef<
 					moduleSettings[id] = handle.getSettings();
 				return { ...snapshot, moduleSettings };
 			},
-			/** Handles apply layout snapshot. */
+			/** Applies layout geometry and defers saved settings until refs mount. */
 			applyLayoutSnapshot: (snapshot) => {
 				if (isLocked)
 					throw new Error(
@@ -226,13 +242,13 @@ export const DashboardCanvas = forwardRef<
 				pendingSettings.current = applyLayoutSnapshot(snapshot);
 				setSettingsApplySequence((sequence) => sequence + 1);
 			},
-			/** Renders the addModule component. */
+			/** Adds a module unless dashboard editing is locked. */
 			addModule: (kind) => {
 				if (isLocked)
 					throw new Error("Unlock layout editing before adding modules.");
 				return addModule(kind);
 			},
-			/** Renders the removeModule component. */
+			/** Removes a module and its saved instance settings unless locked. */
 			removeModule: (id) => {
 				if (isLocked)
 					throw new Error("Unlock layout editing before removing modules.");
@@ -255,60 +271,7 @@ export const DashboardCanvas = forwardRef<
 		resetLayout();
 	}, [resetSequence, resetLayout]);
 
-	/** Renders the renderOperationalPanel component. */
-	function renderOperationalPanel(kind: ModuleKind_t) {
-		const isAffected = affectedModuleIds.has(kind);
-		switch (kind) {
-			case "pressure":
-				return readOnly || provider === DASHBOARD_PROVIDER_KIND.Live ? (
-					<PlaceholderModule
-						title="Stand simulator"
-						message={
-							provider === DASHBOARD_PROVIDER_KIND.Live
-								? "The stand simulator is only available in Demo mode."
-								: "View-only access — simulator controls are unavailable"
-						}
-						isAffected={isAffected}
-					/>
-				) : simulator && controller ? (
-					<MockStandModule
-						controller={controller}
-						simulator={simulator}
-						isAffected={isAffected}
-					/>
-				) : (
-					<PlaceholderModule
-						title="Stand simulator"
-						message="The demo simulator is unavailable."
-						isAffected={isAffected}
-					/>
-				);
-			case "controls":
-				return readOnly || !controller ? (
-					<PlaceholderModule
-						title="Mode & Valve Control"
-						message="View-only access — operator commands are unavailable"
-						isAffected={isAffected}
-					/>
-				) : (
-					<ModeControlsModule controller={controller} isAffected={isAffected} />
-				);
-			case "events":
-				return <OperatorEventsModule log={eventLog} isAffected={isAffected} />;
-			case "pid":
-				return <PIDModule title="P&ID" isAffected={isAffected} />;
-			default:
-				return (
-					<PlaceholderModule
-						title={kind}
-						message="This module is unavailable."
-						isAffected={isAffected}
-					/>
-				);
-		}
-	}
-
-	/** Handles panel events. */
+	/** Binds layout geometry and drag/resize handlers to one module instance. */
 	function panelEvents(id: string) {
 		return {
 			position: positions[id],
@@ -347,35 +310,28 @@ export const DashboardCanvas = forwardRef<
 							showRemove={true}
 							onRemove={!isLocked ? () => removeInstance(id) : undefined}
 						>
-							{kind === "graphs" ? (
-								<TimeSeriesGraphModule
-									origin={snapshot.origin}
-									ref={(handle) => {
-										if (handle) graphRefs.current.set(id, handle);
-										else graphRefs.current.delete(id);
-									}}
-									storageKey={settingsKey(id, kind, layoutScope)}
-									title={label}
-									isAffected={affectedModuleIds.has(id)}
-									draggedGdtBinding={draggedBinding}
-									onGdtBindingDragEnd={() => setDraggedBinding(null)}
-								/>
-							) : kind === "telemetry" ? (
-								<TelemetryModule
-									ref={(handle) => {
-										if (handle) telemetryRefs.current.set(id, handle);
-										else telemetryRefs.current.delete(id);
-									}}
-									origin={snapshot.origin}
-									storageKey={settingsKey(id, kind, layoutScope)}
-									title={label}
-									isAffected={affectedModuleIds.has(id)}
-									onBindingDragStart={setDraggedBinding}
-									onBindingDragEnd={() => setDraggedBinding(null)}
-								/>
-							) : (
-								renderOperationalPanel(kind)
-							)}
+							<ModuleContent
+								id={id}
+								kind={kind}
+								label={label}
+								settingsStorageKey={
+									kind === MODULE_KIND.Graphs || kind === MODULE_KIND.Telemetry
+										? settingsKey(id, kind, layoutScope)
+										: undefined
+								}
+								origin={snapshot.origin}
+								provider={provider}
+								readOnly={readOnly}
+								controller={controller}
+								simulator={simulator}
+								eventLog={eventLog}
+								isAffected={affectedModuleIds.has(id)}
+								draggedBinding={draggedBinding}
+								onBindingDragStart={setDraggedBinding}
+								onBindingDragEnd={clearDraggedBinding}
+								onGraphRef={updateGraphRef}
+								onTelemetryRef={updateTelemetryRef}
+							/>
 						</ModuleWindow>
 					</FloatingModule>
 				))}

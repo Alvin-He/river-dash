@@ -10,7 +10,7 @@ import {
 	getSessionToken,
 	saveSessionToken,
 } from "./sessionToken";
-import { ACCESS_ROLE, type AccessRole_t } from "../../accessRole";
+import { ACCESS_ROLE, type AccessRole_t } from "./accessRole";
 
 export interface Credentials {
 	username: string;

@@ -4,7 +4,10 @@ import {
 	standConnection,
 	pendingSummary,
 } from "./statusModel";
-import { parseBackendLog, messageString } from "../../data/nileMessages";
+import {
+	parseBackendLog,
+	messageString,
+} from "../../data/commands/nileMessages";
 
 describe("backend status model", () => {
 	it("parses exact NILE error and critical strings", () => {

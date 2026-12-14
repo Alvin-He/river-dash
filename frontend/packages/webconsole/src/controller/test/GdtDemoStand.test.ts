@@ -4,10 +4,10 @@ import {
 	NetworkTopicStream,
 	TransportNothing,
 } from "@river-dash/global-data-source/network_stream";
-import { createDemoGdtProvider } from "../../data/demoGdtProvider";
-import { createGdtPendingCommandSource } from "../../data/pendingCommandSource";
+import { createDemoGdtProvider } from "../../data/gdt/demoGdtProvider";
+import { createGdtPendingCommandSource } from "../../data/commands/pendingCommandSource";
 import { createGdtStandController } from "../gdtStandController";
-import { GdtDemoStand } from "../GdtDemoStand";
+import { GdtDemoStand } from "../simulators/GdtDemoStand";
 import { OperatorEventLog } from "../OperatorEventLog";
 import { VALVES } from "../topics";
 

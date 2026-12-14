@@ -21,8 +21,7 @@ interlock.
 | `fireTiming.ts`         | Field definitions and input validation for Fire requests.                  |
 | `UIController.ts`       | Frontend API for reports, requests, lifecycle status, and event recording. |
 | `MockTopicStore.ts`     | In-memory topic snapshots used by controller unit tests.                   |
-| `MockStand.ts`          | Legacy simulator used by isolated controller tests.                        |
-| `GdtDemoStand.ts`       | Demo command simulation using the same named GDT topics as the backend.    |
+| `simulators/`           | Browser-side stand simulators; see its README for implementation roles.    |
 | `standProvider.ts`      | Role-specific provider construction and disposal.                          |
 | `gdtStandController.ts` | Maps the shared controls to live or local GDT topics.                      |
 | `OperatorEventLog.ts`   | Bounded, session-only records of requests, responses and reports.          |

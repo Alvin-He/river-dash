@@ -27,23 +27,23 @@ StandProvider (live or demo)
 
 Source paths below are relative to `frontend/packages/webconsole/src/`:
 
-| File | Responsibility |
-| --- | --- |
-| `controller/standProvider.ts` | Selects Live or Demo and constructs/disposes provider resources. |
-| `data/dashboardDataSource.ts` | Adapts remote read-only GDT topics for Live telemetry. |
-| `data/demoDataSource.ts` | Standalone synthetic snapshot source used by data-provider tests/fixtures. |
-| `data/demoGdtProvider.ts` | Creates the local Demo GDT topics and seeded telemetry feed. |
-| `data/gdtDataSource.ts` | Converts read-only GDT declarations and samples to immutable dashboard snapshots. |
-| `data/gdtChannels.ts` | Flattens declarations and decodes accepted wire values. |
-| `data/useDataSnapshot.ts` | Subscribes to snapshots with React `useSyncExternalStore`. |
-| `data/types.ts` | Source, channel, sample, feed and snapshot contracts. |
-| `modules/telemetry/useGdtTelemetryRows.ts` | Subscribes to configured table fields and tracks receipt times. |
-| `modules/time-series-graph/useGdtGraphLines.ts` | Subscribes to configured graph fields and keeps bounded point histories. |
-| `components/DashboardCanvas/DashboardCanvas.tsx` | Owns provider snapshot subscription, layout and settings lifecycle. |
+| File                                             | Responsibility                                                                    |
+| ------------------------------------------------ | --------------------------------------------------------------------------------- |
+| `controller/standProvider.ts`                    | Selects Live or Demo and constructs/disposes provider resources.                  |
+| `data/telemetry/dashboardDataSource.ts`          | Adapts remote read-only GDT topics for Live telemetry.                            |
+| `data/telemetry/demoDataSource.ts`               | Standalone synthetic snapshot source used by data-provider tests/fixtures.        |
+| `data/gdt/demoGdtProvider.ts`                    | Creates the local Demo GDT topics and seeded telemetry feed.                      |
+| `data/gdt/gdtDataSource.ts`                      | Converts read-only GDT declarations and samples to immutable dashboard snapshots. |
+| `data/gdt/gdtChannels.ts`                        | Flattens declarations and decodes accepted wire values.                           |
+| `data/telemetry/useDataSnapshot.ts`              | Subscribes to snapshots with React `useSyncExternalStore`.                        |
+| `data/telemetry/types.ts`                        | Source, channel, sample, feed and snapshot contracts.                             |
+| `modules/telemetry/useGdtTelemetryRows.ts`       | Subscribes to configured table fields and tracks receipt times.                   |
+| `modules/time-series-graph/useGdtGraphLines.ts`  | Subscribes to configured graph fields and keeps bounded point histories.          |
+| `components/DashboardCanvas/DashboardCanvas.tsx` | Owns provider snapshot subscription, layout and settings lifecycle.               |
 
 ## Provider contract
 
-Implement `DashboardDataSource` from `data/types.ts`:
+Implement `DashboardDataSource` from `data/telemetry/types.ts`:
 
 - `getSnapshot()` returns the current immutable snapshot and must work before a
   subscription is made.
@@ -77,8 +77,8 @@ not an authorization boundary.
 The browser connects to the backend WebSocket at `ws://127.0.0.1:9090/stream/ws`
 through the GDT package's default transport. The backend currently permits this
 stream only from local frontend origins. Cloudflare viewer access does not
-provide live telemetry. See the [webconsole access notes](../frontend/packages/webconsole/AUTH_DEVELOPMENT.md)
-and [remote viewing guide](../frontend/packages/webconsole/CLOUDFLARE_TUNNEL.md).
+provide live telemetry. See the [access notes](AUTH_DEVELOPMENT.md) and
+[remote viewing guide](CLOUDFLARE_TUNNEL.md).
 
 The current dashboard provider uses Unix publisher timestamps. GDT timestamps
 are converted from nanoseconds to graph milliseconds; samples from traces must

@@ -13,13 +13,13 @@ import {
 	NILE_COMMAND_TOPIC,
 	NILE_COMMAND_RESPONSE_TOPIC,
 } from "../../config/nileTopics";
-import { createPendingCommandSource } from "../../data/pendingCommandTracker";
-import { createStatusSource } from "../../data/statusSource";
+import { createPendingCommandSource } from "../../data/commands/pendingCommandTracker";
+import { createStatusSource } from "../../data/status/statusSource";
 import {
 	STREAM_ALIVE_TOPIC,
 	COMMAND_ALIVE_TOPIC,
 	LOG_TOPIC,
-} from "../../data/standConnectionTopics";
+} from "../../data/connections/standConnectionTopics";
 import { standConnection } from "./statusModel";
 
 /** Delivers backend-format frames through the real GDT decoder without hardware. */

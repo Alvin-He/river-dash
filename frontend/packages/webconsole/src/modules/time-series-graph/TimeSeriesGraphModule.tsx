@@ -1,4 +1,4 @@
-import { isStandTelemetryTopic } from "../../data/nileTelemetryTopics";
+import { isStandTelemetryTopic } from "../../data/gdt/nileTelemetryTopics";
 import {
 	forwardRef,
 	useEffect,
@@ -11,9 +11,9 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { ModuleFrame, MODULE_STATUS } from "../../components/ModuleFrame";
-import type { DataOrigin_t } from "../../data/types";
-import { CHANNEL_VALUE_KIND } from "../../data/types";
-import { originLabel } from "../../data/originLabel";
+import type { DataOrigin_t } from "../../data/telemetry/types";
+import { CHANNEL_VALUE_KIND } from "../../data/telemetry/types";
+import { originLabel } from "../../data/telemetry/originLabel";
 import { GraphPlot } from "./GraphPlot";
 import {
 	getGraphScale,
@@ -52,13 +52,13 @@ import { TELEMETRY_GDT_FIELD_MIME } from "../telemetry/channelDrag";
 import { getGdtTopicCatalog } from "@river-dash/global-data-source/topic_subscription";
 import { DataTypes } from "@river-dash/global-data-source/literals";
 import { GdtTopicBinding } from "../../components/GdtTopicBinding/GdtTopicBinding";
-import type { GdtTopicBinding as GdtTopicBindingConfig } from "../../data/gdtBinding";
+import type { GdtTopicBinding as GdtTopicBindingConfig } from "../../data/gdt/gdtBinding";
 import {
 	gdtChannelIdForBinding,
 	listSchemaFields,
 	parseGdtTopicBinding,
 	schemaFromDeclaration,
-} from "../../data/gdtBinding";
+} from "../../data/gdt/gdtBinding";
 import { useGdtGraphLines } from "./useGdtGraphLines";
 
 const MAX_AUTO_DISCOVERED_LINES = 5;

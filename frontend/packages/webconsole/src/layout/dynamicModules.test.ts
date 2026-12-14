@@ -3,6 +3,7 @@ import {
 	addDashboardModule,
 	createInitialLayout,
 	DEFAULT_SURFACE,
+	MODULE_KIND,
 	fitLayoutToWidth,
 	MODULE_CATALOG,
 	layoutIsValid,
@@ -23,18 +24,26 @@ const active = () => createInitialLayout();
 
 describe("dashboard module membership", () => {
 	it("adds independently identified copies that never overlap the current layout", () => {
-		const first = addDashboardModule(active(), "graphs", DEFAULT_SURFACE.width);
-		const second = addDashboardModule(
-			first.layout,
-			"telemetry",
+		const first = addDashboardModule(
+			active(),
+			MODULE_KIND.Graphs,
 			DEFAULT_SURFACE.width,
 		);
-		expect(first.id).toBe("graphs-1");
-		expect(second.id).toBe("telemetry-1");
+		const second = addDashboardModule(
+			first.layout,
+			MODULE_KIND.Telemetry,
+			DEFAULT_SURFACE.width,
+		);
+		expect(first.id).toBe(`${MODULE_KIND.Graphs}-1`);
+		expect(second.id).toBe(`${MODULE_KIND.Telemetry}-1`);
 		expect(Object.keys(second.layout)).toHaveLength(8);
 		expect(
 			listModules(second.layout)
-				.filter((item) => item.kind === "graphs" || item.kind === "telemetry")
+				.filter(
+					(item) =>
+						item.kind === MODULE_KIND.Graphs ||
+						item.kind === MODULE_KIND.Telemetry,
+				)
 				.map((item) => item.label),
 		).toEqual([
 			"Telemetry overview 1",
@@ -56,7 +65,7 @@ describe("dashboard module membership", () => {
 			layout = removeDashboardModule(layout, id);
 		expect(listModules(layout)).toEqual([]);
 		expect(parseSavedLayout({ version: 1, layout })).toEqual({});
-		expect(() => removeDashboardModule(layout, "graphs")).toThrow();
+		expect(() => removeDashboardModule(layout, MODULE_KIND.Graphs)).toThrow();
 		for (const { kind } of MODULE_CATALOG) {
 			const restored = addDashboardModule(layout, kind, 480);
 			expect(restored.id).toBe(kind);
@@ -68,7 +77,7 @@ describe("dashboard module membership", () => {
 				height: requiredSurfaceHeight(layout),
 			}),
 		).toBe(true);
-		expect(layout.graphs.width).toBe(480);
+		expect(layout[MODULE_KIND.Graphs].width).toBe(480);
 	});
 
 	it("caps repeatable and singleton instances and rejects unknown IDs", () => {
@@ -76,12 +85,12 @@ describe("dashboard module membership", () => {
 		for (let i = 1; i < MAX_MODULES_PER_KIND; i++) {
 			layout = addDashboardModule(
 				layout,
-				"graphs",
+				MODULE_KIND.Graphs,
 				DEFAULT_SURFACE.width,
 			).layout;
 		}
 		expect(() =>
-			addDashboardModule(layout, "graphs", DEFAULT_SURFACE.width),
+			addDashboardModule(layout, MODULE_KIND.Graphs, DEFAULT_SURFACE.width),
 		).toThrow(/maximum/);
 		expect(
 			parseSavedLayout({
@@ -90,16 +99,19 @@ describe("dashboard module membership", () => {
 			}),
 		).toBeNull();
 		expect(() =>
-			addDashboardModule(layout, "controls", DEFAULT_SURFACE.width),
+			addDashboardModule(layout, MODULE_KIND.Controls, DEFAULT_SURFACE.width),
 		).toThrow(/maximum/);
-		const withoutControls = removeDashboardModule(layout, "controls");
+		const withoutControls = removeDashboardModule(layout, MODULE_KIND.Controls);
 		expect(parseSavedLayout({ version: 1, layout: withoutControls })).toEqual(
 			withoutControls,
 		);
 		expect(
 			parseSavedLayout({
 				version: 1,
-				layout: { ...active(), "controls-1": active().controls },
+				layout: {
+					...active(),
+					[`${MODULE_KIND.Controls}-1`]: active()[MODULE_KIND.Controls],
+				},
 			}),
 		).toBeNull();
 		expect(
@@ -113,7 +125,11 @@ describe("dashboard module membership", () => {
 	});
 
 	it("reflows dynamically populated layouts on narrow screens without changing saved geometry", () => {
-		const added = addDashboardModule(active(), "graphs", DEFAULT_SURFACE.width);
+		const added = addDashboardModule(
+			active(),
+			MODULE_KIND.Graphs,
+			DEFAULT_SURFACE.width,
+		);
 		const original = structuredClone(added.layout);
 		const packed = fitLayoutToWidth(added.layout, 420, DEFAULT_SURFACE.width);
 		expect(Object.keys(packed)).toHaveLength(Object.keys(original).length);
@@ -127,21 +143,25 @@ describe("dashboard module membership", () => {
 	});
 
 	it("saves and imports instance membership with independent per-instance settings", () => {
-		const added = addDashboardModule(active(), "graphs", DEFAULT_SURFACE.width);
-		const layout = removeDashboardModule(added.layout, "telemetry");
+		const added = addDashboardModule(
+			active(),
+			MODULE_KIND.Graphs,
+			DEFAULT_SURFACE.width,
+		);
+		const layout = removeDashboardModule(added.layout, MODULE_KIND.Telemetry);
 		const snapshot = {
 			version: 1,
 			referenceWidth: DEFAULT_SURFACE.width,
 			layout,
 			moduleSettings: {
-				graphs: {
+				[MODULE_KIND.Graphs]: {
 					windowSeconds: 60,
 					endOffsetSeconds: 0,
 					tickSeconds: null,
 					yRange: null,
 					channels: {},
 				},
-				"graphs-1": {
+				[`${MODULE_KIND.Graphs}-1`]: {
 					windowSeconds: 120,
 					endOffsetSeconds: 10,
 					tickSeconds: 15,
@@ -151,7 +171,7 @@ describe("dashboard module membership", () => {
 			},
 		};
 		const parsed = parseLayoutSnapshot(snapshot);
-		expect(parsed?.moduleSettings?.["graphs-1"]).toMatchObject({
+		expect(parsed?.moduleSettings?.[`${MODULE_KIND.Graphs}-1`]).toMatchObject({
 			windowSeconds: 120,
 		});
 		const [saved] = addLayoutConfiguration([], "Two graphs", snapshot);
@@ -159,7 +179,9 @@ describe("dashboard module membership", () => {
 			serializeLayoutConfiguration(saved),
 		);
 		expect(imported.snapshot).toEqual(saved.snapshot);
-		expect(Object.keys(imported.snapshot.layout)).not.toContain("telemetry");
+		expect(Object.keys(imported.snapshot.layout)).not.toContain(
+			MODULE_KIND.Telemetry,
+		);
 	});
 
 	it("accepts older full-layout presets and rejects settings for non-existent panels", () => {
@@ -174,7 +196,7 @@ describe("dashboard module membership", () => {
 			version: 1,
 			referenceWidth: DEFAULT_SURFACE.width,
 			layout: active(),
-			moduleSettings: { "graphs-1": { channels: {} } },
+			moduleSettings: { [`${MODULE_KIND.Graphs}-1`]: { channels: {} } },
 		};
 		expect(parseLayoutSnapshot(snapshot)).toBeNull();
 	});

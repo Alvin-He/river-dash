@@ -7,7 +7,7 @@ import type { AxisRange } from "./graphMath";
 import {
 	parseGdtTopicBinding,
 	type GdtTopicBinding,
-} from "../../data/gdtBinding";
+} from "../../data/gdt/gdtBinding";
 
 export const GRAPH_SETTINGS_KEY = "river-dash-time-series-graph-v1";
 export const MIN_WINDOW_SECONDS = 5;

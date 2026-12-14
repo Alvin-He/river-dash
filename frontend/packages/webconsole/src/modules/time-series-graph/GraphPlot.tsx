@@ -10,7 +10,7 @@ import {
 } from "./graphMath";
 import type { GraphScale } from "./graphMath";
 import type { GraphSeries } from "./types";
-import { channelDisplayName } from "../../data/types";
+import { channelDisplayName } from "../../data/telemetry/types";
 import styles from "./TimeSeriesGraphModule.module.css";
 
 interface GraphPlotProps {

@@ -14,7 +14,7 @@
 		"test:data": "vitest run --config vitest.config.ts src/data src/modules/telemetry src/modules/time-series-graph src/modules/pid src/components/StatusBar",
 		"test:layout": "vitest run --config vitest.config.ts src/layout src/components/ConsoleHeader",
 		"test:ui": "playwright test",
-		"test:lan-access": "tsc -p tsconfig.gateway-test.json && node --test .lan-test-build/test/lanAccess.test.js .lan-test-build/test/quickTunnel.test.js .lan-test-build/test/cloudflaredBinary.test.js"
+		"test:lan-access": "tsc -p tsconfig.gateway-test.json && node --test .lan-test-build/src/auth/server/test/lanAccess.test.js .lan-test-build/src/auth/tunnel/test/quickTunnel.test.js .lan-test-build/src/auth/tunnel/test/cloudflaredBinary.test.js"
 	},
 	"dependencies": {
 		"@river-dash/global-data-source": "^1.0.0",

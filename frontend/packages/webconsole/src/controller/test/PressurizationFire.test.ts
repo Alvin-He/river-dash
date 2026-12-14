@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { validateFireTiming } from "../fireTiming";
-import { MockStand } from "../MockStand";
+import { MockStand } from "../simulators/MockStand";
 import { MockTopicStore } from "../MockTopicStore";
 import { OperatorEventLog } from "../OperatorEventLog";
 import { canRequestValve, TopicUIController } from "../UIController";

@@ -39,4 +39,4 @@ Session records are purged hourly by the running backend. Browser sessions use
 a cookie; non-browser clients may authenticate with a bearer token. Localhost
 requests currently bypass backend authentication, so network exposure must be
 restricted at the host/firewall and frontend gateway layers. See
-[`AUTH_DEVELOPMENT.md`](../../frontend/packages/webconsole/AUTH_DEVELOPMENT.md).
+[`AUTH_DEVELOPMENT.md`](../../docs/AUTH_DEVELOPMENT.md).

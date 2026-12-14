@@ -55,7 +55,7 @@ simulation to provide telemetry. Demo mode runs locally without stand hardware.
 The backend listens on `127.0.0.1:9090`. The default frontend/GDT setup is for
 local development. Do not expose the backend port directly to untrusted
 networks. For remote viewing, follow the
-[Cloudflare Quick Tunnel guide](./frontend/packages/webconsole/CLOUDFLARE_TUNNEL.md)
+[Cloudflare Quick Tunnel guide](./docs/CLOUDFLARE_TUNNEL.md)
 and its access limitations.
 
 If you wish to run the actual NILE Stand or simulation for NILE Stand, follow 
@@ -84,6 +84,8 @@ For more information on development setup and contribution practices, see
 - [Module developer guide](./docs/MODULE_DEVELOPER_GUIDE.md)
 - [Dashboard movement and resizing](./docs/MOVING_RESIZING_SWEEP.md)
 - [Testing guide](./docs/TESTING.md)
+- [Authentication and access modes](./docs/AUTH_DEVELOPMENT.md)
+- [Cloudflare Quick Tunnel](./docs/CLOUDFLARE_TUNNEL.md)
 - [Webconsole README](./frontend/packages/webconsole/README.md)
 - [Global Data Table README](./frontend/packages/global_data_source/README.md)
 

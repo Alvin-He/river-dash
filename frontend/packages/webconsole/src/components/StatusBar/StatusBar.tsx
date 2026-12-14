@@ -6,22 +6,22 @@ import {
 	useSyncExternalStore,
 	type ReactNode,
 } from "react";
-import { pendingCommandSource } from "../../data/pendingCommandSource";
+import { pendingCommandSource } from "../../data/commands/pendingCommandSource";
 import {
 	mergePendingCommands,
 	type PendingCommand,
-} from "../../data/pendingCommandTracker";
+} from "../../data/commands/pendingCommandTracker";
 import { VALVES } from "../../controller/valves";
 import type {
 	UIController,
 	CommandActivity,
 } from "../../controller/UIController";
 import { standConnection, pendingSummary } from "./statusModel";
-import { statusSource } from "../../data/statusSource";
+import { statusSource } from "../../data/status/statusSource";
 import {
 	DASHBOARD_PROVIDER_KIND,
 	type DashboardProviderKind_t,
-} from "../../data/providerReload";
+} from "../../data/providers/providerReload";
 import type { StatusBarPosition_t } from "../../layout/layoutConstants";
 import { EVENT_SEVERITY } from "../../config/eventEnums";
 import {

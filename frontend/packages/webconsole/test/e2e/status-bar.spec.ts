@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { ACCESS_ROLE, type AccessRole_t } from "../../accessRole";
+import { ACCESS_ROLE, type AccessRole_t } from "../../src/auth/accessRole";
 
 // Isolate the UI from real authentication, backend and stand hardware.
 async function openDashboard(

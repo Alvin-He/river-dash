@@ -1,5 +1,5 @@
 /** Layout preferences are local to this browser and access role. */
-import { ACCESS_ROLE, type AccessRole_t } from "../../accessRole";
+import { ACCESS_ROLE, type AccessRole_t } from "../auth/accessRole";
 
 export type LayoutScope_t = AccessRole_t;
 

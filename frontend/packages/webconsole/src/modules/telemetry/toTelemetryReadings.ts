@@ -3,7 +3,7 @@ import {
 	DATA_ORIGIN,
 	channelDisplayName,
 	type DataSnapshot,
-} from "../../data/types";
+} from "../../data/telemetry/types";
 import type { TelemetryReading } from "./types";
 
 /** Age of the last accepted receipt, without freshness thresholds or colors. */

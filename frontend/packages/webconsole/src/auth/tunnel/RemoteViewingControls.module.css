@@ -1,0 +1,82 @@
+.remote {
+	border: 1px solid var(--color-border);
+	border-radius: 6px;
+	padding: 14px;
+	margin: 18px 0 22px;
+}
+.remoteHeading {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+.remoteHeading h3 {
+	color: var(--color-text-primary);
+	font-size: 14px;
+	margin: 0 0 5px;
+}
+.remoteToggle,
+.copyLink {
+	border: 1px solid var(--color-border);
+	background: var(--color-raised);
+	color: var(--color-text-primary);
+	border-radius: 4px;
+	padding: 9px 12px;
+	font: inherit;
+	font-size: 12px;
+	font-weight: 600;
+	cursor: pointer;
+}
+.remoteToggle[aria-pressed="true"] {
+	border-color: var(--color-accent);
+}
+.remoteToggle:hover:not(:disabled),
+.copyLink:hover:not(:disabled) {
+	background: var(--color-panel);
+	color: var(--color-text-primary);
+}
+.remoteStatus {
+	margin: 14px 0 7px;
+	font-size: 12px;
+	font-weight: 600;
+}
+.error {
+	font-size: 12px;
+	color: var(--color-error);
+}
+.remoteNote {
+	margin: 8px 0 0;
+	color: var(--color-text-secondary);
+	font-size: 11px;
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
+.remoteShare {
+	display: grid;
+	gap: 8px;
+	margin: 12px 0;
+}
+.remoteShare label {
+	font-size: 11px;
+	font-weight: 600;
+}
+.remoteShareRow {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 8px;
+}
+.remoteShare input {
+	width: 100%;
+	min-width: 0;
+	padding: 10px;
+	border: 1px solid var(--color-border);
+	border-radius: 4px;
+	background: var(--color-canvas);
+	color: var(--color-text-primary);
+	font: inherit;
+	font-size: 12px;
+}
+.copyLink {
+	border-color: var(--color-accent);
+	white-space: nowrap;
+}

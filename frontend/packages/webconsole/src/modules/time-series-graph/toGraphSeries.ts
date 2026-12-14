@@ -1,11 +1,11 @@
-import type { DataSnapshot, NumericChannel } from "../../data/types";
+import type { DataSnapshot, NumericChannel } from "../../data/telemetry/types";
 import { GRAPH_PALETTE } from "./graphSettings";
 import {
 	GRAPH_LINE_STYLE,
 	type GraphLineStyle_t,
 	type GraphSeries,
 } from "./types";
-import { CHANNEL_VALUE_KIND } from "../../data/types";
+import { CHANNEL_VALUE_KIND } from "../../data/telemetry/types";
 
 // Preserve the previous default appearance, without encoding style in the source.
 const defaultStyles: readonly GraphLineStyle_t[] = [

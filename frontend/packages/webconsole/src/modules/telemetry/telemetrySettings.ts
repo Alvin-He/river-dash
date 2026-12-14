@@ -2,7 +2,7 @@ import {
 	listSchemaFields,
 	parseGdtTopicBinding,
 	type GdtTopicBinding,
-} from "../../data/gdtBinding";
+} from "../../data/gdt/gdtBinding";
 
 /** Per-display GDT field selection and visibility, saved as JSON. */
 export const TELEMETRY_SETTINGS_KEY = "river-dash-telemetry-overview-v2";

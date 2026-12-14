@@ -2,14 +2,14 @@ export { TopicUIController, canRequestValve } from "./UIController";
 export type { CommandActivity, CommandRecord } from "./UIController";
 export type { UIController } from "./UIController";
 export { MockTopicStore } from "./MockTopicStore";
-export { MockStand } from "./MockStand";
-export { GdtDemoStand } from "./GdtDemoStand";
+export { MockStand } from "./simulators/MockStand";
+export { GdtDemoStand } from "./simulators/GdtDemoStand";
 export type {
 	StandSimulator,
 	PendingMockRequest,
 	AcceptedMockMode,
 	AcceptedMockValve,
-} from "./MockStand";
+} from "./simulators/MockStand";
 export { OperatorEventLog } from "./OperatorEventLog";
 export type { OperatorEvent } from "./OperatorEventLog";
 export { useStandMode } from "./useStandMode";

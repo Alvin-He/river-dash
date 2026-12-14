@@ -15,12 +15,15 @@ import {
 	subscribeToGdtTopicCatalog,
 } from "@river-dash/global-data-source/topic_subscription";
 import type { TopicInfo } from "@river-dash/global-data-source/global_data_table";
-import type { DataOrigin_t } from "../../data/types";
-import { isStandTelemetryTopic } from "../../data/nileTelemetryTopics";
-import { originLabel } from "../../data/originLabel";
-import { CHANNEL_VALUE_KIND } from "../../data/types";
-import { listSchemaFields, schemaFromDeclaration } from "../../data/gdtBinding";
-import type { GdtTopicBinding as GdtTopicBindingConfig } from "../../data/gdtBinding";
+import type { DataOrigin_t } from "../../data/telemetry/types";
+import { isStandTelemetryTopic } from "../../data/gdt/nileTelemetryTopics";
+import { originLabel } from "../../data/telemetry/originLabel";
+import { CHANNEL_VALUE_KIND } from "../../data/telemetry/types";
+import {
+	listSchemaFields,
+	schemaFromDeclaration,
+} from "../../data/gdt/gdtBinding";
+import type { GdtTopicBinding as GdtTopicBindingConfig } from "../../data/gdt/gdtBinding";
 import { formatReceiptAge } from "./toTelemetryReadings";
 import {
 	addTelemetryTopic,

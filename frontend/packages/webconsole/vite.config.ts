@@ -4,7 +4,7 @@ import {
 	backendProxy,
 	createBackendProxy,
 	lanAccessPlugin,
-} from "./lanAccess.js";
+} from "./src/auth/server/lanAccess.js";
 
 /**
  * Normal mode: loopback operator, other TCP clients viewers (existing LAN flow).

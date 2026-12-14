@@ -4,19 +4,19 @@ import {
 	createDefaultTransport,
 } from "@river-dash/global-data-source";
 import { TransportNothing } from "@river-dash/global-data-source/network_stream";
-import { createDashboardDataSource } from "../data/dashboardDataSource";
-import { createDemoGdtProvider } from "../data/demoGdtProvider";
-import { createCommunicationLog } from "../data/communicationLogSource";
-import type { StandProviderSelection } from "../data/providerReload";
-import type { DashboardDataSource } from "../data/types";
-import { statusSource } from "../data/statusSource";
+import { createDashboardDataSource } from "../data/telemetry/dashboardDataSource";
+import { createDemoGdtProvider } from "../data/gdt/demoGdtProvider";
+import { createCommunicationLog } from "../data/status/communicationLogSource";
+import type { StandProviderSelection } from "../data/providers/providerReload";
+import type { DashboardDataSource } from "../data/telemetry/types";
+import { statusSource } from "../data/status/statusSource";
 import { createGdtStandController } from "./gdtStandController";
-import { GdtDemoStand } from "./GdtDemoStand";
+import { GdtDemoStand } from "./simulators/GdtDemoStand";
 import { OperatorEventLog, type OperatorEventReader } from "./OperatorEventLog";
-import type { StandSimulator } from "./MockStand";
+import type { StandSimulator } from "./simulators/MockStand";
 import type { UIController } from "./UIController";
-import { ACCESS_ROLE } from "../../accessRole";
-import { DASHBOARD_PROVIDER_KIND } from "../data/providerReload";
+import { ACCESS_ROLE } from "../auth/accessRole";
+import { DASHBOARD_PROVIDER_KIND } from "../data/providers/providerReload";
 
 interface ProviderBase {
 	readonly dataSource: DashboardDataSource;

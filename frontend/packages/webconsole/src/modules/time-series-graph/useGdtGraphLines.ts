@@ -4,8 +4,8 @@ import {
 	getGdtFieldValue,
 	gdtSchemasMatch,
 	listSchemaFields,
-} from "../../data/gdtBinding";
-import { CHANNEL_VALUE_KIND } from "../../data/types";
+} from "../../data/gdt/gdtBinding";
+import { CHANNEL_VALUE_KIND } from "../../data/telemetry/types";
 import type { GraphPoint, GraphSeries } from "./types";
 import { GRAPH_PALETTE, type GdtGraphLine } from "./graphSettings";
 import { GDT_VALUE_STATUS } from "../../config/gdtEnums";

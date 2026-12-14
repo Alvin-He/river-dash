@@ -10,20 +10,32 @@ export interface ModulePosition {
 export const MODULE_GAP = 16;
 export const MIN_WIDTH = 260;
 export const MIN_SURFACE_WIDTH = 420;
-const MIN_WIDTH_BY_MODULE: Record<string, number> = {
-	telemetry: 300,
-	controls: 300,
-	pid: 300,
-	graphs: 300,
-	pressure: 300,
-	events: 300,
+
+/** Stable identifiers for the dashboard's registered module kinds. */
+export const MODULE_KIND = {
+	Pressure: "pressure",
+	Telemetry: "telemetry",
+	Pid: "pid",
+	Controls: "controls",
+	Events: "events",
+	Graphs: "graphs",
+} as const;
+export type ModuleKind_t = (typeof MODULE_KIND)[keyof typeof MODULE_KIND];
+
+const MIN_WIDTH_BY_MODULE: Record<ModuleKind_t, number> = {
+	[MODULE_KIND.Telemetry]: 300,
+	[MODULE_KIND.Controls]: 300,
+	[MODULE_KIND.Pid]: 300,
+	[MODULE_KIND.Graphs]: 300,
+	[MODULE_KIND.Pressure]: 300,
+	[MODULE_KIND.Events]: 300,
 };
 /** Content region of a 1920 x 1080 (16:9) dashboard, after 16px canvas padding on each side. */
 export const DEFAULT_SURFACE = { width: 1888, height: 1048 };
 const MIN_HEIGHT = 150;
-const MIN_HEIGHT_BY_MODULE: Record<string, number> = {
-	telemetry: 190,
-	graphs: 280,
+const MIN_HEIGHT_BY_MODULE: Partial<Record<ModuleKind_t, number>> = {
+	[MODULE_KIND.Telemetry]: 190,
+	[MODULE_KIND.Graphs]: 280,
 };
 const SNAP_DISTANCE = 32;
 const ALIGN_DISTANCE = 12;
@@ -35,46 +47,57 @@ export interface SnapTarget {
 }
 
 const defaults: DashboardLayout = {
-	pressure: { x: 0, y: 0, width: 350, height: 260 },
-	telemetry: { x: 356, y: 0, width: 350, height: 340 },
-	pid: { x: 356, y: 356, width: 350, height: 250 },
-	controls: { x: 722, y: 0, width: 350, height: 410 },
-	events: { x: 722, y: 426, width: 350, height: 220 },
-	graphs: { x: 1088, y: 0, width: 560, height: 420 },
+	[MODULE_KIND.Pressure]: { x: 0, y: 0, width: 350, height: 260 },
+	[MODULE_KIND.Telemetry]: { x: 356, y: 0, width: 350, height: 340 },
+	[MODULE_KIND.Pid]: { x: 356, y: 356, width: 350, height: 250 },
+	[MODULE_KIND.Controls]: { x: 722, y: 0, width: 350, height: 410 },
+	[MODULE_KIND.Events]: { x: 722, y: 426, width: 350, height: 220 },
+	[MODULE_KIND.Graphs]: { x: 1088, y: 0, width: 560, height: 420 },
 };
 
 export const MAX_MODULES_PER_KIND = 8;
 
 /** Supported dashboard modules, labels, and instance limits. Operational panels are single-instance. */
 export const MODULE_CATALOG = [
-	{ kind: "pressure", label: "Stand simulator", limit: 1 },
+	{ kind: MODULE_KIND.Pressure, label: "Stand simulator", limit: 1 },
 	{
-		kind: "telemetry",
+		kind: MODULE_KIND.Telemetry,
 		label: "Telemetry overview",
 		limit: MAX_MODULES_PER_KIND,
 	},
-	{ kind: "pid", label: "P&ID", limit: 1 },
-	{ kind: "controls", label: "Stand controls / monitoring", limit: 1 },
-	{ kind: "events", label: "Communication log", limit: 1 },
-	{ kind: "graphs", label: "Time series graph", limit: MAX_MODULES_PER_KIND },
+	{ kind: MODULE_KIND.Pid, label: "P&ID", limit: 1 },
+	{
+		kind: MODULE_KIND.Controls,
+		label: "Stand controls / monitoring",
+		limit: 1,
+	},
+	{ kind: MODULE_KIND.Events, label: "Communication log", limit: 1 },
+	{
+		kind: MODULE_KIND.Graphs,
+		label: "Time series graph",
+		limit: MAX_MODULES_PER_KIND,
+	},
 ] as const;
-export type ModuleKind_t = (typeof MODULE_CATALOG)[number]["kind"];
 /** Module types that support multiple saved instances. */
 export const REPEATABLE_MODULE_KIND = {
-	Graphs: "graphs",
-	Telemetry: "telemetry",
+	Graphs: MODULE_KIND.Graphs,
+	Telemetry: MODULE_KIND.Telemetry,
 } as const;
 export type RepeatableModuleKind_t =
 	(typeof REPEATABLE_MODULE_KIND)[keyof typeof REPEATABLE_MODULE_KIND];
 export const moduleIds = MODULE_CATALOG.map(({ kind }) => kind);
 export type ManagedModule = { id: string; kind: ModuleKind_t; label: string };
 
+const REPEATABLE_MODULE_ID_PATTERN = /^([a-z]+)(?:-([1-9][0-9]{0,2}))?$/;
+
 /** Handles repeatable module kind. */
 export function repeatableModuleKind(
 	id: string,
 ): RepeatableModuleKind_t | null {
-	if (/^graphs(?:-[1-9][0-9]{0,2})?$/.test(id)) return "graphs";
-	if (/^telemetry(?:-[1-9][0-9]{0,2})?$/.test(id)) return "telemetry";
+	const match = REPEATABLE_MODULE_ID_PATTERN.exec(id);
+	if (!match) return null;
+	if (match[1] === MODULE_KIND.Graphs) return MODULE_KIND.Graphs;
+	if (match[1] === MODULE_KIND.Telemetry) return MODULE_KIND.Telemetry;
 	return null;
 }
 
@@ -169,11 +192,13 @@ export function removeDashboardModule(
 }
 /** Handles min height for. */
 export function minHeightFor(id: string): number {
-	return MIN_HEIGHT_BY_MODULE[repeatableModuleKind(id) ?? id] ?? MIN_HEIGHT;
+	const kind = repeatableModuleKind(id) ?? moduleKind(id);
+	return (kind ? MIN_HEIGHT_BY_MODULE[kind] : undefined) ?? MIN_HEIGHT;
 }
 /** Handles min width for. */
 export function minWidthFor(id: string): number {
-	return MIN_WIDTH_BY_MODULE[repeatableModuleKind(id) ?? id] ?? MIN_WIDTH;
+	const kind = repeatableModuleKind(id) ?? moduleKind(id);
+	return kind ? MIN_WIDTH_BY_MODULE[kind] : MIN_WIDTH;
 }
 /** Handles copy. */
 const copy = (layout: DashboardLayout): DashboardLayout =>

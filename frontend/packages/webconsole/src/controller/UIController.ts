@@ -24,7 +24,7 @@ import { EVENT_KIND, EVENT_SEVERITY } from "../config/eventEnums";
 import {
 	DASHBOARD_PROVIDER_KIND,
 	type DashboardProviderKind_t,
-} from "../data/providerReload";
+} from "../data/providers/providerReload";
 
 // Retain the existing public export for modules that import from UIController.
 export { canRequestValve } from "./modeRules";

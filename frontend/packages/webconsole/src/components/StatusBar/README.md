@@ -68,7 +68,7 @@ contract requires initial/replayed state and updates on actual connection loss.
 
 ### Pending commands
 
-`data/pendingCommandTracker.ts` tracks requests from the shared GDT command and
+`data/commands/pendingCommandTracker.ts` tracks requests from the shared GDT command and
 response topics by unique command ID. It handles remote live samples and local
 Demo topics, so the status bar does not receive a separate simulator pending
 source. Live operators also see locally submitted, unacknowledged requests
@@ -118,9 +118,9 @@ Entries use this format:
           123457µs [CRT] <Stand> Communication failure
 ```
 
-`data/nileMessages.ts` parses the header severity, monotonic source timestamp, tag,
+`data/commands/nileMessages.ts` parses the header severity, monotonic source timestamp, tag,
 and body. Only ERR and CRT headers qualify; markers in the body do not affect
-severity. `data/statusSource.ts` retains the last qualifying message in arrival
+severity. `data/status/statusSource.ts` retains the last qualifying message in arrival
 order, since source clocks can restart. Routine logs never clear it. The source
 timestamp is not a wall-clock date. Backend warnings and informational logs are
 not sent to the status topic. The updated `command_log.rs` writes command and

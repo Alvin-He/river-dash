@@ -30,7 +30,7 @@ import {
 import {
 	DASHBOARD_PROVIDER_KIND,
 	type DashboardProviderKind_t,
-} from "../data/providerReload";
+} from "../data/providers/providerReload";
 import { OperatorEventLog } from "./OperatorEventLog";
 import { TopicUIController } from "./UIController";
 import { auditModeEntryPreconditions } from "./modeRules";
@@ -55,18 +55,18 @@ import {
 	GDT_VALVE_REPORTS,
 } from "./gdtStandTopicNames";
 import { EVENT_KIND, EVENT_SEVERITY } from "../config/eventEnums";
-import { parseCommandResponse } from "../data/pendingCommandTracker";
+import { parseCommandResponse } from "../data/commands/pendingCommandTracker";
 import {
 	commandDeclaration,
 	uniqueVariant,
 	ambiguousPressureCommand,
-} from "../data/commandDeclarations";
+} from "../data/commands/commandDeclarations";
 import {
 	STREAM_ALIVE_TOPIC,
 	COMMAND_ALIVE_TOPIC,
 	connectionReportSample,
 	parseConnectionReport,
-} from "../data/standConnectionTopics";
+} from "../data/connections/standConnectionTopics";
 
 /** Handles enum for mode. */
 function enumForMode(mode: OperatingMode_t, declaration?: Any): Enum {

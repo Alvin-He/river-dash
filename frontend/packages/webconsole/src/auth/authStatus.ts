@@ -1,4 +1,4 @@
-import type { AccessRole_t } from "../../accessRole";
+import type { AccessRole_t } from "./accessRole";
 
 /** Authentication state used while resolving a console session. */
 export const AUTH_STATUS = {

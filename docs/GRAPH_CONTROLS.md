@@ -18,18 +18,18 @@ The X-axis shows seconds relative to the newest sample. Panning beyond the avail
 
 ## Pan, scroll, zoom
 
-| Action | Behavior |
-|---|---|
-| Mouse wheel over graph | **Vertically scroll/pan** the Y-axis |
-| Drag vertically on plot | Pan the Y-axis following pointer movement |
-| Shift + wheel | Pan the time window earlier/later |
-| Ctrl/Cmd + wheel | Zoom the Y-axis |
-| Alt + wheel | Zoom the X-axis |
-| Focus plot and press Up/Down | Pan vertically |
-| Focus plot and press Left/Right | Pan in time |
-| Focus plot and press + / − | Zoom the Y-axis |
-| Quick ← → + − buttons | Pan/zoom time window |
-| Settings → Pan / Zoom buttons | Y-axis pan and zoom with no wheel required |
+| Action                          | Behavior                                   |
+| ------------------------------- | ------------------------------------------ |
+| Mouse wheel over graph          | **Vertically scroll/pan** the Y-axis       |
+| Drag vertically on plot         | Pan the Y-axis following pointer movement  |
+| Shift + wheel                   | Pan the time window earlier/later          |
+| Ctrl/Cmd + wheel                | Zoom the Y-axis                            |
+| Alt + wheel                     | Zoom the X-axis                            |
+| Focus plot and press Up/Down    | Pan vertically                             |
+| Focus plot and press Left/Right | Pan in time                                |
+| Focus plot and press + / −      | Zoom the Y-axis                            |
+| Quick ← → + − buttons           | Pan/zoom time window                       |
+| Settings → Pan / Zoom buttons   | Y-axis pan and zoom with no wheel required |
 
 Scroll behavior only captures gestures over the **plot surface**. The module remains movable using its header and resizable using the existing handles when dashboard editing is unlocked. The graph settings panel has its own scrollbar and doesn't resize neighboring modules.
 
@@ -53,8 +53,8 @@ Selected channels currently share a **single Y-axis**. A `MIXED UNITS` warning a
 - `GraphPlot.tsx` — responsive SVG graph, wheel/drag/keyboard handlers.
 - `graphMath.ts` — viewport filtering, axis ticks, zoom, pan, line types.
 - `graphSettings.ts` — persistence, input validation and channel defaults.
-- `src/data/demoDataSource.ts` — 10,000 synthetic 1 Hz samples per channel.
-- `src/data/gdtDataSource.ts` — remote GDT readings and bounded numeric history.
+- `src/data/telemetry/demoDataSource.ts` — 10,000 synthetic 1 Hz samples per channel.
+- `src/data/gdt/gdtDataSource.ts` — remote GDT readings and bounded numeric history.
 - `useGdtGraphLines.ts` — configured topic subscriptions, schema checks and bounded graph histories. See [data source integration](DATA_SOURCES.md).
 - `frontend/packages/webconsole/src/layout/layoutConfigurations.ts` — optional graph settings in portable named layouts.
 

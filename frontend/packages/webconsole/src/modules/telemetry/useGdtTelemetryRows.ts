@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { subscribeToGdtTopic } from "@river-dash/global-data-source/topic_subscription";
-import { getGdtFieldValue, gdtSchemasMatch } from "../../data/gdtBinding";
-import type { NumericTextKind_t } from "../../data/types";
+import { getGdtFieldValue, gdtSchemasMatch } from "../../data/gdt/gdtBinding";
+import type { NumericTextKind_t } from "../../data/telemetry/types";
 import type { TelemetryDisplayRow } from "./telemetrySettings";
 import { GDT_VALUE_STATUS } from "../../config/gdtEnums";
 

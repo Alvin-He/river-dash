@@ -6,7 +6,7 @@ import {
 	STATUS_BAR_POSITION,
 	type StatusBarPosition_t,
 } from "../../layout/layoutConstants";
-import { ACCESS_ROLE, type AccessRole_t } from "../../../accessRole";
+import { ACCESS_ROLE, type AccessRole_t } from "../../auth/accessRole";
 import type { LayoutMessageType_t } from "../../layout/layoutMessageType";
 import {
 	MODULE_CATALOG,
