@@ -2,7 +2,8 @@
 
 # This script automatically runs pre-commit tasks
 #   then commits your code using `git commit`
-# Usage: ./commit <git commit options>
+# Usage: ./commit [git commit options]
+# With no arguments, run checks and show git status without committing.
 
 set -e
 
@@ -13,15 +14,21 @@ cd "${SCRIPT_DIR}"
 
 echo "Running Pre-Commit tasks:"
 
-echo "Format Frontend"
+echo "Check Frontend"
 cd "${SCRIPT_DIR}/frontend"
-npm run format
+npm run check
 
 
-echo "Format Backend"
+echo "Check Backend"
 cd "${SCRIPT_DIR}/backend"
-cargo +nightly fmt
-cargo +nightly check
+cargo +nightly fmt -- --check
+RUSTFLAGS="-D warnings" cargo +nightly check --locked --all-targets
 
-echo "Committing"
-git commit "$@"
+cd "${SCRIPT_DIR}"
+if [[ "$#" -eq 0 ]]; then
+	echo "Git status"
+	git status
+else
+	echo "Committing"
+	git commit "$@"
+fi

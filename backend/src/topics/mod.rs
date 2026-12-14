@@ -1,15 +1,10 @@
 use itertools::Itertools;
 use nile_common::log::Severity;
 use nile_common::{info, log};
-use std::{
-	collections::HashMap,
-	ops::{Deref, DerefMut},
-	sync::Arc,
-	time::SystemTime,
-};
+use std::{collections::HashMap, ops::Deref, sync::Arc, time::SystemTime};
 use tokio::sync::{
-	broadcast::{self, error::RecvError},
 	Mutex,
+	broadcast::{self, error::RecvError},
 };
 
 use crate::stream::{
@@ -48,6 +43,7 @@ pub enum DefTypes {
 }
 
 impl From<&DefTypes> for DataType {
+	/// Maps a declaration to its protocol data type.
 	fn from(value: &DefTypes) -> Self {
 		match value {
 			DefTypes::F32 => DataType::F32,
@@ -68,6 +64,7 @@ impl From<&DefTypes> for DataType {
 }
 
 impl From<&DefTypes> for ImplTypes {
+	/// Builds the zero or empty runtime value described by a declaration.
 	fn from(value: &DefTypes) -> Self {
 		match value {
 			DefTypes::F32 => ImplTypes::F32(0.0),
@@ -96,6 +93,7 @@ impl From<&DefTypes> for ImplTypes {
 }
 
 impl DefTypes {
+	/// Serializes this topic declaration using the stream protocol schema.
 	fn network_serialize_declare(
 		&self,
 	) -> Result<Box<serde_json::value::RawValue>, serde_json::Error> {
@@ -150,6 +148,7 @@ impl DefTypes {
 		}
 	}
 
+	/// Rebuilds a topic declaration from its protocol type and payload.
 	fn network_deserialize_declare(
 		data_type: DataType,
 		value: RawJson,
@@ -243,6 +242,7 @@ pub enum ImplTypes {
 }
 
 impl From<&ImplTypes> for DataType {
+	/// Maps a runtime value to its protocol data type.
 	fn from(value: &ImplTypes) -> Self {
 		match value {
 			ImplTypes::F32(_) => DataType::F32,
@@ -329,6 +329,7 @@ impl ImplTypes {
 		}
 	}
 
+	/// Serializes this runtime value as a protocol update payload.
 	pub fn network_serialize_update(
 		&self,
 	) -> Result<RawJson, serde_json::Error> {
@@ -400,6 +401,7 @@ impl ImplTypes {
 		}
 	}
 
+	/// Applies a protocol payload to this value using its existing variant.
 	fn apply_network_update(
 		&mut self,
 		value: RawJson,
@@ -499,6 +501,7 @@ macro_rules! impl_try_from_for_type {
 		impl TryFrom<ImplTypes> for $t {
 			type Error = &'static str;
 
+			/// Converts a runtime value into the requested scalar type.
 			fn try_from(value: ImplTypes) -> Result<Self, Self::Error> {
 				match value {
 					ImplTypes::$v(v) => Ok(v),
@@ -519,44 +522,10 @@ impl_try_from_for_type!(f32, F32);
 impl_try_from_for_type!(f64, F64);
 impl_try_from_for_type!(String, Message);
 
-#[derive(Debug, Clone)]
-#[repr(transparent)]
-pub struct Wrapper<T>(pub T);
-impl<T> Deref for Wrapper<T> {
-	type Target = T;
-
-	fn deref(&self) -> &Self::Target {
-		&self.0
-	}
-}
-impl<T> DerefMut for Wrapper<T> {
-	fn deref_mut(&mut self) -> &mut Self::Target {
-		&mut self.0
-	}
-}
-impl<T: TryFrom<i32>> TryFrom<i32> for Wrapper<T> {
-	type Error = T::Error;
-
-	fn try_from(value: i32) -> Result<Self, Self::Error> {
-		Ok(Self(value.try_into()?))
-	}
-}
-
-impl<T: TryFrom<i32>> TryFrom<ImplTypes> for Wrapper<T> {
-	type Error = &'static str;
-
-	fn try_from(value: ImplTypes) -> Result<Self, Self::Error> {
-		match value {
-			ImplTypes::Enumeration(Some(v)) => {
-				Ok(v.try_into().map_err(|_| "Bad Variant")?)
-			}
-			_ => Err("Bad Type"),
-		}
-	}
-}
 impl<T: TryFrom<ImplTypes>> TryFrom<ImplTypes> for Vec<T> {
 	type Error = &'static str;
 
+	/// Converts every group or record item into the requested element type.
 	fn try_from(value: ImplTypes) -> Result<Self, Self::Error> {
 		match value {
 			ImplTypes::Record(v) | ImplTypes::Group(v) => Ok(v
@@ -577,6 +546,7 @@ pub struct TopicUpdate {
 }
 
 impl TopicUpdate {
+	/// Creates a local update with the supplied value and timestamp.
 	pub const fn new(data: ImplTypes, ts: SystemTime) -> Self {
 		Self {
 			data,
@@ -585,36 +555,17 @@ impl TopicUpdate {
 		}
 	}
 
+	/// Returns the typed value carried by this update.
 	pub const fn get_data(&self) -> &ImplTypes {
 		&self.data
 	}
 
+	/// Returns the system timestamp associated with this update.
 	pub const fn get_timestamp(&self) -> &SystemTime {
 		&self.ts
 	}
 
-	pub fn clone_as<T: TryFrom<ImplTypes, Error = &'static str>>(
-		&self,
-	) -> Result<T, &'static str> {
-		self.data.clone().try_into()
-	}
-
-	pub fn try_set_data(
-		&mut self,
-		data: ImplTypes,
-		ts: SystemTime,
-	) -> Result<&Self, &'static str> {
-		if Into::<DataType>::into(&self.data) != (&data).into() {
-			return Err("Not the same type!");
-		}
-
-		self.data = data;
-		self.ts = ts;
-		self.from_network = false;
-
-		Ok(self)
-	}
-
+	/// Encodes this update as a named stream protocol message.
 	pub fn network_serialize_update_msg(
 		&self,
 		topic_name: impl AsRef<str>,
@@ -636,7 +587,6 @@ impl TopicUpdate {
 #[derive(Debug)]
 pub struct Topic {
 	name: String,
-	mode: TopicOpenMode,
 	def: DefTypes,
 	stream: broadcast::Sender<TopicUpdate>,
 	latest_update: Arc<Mutex<Option<TopicUpdate>>>,
@@ -644,14 +594,14 @@ pub struct Topic {
 }
 
 impl Topic {
+	/// Creates a topic with an update channel and the supplied wire declaration.
 	pub fn new(
 		name: String,
-		mode: TopicOpenMode,
+		_mode: TopicOpenMode,
 		definition: DefTypes,
 	) -> Self {
 		Self {
 			name,
-			mode,
 			def: definition,
 			peer_mode: None,
 			stream: broadcast::Sender::new(BROADCAST_CHANNEL_SIZE),
@@ -659,22 +609,22 @@ impl Topic {
 		}
 	}
 
+	/// Returns this topic's stable name.
 	pub const fn get_name(&self) -> &str {
 		self.name.as_str()
 	}
 
-	pub const fn get_mode(&self) -> &TopicOpenMode {
-		&self.mode
-	}
-
+	/// Subscribes to local and network updates published to this topic.
 	pub fn subscribe(&self) -> broadcast::Receiver<TopicUpdate> {
 		self.stream.subscribe()
 	}
 
+	/// Returns a sender for publishing updates to this topic.
 	pub fn publish(&self) -> broadcast::Sender<TopicUpdate> {
 		self.stream.clone()
 	}
 
+	/// Replicates local topic updates to the server's outgoing stream.
 	fn replicate_network(&self, server: &ReplicationServer) {
 		let mut rx = self.stream.subscribe();
 		let tx = server.publish_outgoing();
@@ -721,6 +671,7 @@ impl Topic {
 		});
 	}
 
+	/// Serializes this topic's declaration for a peer.
 	pub fn network_serialize_declare_msg(
 		&self,
 	) -> Result<JSONMsg, serde_json::Error> {
@@ -736,6 +687,7 @@ impl Topic {
 		})
 		.map(|s| s.into())
 	}
+	/// Creates a topic from a peer's declaration message payload.
 	pub fn network_deserialize_declare(
 		value: RawJson,
 	) -> Result<Self, serde_json::Error> {
@@ -748,6 +700,7 @@ impl Topic {
 		))
 	}
 
+	/// Applies a peer update and forwards it to local subscribers.
 	pub async fn network_deserialize_update(
 		&self,
 		value: RawJson,
@@ -775,6 +728,7 @@ impl Topic {
 		Ok(())
 	}
 
+	/// Serializes the latest cached update when one has been received.
 	async fn network_serialize_latest_update_msg(
 		&self,
 	) -> Result<Option<JSONMsg>, serde_json::Error> {
@@ -788,18 +742,12 @@ impl Topic {
 #[derive(Debug)]
 pub struct TopicRegistryData {
 	network_topics: HashMap<String, Arc<Topic>>,
-	local_topics: HashMap<String, Arc<Topic>>,
 	rc_server: ReplicationServer,
 	tx: broadcast::Sender<JSONMsg>,
 }
 
 impl TopicRegistryData {
-	pub fn init_local_topic(&mut self, topic: Topic) -> &mut Self {
-		self.local_topics
-			.insert(topic.get_name().into(), topic.into());
-		self
-	}
-
+	/// Registers and replicates a topic, advertising the specified peer access mode.
 	pub fn init_network_topic(
 		&mut self,
 		mut topic: Topic,
@@ -817,13 +765,12 @@ impl TopicRegistryData {
 		self
 	}
 
+	/// Looks up a registered topic by its exact name.
 	pub fn get_topic(&self, name: impl AsRef<str>) -> Option<Arc<Topic>> {
-		self.network_topics
-			.get(name.as_ref())
-			.or_else(|| self.local_topics.get(name.as_ref()))
-			.map(|v| v.clone())
+		self.network_topics.get(name.as_ref()).map(|v| v.clone())
 	}
 
+	/// Sends a declaration for a topic using the selected peer access mode.
 	fn send_topic_declare(&self, topic: &mut Topic, peer_mode: TopicOpenMode) {
 		topic.peer_mode = Some(peer_mode);
 		let msg = match topic.network_serialize_declare_msg() {
@@ -848,16 +795,17 @@ pub struct TopicRegistry(Arc<Mutex<TopicRegistryData>>);
 impl Deref for TopicRegistry {
 	type Target = Mutex<TopicRegistryData>;
 
+	/// Exposes the registry's async mutex for existing topic registration flows.
 	fn deref(&self) -> &Self::Target {
 		self.0.as_ref()
 	}
 }
 
 impl TopicRegistry {
+	/// Creates a shared registry and starts replication and bootstrap listeners.
 	pub fn new(rc_server: &ReplicationServer) -> Self {
 		let this = Self(Arc::new(Mutex::new(TopicRegistryData {
 			network_topics: HashMap::new(),
-			local_topics: HashMap::new(),
 			tx: rc_server.publish_outgoing(),
 			rc_server: rc_server.clone(),
 		})));
@@ -866,6 +814,7 @@ impl TopicRegistry {
 		this
 	}
 
+	/// Receives peer messages and applies declarations and updates to the registry.
 	fn replicate_rx(&self) {
 		let this = self.clone();
 		tokio::spawn(async move {
@@ -880,7 +829,11 @@ impl TopicRegistry {
 						{
 							Ok(m) => m,
 							Err(e) => {
-								log!(Severity::Error, LOG_TAG, "Topic Registry: Unable to deserialize message! {e}");
+								log!(
+									Severity::Error,
+									LOG_TAG,
+									"Topic Registry: Unable to deserialize message! {e}"
+								);
 								continue;
 							}
 						};
@@ -920,7 +873,8 @@ impl TopicRegistry {
 									) {
 										Ok(t) => Arc::new(t),
 										Err(e) => {
-											log!(Severity::Error,
+											log!(
+												Severity::Error,
 												LOG_TAG,
 												"Topic: Unable to deserialize declare: {e}"
 											);
@@ -963,6 +917,7 @@ impl TopicRegistry {
 		});
 	}
 
+	/// Answers bootstrap requests with declarations and cached topic values.
 	fn watch_bootstrap(&self) {
 		let this = self.clone();
 		tokio::spawn(async move {
@@ -994,14 +949,18 @@ impl TopicRegistry {
 				for topic in lock.network_topics.values() {
 					match topic.network_serialize_declare_msg() {
 						Ok(msg) => _ = tx.send(msg),
-						Err(e) => log!(Severity::Error, LOG_TAG,
+						Err(e) => log!(
+							Severity::Error,
+							LOG_TAG,
 							"Topic Registry: Unable to serialize declare for bootstrap! {e}"
 						),
 					}
 					match topic.network_serialize_latest_update_msg().await {
 						Ok(Some(msg)) => _ = tx.send(msg),
 						Ok(None) => {}
-						Err(e) => log!(Severity::Error, LOG_TAG,
+						Err(e) => log!(
+							Severity::Error,
+							LOG_TAG,
 							"Topic Registry: Unable to serialize latest update for bootstrap! {e}"
 						),
 					}
@@ -1090,12 +1049,14 @@ mod tests {
 				ImplTypes::Message("ready".into()),
 			])
 		);
-		assert!(tokio::time::timeout(
-			std::time::Duration::from_millis(20),
-			outgoing.recv()
-		)
-		.await
-		.is_err());
+		assert!(
+			tokio::time::timeout(
+				std::time::Duration::from_millis(20),
+				outgoing.recv()
+			)
+			.await
+			.is_err()
+		);
 
 		let message = topic
 			.network_serialize_latest_update_msg()

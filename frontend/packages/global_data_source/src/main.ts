@@ -4,6 +4,7 @@ import { GDT } from "./global_data_table.ts";
 import * as RiverDashTypes from "./types.ts";
 import { TopicOpenMode } from "./literals.ts";
 
+/** Exercises reading and writing GDT values during local development. */
 function test() {
 	const _a = GDT.get_topic("hello", TopicOpenMode.Read).match(
 		(t) => {

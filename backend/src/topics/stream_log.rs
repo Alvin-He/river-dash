@@ -5,10 +5,10 @@ use std::{
 };
 
 use nile_common::{error, warning};
-use tokio::sync::broadcast::{error::RecvError, Receiver};
+use tokio::sync::broadcast::{Receiver, error::RecvError};
 
 use super::{DefTypes, ImplTypes, TopicUpdate};
-use crate::{intake::command_log::csv_escape, run_dir::RUN_DIR, LOG_TAG};
+use crate::{LOG_TAG, intake::command_log::csv_escape, run_dir::RUN_DIR};
 
 /// Start logging a topic to <run dir>/<topic>.csv.
 pub fn spawn(name: String, def: &DefTypes, mut rx: Receiver<TopicUpdate>) {
@@ -68,6 +68,7 @@ pub fn spawn(name: String, def: &DefTypes, mut rx: Receiver<TopicUpdate>) {
 	});
 }
 
+/// Opens or creates the topic CSV file and writes its header when empty.
 fn open(name: &str, cols: &[String]) -> io::Result<File> {
 	let safe: String = name
 		.chars()
@@ -111,6 +112,7 @@ fn columns(def: &DefTypes) -> Vec<String> {
 	cols
 }
 
+/// Appends leaf column names for a nested declaration using slash paths.
 fn collect_columns(path: &str, def: &DefTypes, out: &mut Vec<String>) {
 	match def {
 		DefTypes::Group(items) | DefTypes::Record(items) => {

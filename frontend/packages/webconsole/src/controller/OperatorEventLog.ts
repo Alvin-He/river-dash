@@ -1,48 +1,51 @@
-import type { Unsubscribe } from "./topics";
+import {
+	EVENT_KIND,
+	EVENT_SEVERITY,
+	type EventKind_t,
+	type EventSeverity_t,
+} from "../config/eventEnums";
+import type {
+	OperatorEvent,
+	OperatorEventWriter,
+} from "../contracts/operatorEvents";
 
-export type EventKind = "REQUEST" | "RESPONSE" | "REPORT" | "SYSTEM" | "LOG";
-export type EventSeverity = "debug" | "info" | "warning" | "error" | "critical" | "unknown";
-export interface OperatorEvent {
-	id: number;
-	occurredAt: string;
-	kind: EventKind;
-	severity: EventSeverity;
-	message: string;
-	commandId?: string;
-}
 /**
  * Session-local operator log. Entries are immutable and capped to avoid
  * unbounded browser memory use. This is NOT the required persistent stand log.
  */
-export interface OperatorEventReader {
-	snapshot(): readonly OperatorEvent[];
-	subscribe(listener: () => void): Unsubscribe;
-}
 
-export class OperatorEventLog implements OperatorEventReader {
+export class OperatorEventLog implements OperatorEventWriter {
 	private entries: OperatorEvent[] = [];
 	private listeners = new Set<() => void>();
 	private nextId = 1;
 	private readonly limit = 500;
 
-	hasCommandEvent(kind: "REQUEST" | "RESPONSE", commandId: string): boolean {
-		return this.entries.some((entry) => entry.kind === kind && entry.commandId === commandId);
+	/** Checks whether an event records a command. */
+	hasCommandEvent(
+		kind: typeof EVENT_KIND.Request | typeof EVENT_KIND.Response,
+		commandId: string,
+	): boolean {
+		return this.entries.some(
+			(entry) => entry.kind === kind && entry.commandId === commandId,
+		);
 	}
 
 	/** Stable, read-only snapshot for React's useSyncExternalStore. */
 	snapshot(): readonly OperatorEvent[] {
 		return this.entries;
 	}
-	subscribe(listener: () => void): Unsubscribe {
+	/** Handles subscribe. */
+	subscribe(listener: () => void): () => void {
 		this.listeners.add(listener);
 		return () => {
 			this.listeners.delete(listener);
 		};
 	}
+	/** Handles record. */
 	record(
-		kind: EventKind,
+		kind: EventKind_t,
 		message: string,
-		severity: EventSeverity = "info",
+		severity: EventSeverity_t = EVENT_SEVERITY.Info,
 		commandId?: string,
 		occurredAt = new Date().toISOString(),
 	): void {

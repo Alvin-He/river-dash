@@ -1,8 +1,4 @@
-use std::{
-	io,
-	sync::OnceLock,
-	time::SystemTime,
-};
+use std::{io, sync::OnceLock, time::SystemTime};
 
 use tokio::sync::broadcast::Sender;
 
@@ -19,6 +15,7 @@ pub fn attach(sender: Sender<TopicUpdate>) {
 pub struct StatusLogTarget;
 
 impl nile_common::log::Target for StatusLogTarget {
+	/// Writes a structured application log message to the status topic.
 	fn log(&self, message: &nile_common::log::Message) -> io::Result<()> {
 		let severity = match message.severity {
 			nile_common::log::Severity::Debug => "[DBG]",

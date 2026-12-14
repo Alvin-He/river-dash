@@ -1,16 +1,21 @@
 import { useEffect, useState } from "react";
-import { ModuleFrame } from "../../components/ModuleFrame";
+import { ModuleFrame, MODULE_STATUS } from "../../components/ModuleFrame";
 import { canRequestValve } from "../../controller/UIController";
 import { evaluateModeTransition } from "../../controller/modeRules";
 import {
-	OPERATING_MODES,
+	OPERATING_MODE,
 	VALVES,
+	COMMAND_KIND,
+	COMMAND_STATUS,
+	VALVE_TARGET,
+	VALVE_STATE,
 	useStandMode,
 	validateFireTiming,
 	type CommandActivity,
 	type CommandRecord,
 	type FireTiming,
-	type OperatingMode,
+	type OperatingMode_t,
+	type ValveTarget_t,
 	type UIController,
 	type ValveStates,
 } from "../../controller";
@@ -21,13 +26,11 @@ interface Props {
 	isAffected?: boolean;
 }
 
-type ValveTarget = "OPEN" | "CLOSED";
-
-const MODE_LABELS: Record<OperatingMode, string> = {
-	SAFE: "SAFE",
-	CHECKOUT: "Checkout",
-	OX_FILL: "Ox fill",
-	PRESSURIZATION_FIRE: "Press / Fire",
+const MODE_LABELS: Record<OperatingMode_t, string> = {
+	[OPERATING_MODE.Safe]: OPERATING_MODE.Safe,
+	[OPERATING_MODE.Checkout]: "Checkout",
+	[OPERATING_MODE.OxFill]: "Ox fill",
+	[OPERATING_MODE.PressurizationFire]: "Press / Fire",
 };
 
 /** Reported = green; pending = dashed orange; available = solid orange. */
@@ -78,6 +81,7 @@ export function ModeControlsModule({ controller, isAffected = false }: Props) {
 		[controller],
 	);
 
+	/** Handles submit request. */
 	function submitRequest(send: () => string): void {
 		try {
 			setLastRequestId(send());
@@ -99,35 +103,40 @@ export function ModeControlsModule({ controller, isAffected = false }: Props) {
 	const hasFireInput = Object.values(fireInputs).some(
 		(value) => value.trim().length > 0,
 	);
-	const pendingFire = activity.some((request) => request.kind === "FIRE");
-	const pendingMode = activity.some((request) => request.kind === "MODE");
+	const pendingFire = activity.some(
+		(request) => request.kind === COMMAND_KIND.Fire,
+	);
+	const pendingMode = activity.some(
+		(request) => request.kind === COMMAND_KIND.Mode,
+	);
 	const permittedValves = VALVES.filter(({ id }) => canRequestValve(mode, id));
 	const lastRecord = history.find((record) => record.id === lastRequestId);
 
+	/** Handles feedback. */
 	function feedback(): string {
 		if (requestError) return requestError;
 		if (!lastRequestId) return "No requests yet";
 		if (!lastRecord) return `${lastRequestId}: no longer in recent history`;
 		const subject =
-			lastRecord.kind === "MODE"
+			lastRecord.kind === COMMAND_KIND.Mode
 				? `Mode ${lastRecord.target}`
-				: lastRecord.kind === "VALVE"
+				: lastRecord.kind === COMMAND_KIND.Valve
 					? `Valve ${lastRecord.valve} ${lastRecord.target}`
 					: "Fire";
 		switch (lastRecord.status) {
-			case "SENT":
+			case COMMAND_STATUS.Sent:
 				return `${subject}: request sent (${lastRecord.id})`;
-			case "APPLIED":
+			case COMMAND_STATUS.Applied:
 				return `${subject}: applied locally (${lastRecord.id})`;
-			case "ACCEPTED":
+			case COMMAND_STATUS.Accepted:
 				return `${subject}: accepted (${lastRecord.id})`;
-			case "REPORTED":
+			case COMMAND_STATUS.Reported:
 				return `${subject}: matching state report (${lastRecord.id})`;
-			case "REJECTED":
+			case COMMAND_STATUS.Rejected:
 				return `${subject}: rejected — ${lastRecord.detail}`;
-			case "UNCERTAIN":
+			case COMMAND_STATUS.Uncertain:
 				return `${subject}: outcome uncertain — ${lastRecord.detail}`;
-			case "SEND_FAILED":
+			case COMMAND_STATUS.SendFailed:
 				return `${subject}: could not publish — ${lastRecord.detail}`;
 		}
 	}
@@ -135,27 +144,25 @@ export function ModeControlsModule({ controller, isAffected = false }: Props) {
 	return (
 		<ModuleFrame
 			title="Mode & valve control"
-			status="warning"
+			status={MODULE_STATUS.Warning}
 			statusLabel="NILE controls"
 			className={isAffected ? "affected-module" : ""}
 		>
 			<div className={styles.container}>
 				<div className={styles.modeSummary}>
 					<span className={styles.label}>Operator mode</span>
-					<strong>{mode ? MODE_LABELS[mode] : "UNKNOWN"}</strong>
+					<strong>{mode ? MODE_LABELS[mode] : VALVE_STATE.Unknown}</strong>
 					<span className={styles.legend}>Green: report · Orange: request</span>
 				</div>
 
-				<div
-					className={styles.modeButtons}
-					aria-label="Request stand mode"
-				>
-					{OPERATING_MODES.map((target) => {
+				<div className={styles.modeButtons} aria-label="Request stand mode">
+					{Object.values(OPERATING_MODE).map((target) => {
 						const assessment = evaluateModeTransition(mode, target, valves);
 						const pending = activity.find(
-							(request) => request.kind === "MODE" && request.target === target,
+							(request) =>
+								request.kind === COMMAND_KIND.Mode && request.target === target,
 						);
-						const blocked = target !== "SAFE" && pendingMode;
+						const blocked = target !== OPERATING_MODE.Safe && pendingMode;
 						const available = assessment.eligible && !blocked;
 						const reported = mode === target;
 						const disabled = !available || Boolean(pending);
@@ -204,12 +211,15 @@ export function ModeControlsModule({ controller, isAffected = false }: Props) {
 				) : (
 					<div className={styles.valveList}>
 						{permittedValves.map(({ id, label }) => {
-							const reported = valves?.[id] ?? "UNKNOWN";
+							const reported = valves?.[id] ?? VALVE_STATE.Unknown;
 							const pending = activity.find(
 								(
 									request,
-								): request is Extract<CommandActivity, { kind: "VALVE" }> =>
-									request.kind === "VALVE" && request.valve === id,
+								): request is Extract<
+									CommandActivity,
+									{ kind: typeof COMMAND_KIND.Valve }
+								> =>
+									request.kind === COMMAND_KIND.Valve && request.valve === id,
 							);
 							return (
 								<div className={styles.valveRow} key={id}>
@@ -219,12 +229,16 @@ export function ModeControlsModule({ controller, isAffected = false }: Props) {
 										</span>
 										<span className={styles.valveReport}>
 											Reported: <strong>{reported}</strong>
-											{pending?.status === "UNCERTAIN" ? " · Outcome uncertain" : pending ? " · Pending" : ""}
+											{pending?.status === COMMAND_STATUS.Uncertain
+												? " · Outcome uncertain"
+												: pending
+													? " · Pending"
+													: ""}
 										</span>
 									</div>
 									<div className={styles.valveActions}>
-										{(["OPEN", "CLOSED"] as const).map(
-											(target: ValveTarget) => {
+										{Object.values(VALVE_TARGET).map(
+											(target: ValveTarget_t) => {
 												const isPending = pending?.target === target;
 												const isReported = reported === target;
 												const status = isPending
@@ -239,15 +253,15 @@ export function ModeControlsModule({ controller, isAffected = false }: Props) {
 														className={`${styles.stateButton} ${styles.valveButton} ${buttonOutline(isReported, isPending, true)}`}
 														disabled={Boolean(pending)}
 														aria-pressed={isReported}
-														aria-label={`${target === "OPEN" ? "Open" : "Close"} ${label}; ${status}`}
-														title={`${label}: ${target === "OPEN" ? "Open" : "Close"}. ${status}.`}
+														aria-label={`${target === VALVE_TARGET.Open ? "Open" : "Close"} ${label}; ${status}`}
+														title={`${label}: ${target === VALVE_TARGET.Open ? "Open" : "Close"}. ${status}.`}
 														onClick={() =>
 															submitRequest(() =>
 																controller.requestValve(id, target),
 															)
 														}
 													>
-														{target === "OPEN" ? "Open" : "Close"}
+														{target === VALVE_TARGET.Open ? "Open" : "Close"}
 													</button>
 												);
 											},
@@ -259,7 +273,7 @@ export function ModeControlsModule({ controller, isAffected = false }: Props) {
 					</div>
 				)}
 
-				{mode === "PRESSURIZATION_FIRE" && (
+				{mode === OPERATING_MODE.PressurizationFire && (
 					<form
 						className={styles.fireForm}
 						onSubmit={(event) => {

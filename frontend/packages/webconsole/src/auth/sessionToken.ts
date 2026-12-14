@@ -8,6 +8,7 @@
  */
 const SESSION_TOKEN_KEY = "river-dash.viewer-access-token";
 
+/** Handles storage. */
 function storage(): Storage {
 	if (typeof window === "undefined") {
 		throw new Error("Browser session storage is unavailable.");
@@ -20,6 +21,7 @@ function validBearerToken(token: string): boolean {
 	return token.length > 0 && /^[A-Za-z0-9._~+/-]+={0,}$/.test(token);
 }
 
+/** Returns session token. */
 export function getSessionToken(): string | null {
 	try {
 		const token = storage().getItem(SESSION_TOKEN_KEY);
@@ -31,6 +33,7 @@ export function getSessionToken(): string | null {
 	return null;
 }
 
+/** Save session token. */
 export function saveSessionToken(token: string): void {
 	if (!validBearerToken(token)) {
 		throw new Error("The server returned an invalid authentication token.");
@@ -42,6 +45,7 @@ export function saveSessionToken(token: string): void {
 	}
 }
 
+/** Clear session token. */
 export function clearSessionToken(): void {
 	try {
 		storage().removeItem(SESSION_TOKEN_KEY);

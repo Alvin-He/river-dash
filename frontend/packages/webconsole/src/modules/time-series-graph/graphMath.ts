@@ -1,4 +1,11 @@
-import type { GraphLineStyle, GraphPoint, GraphSeries } from "./types";
+import {
+	GRAPH_LINE_STYLE,
+	type GraphLineStyle_t,
+	type GraphPoint,
+	type GraphSeries,
+} from "./types";
+
+export const MILLISECONDS_PER_SECOND = 1000;
 
 export interface GraphScale {
 	minimum: number;
@@ -30,8 +37,10 @@ export function getLatestSampleTime(
 	return latest;
 }
 
-const NICE_INTERVALS = [1, 2, 2.5, 5, 10];
+/** Multipliers used to choose readable graph tick intervals. */
+const NICE_INTERVALS = [1, 2, 2.5, 5, 10] as const;
 
+/** Returns nice interval. */
 function getNiceInterval(rawInterval: number): number {
 	if (!Number.isFinite(rawInterval) || rawInterval <= 0) return 1;
 	const magnitude = 10 ** Math.floor(Math.log10(rawInterval));
@@ -41,6 +50,7 @@ function getNiceInterval(rawInterval: number): number {
 	);
 }
 
+/** Creates ticks. */
 function createTicks(
 	minimum: number,
 	maximum: number,
@@ -82,6 +92,7 @@ export function getGraphScale(
 	};
 }
 
+/** Returns manual graph scale. */
 export function getManualGraphScale(
 	range: AxisRange,
 	targetIntervals = 5,
@@ -113,6 +124,7 @@ export function zoomYRange(range: AxisRange, factor: number): AxisRange {
 	return { minimum: center - halfSpan, maximum: center + halfSpan };
 }
 
+/** Handles points in time range. */
 export function pointsInTimeRange(
 	points: readonly GraphPoint[],
 	start: number,
@@ -152,7 +164,9 @@ export function pointsInTimeRange(
 }
 
 /** Keep explicitly unavailable intervals out of rendered traces. */
-export function splitGraphSegments(points: readonly GraphPoint[]): GraphPoint[][] {
+export function splitGraphSegments(
+	points: readonly GraphPoint[],
+): GraphPoint[][] {
 	const segments: GraphPoint[][] = [];
 	for (const point of points) {
 		if (!segments.length || point.breakBefore) segments.push([]);
@@ -161,6 +175,7 @@ export function splitGraphSegments(points: readonly GraphPoint[]): GraphPoint[][
 	return segments;
 }
 
+/** Creates polyline points. */
 export function createPolylinePoints(
 	points: readonly GraphPoint[],
 	scale: GraphScale,
@@ -184,6 +199,7 @@ export function createPolylinePoints(
 		.join(" ");
 }
 
+/** Returns tick position. */
 export function getTickPosition(value: number, scale: GraphScale): number {
 	return (
 		100 - ((value - scale.minimum) / (scale.maximum - scale.minimum || 1)) * 100
@@ -198,12 +214,12 @@ export function getTimeTicks(
 	requestedIntervalSeconds: number | null = null,
 ): TimeTick[] {
 	if (!(endTime > startTime)) return [];
-	const durationSeconds = (endTime - startTime) / 1000;
+	const durationSeconds = (endTime - startTime) / MILLISECONDS_PER_SECOND;
 	const intervalSeconds = Math.max(
 		requestedIntervalSeconds ?? getNiceInterval(durationSeconds / 5),
 		getNiceInterval(durationSeconds / 12),
 	);
-	const intervalMs = intervalSeconds * 1000;
+	const intervalMs = intervalSeconds * MILLISECONDS_PER_SECOND;
 	const first = Math.ceil(startTime / intervalMs) * intervalMs;
 	const ticks: TimeTick[] = [];
 	for (
@@ -211,7 +227,7 @@ export function getTimeTicks(
 		timestamp <= endTime + 1 && ticks.length < 14;
 		timestamp += intervalMs
 	) {
-		const secondsAgo = (latestTime - timestamp) / 1000;
+		const secondsAgo = (latestTime - timestamp) / MILLISECONDS_PER_SECOND;
 		ticks.push({
 			position: ((timestamp - startTime) / (endTime - startTime)) * 100,
 			label: `${secondsAgo <= 0.05 ? 0 : -Number(secondsAgo.toFixed(secondsAgo < 10 ? 1 : 0))}s`,
@@ -220,16 +236,18 @@ export function getTimeTicks(
 	return ticks;
 }
 
+/** Formats axis value. */
 export function formatAxisValue(value: number, interval: number): string {
 	const decimals = interval < 1 ? Math.ceil(-Math.log10(interval)) : 0;
 	return value.toFixed(Math.min(decimals, 4));
 }
 
+/** Returns stroke dasharray. */
 export function getStrokeDasharray(
-	lineStyle: GraphLineStyle = "solid",
+	lineStyle: GraphLineStyle_t = GRAPH_LINE_STYLE.Solid,
 ): string | undefined {
-	if (lineStyle === "dash") return "8 5";
-	if (lineStyle === "dot") return "2 4";
-	if (lineStyle === "dash-dot") return "8 4 2 4";
+	if (lineStyle === GRAPH_LINE_STYLE.Dash) return "8 5";
+	if (lineStyle === GRAPH_LINE_STYLE.Dot) return "2 4";
+	if (lineStyle === GRAPH_LINE_STYLE.DashDot) return "8 4 2 4";
 	return undefined;
 }

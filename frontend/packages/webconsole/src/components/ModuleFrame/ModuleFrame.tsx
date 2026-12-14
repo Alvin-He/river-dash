@@ -1,14 +1,13 @@
 import { useContext, type ReactNode } from "react";
 import { ModuleWindowContext } from "../ModuleWindow/moduleWindowContext";
 import styles from "./ModuleFrame.module.css";
+import { MODULE_STATUS, type ModuleStatus_t } from "./moduleStatus";
 import "./ModuleFrame.effects.css";
-
-export type ModuleStatus = "live" | "idle" | "warning" | "error";
 
 interface ModuleFrameProps {
 	children: ReactNode;
 	title: string;
-	status?: ModuleStatus;
+	status?: ModuleStatus_t;
 	statusLabel?: string;
 	actions?: ReactNode;
 	className?: string;
@@ -23,7 +22,7 @@ interface ModuleFrameProps {
 export function ModuleFrame({
 	children,
 	title,
-	status = "idle",
+	status = MODULE_STATUS.Idle,
 	statusLabel,
 	actions,
 	className = "",
@@ -34,35 +33,64 @@ export function ModuleFrame({
 			<header
 				className={`${styles.header} drag-handle`}
 				hidden={windowActions?.headerHidden}
-				onMouseDown={windowActions?.poppedOut ? event => event.stopPropagation() : undefined}
-				onTouchStart={windowActions?.poppedOut ? event => event.stopPropagation() : undefined}
+				onMouseDown={
+					windowActions?.poppedOut
+						? (event) => event.stopPropagation()
+						: undefined
+				}
+				onTouchStart={
+					windowActions?.poppedOut
+						? (event) => event.stopPropagation()
+						: undefined
+				}
 			>
-				<span className={styles.grip} aria-hidden="true">⠿</span>
+				<span className={styles.grip} aria-hidden="true">
+					⠿
+				</span>
 				<h2>{title}</h2>
 				{statusLabel && (
 					<span className={`${styles.status} ${styles[status]}`}>
 						{statusLabel}
 					</span>
 				)}
-                {(actions || windowActions?.onToggleWindow || windowActions?.showRemove) && (
-                    <div className={styles.actions}>
-                        {actions}
-                        {windowActions?.onToggleWindow && (
-                            <button type="button" className={styles.windowAction}
-                                title={windowActions.poppedOut ? `Dock ${title}` : `Pop out ${title}`}
-                                aria-label={windowActions.poppedOut ? `Dock ${title}` : `Pop out ${title}`}
-                                onClick={windowActions.onToggleWindow}>
-                                {windowActions.poppedOut ? "↙" : "↗"}
-                            </button>
-                        )}
-                        {windowActions?.showRemove && (
-                            <button type="button" className={styles.removeAction}
-                                title={windowActions.onRemove ? `Remove ${title}` : "Unlock layout editing to remove modules"}
-                                aria-label={`Remove ${title}`} disabled={!windowActions.onRemove}
-                                onClick={windowActions.onRemove}>×</button>
-                        )}
-                    </div>
-                )}
+				{(actions ||
+					windowActions?.onToggleWindow ||
+					windowActions?.showRemove) && (
+					<div className={styles.actions}>
+						{actions}
+						{windowActions?.onToggleWindow && (
+							<button
+								type="button"
+								className={styles.windowAction}
+								title={
+									windowActions.poppedOut ? `Dock ${title}` : `Pop out ${title}`
+								}
+								aria-label={
+									windowActions.poppedOut ? `Dock ${title}` : `Pop out ${title}`
+								}
+								onClick={windowActions.onToggleWindow}
+							>
+								{windowActions.poppedOut ? "↙" : "↗"}
+							</button>
+						)}
+						{windowActions?.showRemove && (
+							<button
+								type="button"
+								className={styles.removeAction}
+								title={
+									windowActions.onRemove
+										? `Remove ${title}`
+										: "Unlock layout editing to remove modules"
+								}
+								aria-label={`Remove ${title}`}
+								disabled={!windowActions.onRemove}
+								onClick={windowActions.onRemove}
+							>
+								×
+							</button>
+						)}
+					</div>
+				)}
 			</header>
 			<div className={styles.content}>{children}</div>
 		</section>

@@ -16,15 +16,15 @@ full log message.
 
 ## Status meanings
 
-| Display | Meaning |
-| --- | --- |
-| Stand: Connected / Not Connected | Both clients last reported success, or at least one reported failure. |
-| Stand: Unknown | The backend has not provided enough valid connection reports on this browser stream. |
-| Pending: count and names | Requests observed without a terminal response; simulated requests are identified. |
-| None (simulation) | No simulated requests are pending; live declarations are unavailable. |
-| None observed | No pending requests have been observed in either source during this session. |
-| Live updates unavailable | Live declarations are absent or invalid; previously observed outstanding requests are retained. |
-| No error/critical log received | No qualifying log has been received during this browser session. |
+| Display                          | Meaning                                                                                         |
+| -------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Stand: Connected / Not Connected | Both clients last reported success, or at least one reported failure.                           |
+| Stand: Unknown                   | The backend has not provided enough valid connection reports on this browser stream.            |
+| Pending: count and names         | Requests observed without a terminal response; simulated requests are identified.               |
+| None (simulation)                | No simulated requests are pending; live declarations are unavailable.                           |
+| None observed                    | No pending requests have been observed in either source during this session.                    |
+| Live updates unavailable         | Live declarations are absent or invalid; previously observed outstanding requests are retained. |
+| No error/critical log received   | No qualifying log has been received during this browser session.                                |
 
 The pending list reflects the selected provider. Live declaration availability is not a transport liveness check or proof of stand connectivity.
 The warning tint indicates a reported disconnection. The error tint indicates
@@ -34,13 +34,13 @@ surface is not yet implemented.
 
 ## Data sources
 
-| Topic or interface | Schema / mode | Purpose |
-| --- | --- | --- |
-| `nile_stand_stream_alive` | U32 / R | Last reported telemetry-client connection result |
-| `nile_stand_command_alive` | U32 / R | Last reported command-client connection result |
-| `nile_stand_command` | Group / RW | Live command requests |
-| `nile_stand_command_response` | Group / R | Live command responses |
-| `nile_messages` | Message / RWM | Stand log strings |
+| Topic or interface                          | Schema / mode                     | Purpose                                                            |
+| ------------------------------------------- | --------------------------------- | ------------------------------------------------------------------ |
+| `nile_stand_stream_alive`                   | U32 / R                           | Last reported telemetry-client connection result                   |
+| `nile_stand_command_alive`                  | U32 / R                           | Last reported command-client connection result                     |
+| `nile_stand_command`                        | Group / RW                        | Live command requests                                              |
+| `nile_stand_command_response`               | Group / R                         | Live command responses                                             |
+| `nile_messages`                             | Message / RWM                     | Stand log strings                                                  |
 | `UIController.subscribeToCommandActivity()` | Read-only controller subscription | Locally submitted live requests before an echo; uncertain outcomes |
 
 The live sources use GDT's `get_remote_topic()` accessor, which provides named
@@ -68,7 +68,7 @@ contract requires initial/replayed state and updates on actual connection loss.
 
 ### Pending commands
 
-`data/pendingCommandTracker.ts` tracks requests from the shared GDT command and
+`data/commands/pendingCommandTracker.ts` tracks requests from the shared GDT command and
 response topics by unique command ID. It handles remote live samples and local
 Demo topics, so the status bar does not receive a separate simulator pending
 source. Live operators also see locally submitted, unacknowledged requests
@@ -77,11 +77,11 @@ sends leave the list, and an interrupted request without a response is marked
 uncertain. The wire Group payloads defined by `backend/src/intake/nile_commands.rs` are:
 
 ```json
-[{"str":"id"},{"variant":0,"value":{"int":0}}]
+[{ "str": "id" }, { "variant": 0, "value": { "int": 0 } }]
 ```
 
 ```json
-[{"str":"id"},{"int":200},{"str":"Success"}]
+[{ "str": "id" }, { "int": 200 }, { "str": "Success" }]
 ```
 
 A valid request adds an ID; a matching terminal response (HTTP-style status
@@ -118,9 +118,9 @@ Entries use this format:
           123457µs [CRT] <Stand> Communication failure
 ```
 
-`data/nileMessages.ts` parses the header severity, monotonic source timestamp, tag,
+`data/commands/nileMessages.ts` parses the header severity, monotonic source timestamp, tag,
 and body. Only ERR and CRT headers qualify; markers in the body do not affect
-severity. `data/statusSource.ts` retains the last qualifying message in arrival
+severity. `data/status/statusSource.ts` retains the last qualifying message in arrival
 order, since source clocks can restart. Routine logs never clear it. The source
 timestamp is not a wall-clock date. Backend warnings and informational logs are
 not sent to the status topic. The updated `command_log.rs` writes command and

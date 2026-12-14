@@ -1,10 +1,10 @@
+use crate::run_dir::RUN_DIR;
 use std::{
 	fs::{self, File, OpenOptions},
 	io::{self, Write},
 	sync::Mutex,
 	time::{SystemTime, UNIX_EPOCH},
 };
-use crate::run_dir::RUN_DIR;
 
 const HEADER: &str = "timestamp,type,id,name/status_code,data\n";
 
@@ -15,6 +15,7 @@ pub enum EntryKind {
 }
 
 impl EntryKind {
+	/// Returns the stable CSV label for this entry kind.
 	fn as_str(self) -> &'static str {
 		match self {
 			EntryKind::Command => "command",
@@ -28,9 +29,9 @@ pub struct CommandLog {
 }
 
 impl CommandLog {
-	/// Opens (or creates) logs/command_logs.csv in append mode.
+	/// Opens (or creates) `command_logs.csv` in this run's log directory, in append mode.
 	/// Writes the header only if the file is new/empty.
-    pub fn open() -> io::Result<Self> {
+	pub fn open() -> io::Result<Self> {
 		let path = RUN_DIR.join("command_logs.csv");
 		if let Some(dir) = path.parent() {
 			fs::create_dir_all(dir)?;
@@ -43,9 +44,12 @@ impl CommandLog {
 			file.write_all(HEADER.as_bytes())?;
 		}
 
-		Ok(Self { file: Mutex::new(file) })
+		Ok(Self {
+			file: Mutex::new(file),
+		})
 	}
 
+	/// Appends one CSV row with a Unix timestamp in microseconds.
 	pub fn write(
 		&self,
 		kind: EntryKind,

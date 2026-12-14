@@ -1,13 +1,23 @@
-import type { GraphLineStyle, GraphSeries } from "./types";
+import {
+	GRAPH_LINE_STYLE,
+	type GraphLineStyle_t,
+	type GraphSeries,
+} from "./types";
 import type { AxisRange } from "./graphMath";
-import { parseGdtTopicBinding, type GdtTopicBinding } from "../../data/gdtBinding";
+import {
+	parseGdtTopicBinding,
+	type GdtTopicBinding,
+} from "../../data/gdt/gdtBinding";
 
 export const GRAPH_SETTINGS_KEY = "river-dash-time-series-graph-v1";
 export const MIN_WINDOW_SECONDS = 5;
+export const DEFAULT_WINDOW_SECONDS = 60;
 export const MAX_WINDOW_SECONDS = 3600;
 export const MAX_OFFSET_SECONDS = 3600;
 export const MAX_SAVED_CHANNELS = 128;
-export const GRAPH_LINE_STYLES = ["solid", "dash", "dot", "dash-dot"] as const;
+const MAX_CHANNEL_ID_LENGTH = 120;
+const MAX_GRAPH_LINE_ID_LENGTH = 80;
+const UNSAFE_CHANNEL_IDS = ["__proto__", "constructor", "prototype"];
 export const GRAPH_PALETTE = [
 	"#ffd95a",
 	"#e3b878",
@@ -22,7 +32,7 @@ export const GRAPH_PALETTE = [
 export interface ChannelDisplaySettings {
 	visible: boolean;
 	color: string;
-	lineStyle: GraphLineStyle;
+	lineStyle: GraphLineStyle_t;
 }
 
 export interface GraphSettings {
@@ -46,7 +56,7 @@ export interface GdtGraphLine {
 
 export const DEFAULT_GRAPH_SETTINGS: GraphSettings = {
 	attachedChannels: [],
-	windowSeconds: 60,
+	windowSeconds: DEFAULT_WINDOW_SECONDS,
 	endOffsetSeconds: 0,
 	tickSeconds: null,
 	yRange: null,
@@ -55,6 +65,7 @@ export const DEFAULT_GRAPH_SETTINGS: GraphSettings = {
 	gdtDiscoveryComplete: false,
 };
 
+/** Handles clamp number. */
 export function clampNumber(
 	value: number,
 	minimum: number,
@@ -63,23 +74,22 @@ export function clampNumber(
 	return Math.max(minimum, Math.min(maximum, value));
 }
 
+/** Checks whether object. */
 function isObject(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** Checks whether valid hex. */
 function isValidHex(value: unknown): value is string {
 	return typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value);
 }
 
-function isLineStyle(value: unknown): value is GraphLineStyle {
-	return (
-		value === "solid" ||
-		value === "dash" ||
-		value === "dot" ||
-		value === "dash-dot"
-	);
+/** Checks whether line style. */
+function isLineStyle(value: unknown): value is GraphLineStyle_t {
+	return Object.values(GRAPH_LINE_STYLE).includes(value as GraphLineStyle_t);
 }
 
+/** Handles default channel settings. */
 export function defaultChannelSettings(
 	series: GraphSeries,
 	index: number,
@@ -89,7 +99,7 @@ export function defaultChannelSettings(
 		color: isValidHex(series.color)
 			? series.color
 			: GRAPH_PALETTE[index % GRAPH_PALETTE.length],
-		lineStyle: series.lineStyle ?? "solid",
+		lineStyle: series.lineStyle ?? GRAPH_LINE_STYLE.Solid,
 	};
 }
 
@@ -104,7 +114,7 @@ export function parseGraphSettings(value: unknown): GraphSettings {
 					MIN_WINDOW_SECONDS,
 					MAX_WINDOW_SECONDS,
 				)
-			: 60;
+			: DEFAULT_WINDOW_SECONDS;
 	const endOffsetSeconds =
 		typeof value.endOffsetSeconds === "number" &&
 		Number.isFinite(value.endOffsetSeconds)
@@ -141,8 +151,8 @@ export function parseGraphSettings(value: unknown): GraphSettings {
 						(channel): channel is string =>
 							typeof channel === "string" &&
 							channel.length > 0 &&
-							channel.length <= 120 &&
-							!["__proto__", "constructor", "prototype"].includes(channel),
+							channel.length <= MAX_CHANNEL_ID_LENGTH &&
+							!UNSAFE_CHANNEL_IDS.includes(channel),
 					),
 				),
 			].slice(0, MAX_SAVED_CHANNELS)
@@ -156,8 +166,8 @@ export function parseGraphSettings(value: unknown): GraphSettings {
 			MAX_SAVED_CHANNELS,
 		)) {
 			if (
-				channel.length > 120 ||
-				["__proto__", "constructor", "prototype"].includes(channel) ||
+				channel.length > MAX_CHANNEL_ID_LENGTH ||
+				UNSAFE_CHANNEL_IDS.includes(channel) ||
 				!isObject(raw)
 			)
 				continue;
@@ -186,19 +196,24 @@ export function parseGraphSettings(value: unknown): GraphSettings {
 	};
 }
 
+/** Parses gdt graph lines. */
 function parseGdtGraphLines(value: unknown): GdtGraphLine[] {
 	if (!Array.isArray(value)) return [];
 	const seen = new Set<string>();
-	return value.flatMap((item): GdtGraphLine[] => {
-		if (!isObject(item) || typeof item.id !== "string") return [];
-		const id = item.id.trim();
-		if (!id || id.length > 80 || seen.has(id)) return [];
-		seen.add(id);
-		const binding = parseGdtTopicBinding(item.binding);
-		return [{ id, ...(binding ? { binding } : {}) }];
-	}).slice(0, 128);
+	return value
+		.flatMap((item): GdtGraphLine[] => {
+			if (!isObject(item) || typeof item.id !== "string") return [];
+			const id = item.id.trim();
+			if (!id || id.length > MAX_GRAPH_LINE_ID_LENGTH || seen.has(id))
+				return [];
+			seen.add(id);
+			const binding = parseGdtTopicBinding(item.binding);
+			return [{ id, ...(binding ? { binding } : {}) }];
+		})
+		.slice(0, MAX_SAVED_CHANNELS);
 }
 
+/** Reads graph settings. */
 export function readGraphSettings(
 	storage?: Pick<Storage, "getItem">,
 	key = GRAPH_SETTINGS_KEY,
@@ -216,6 +231,7 @@ export function readGraphSettings(
 	}
 }
 
+/** Writes graph settings. */
 export function writeGraphSettings(
 	settings: GraphSettings,
 	storage?: Pick<Storage, "setItem">,
@@ -243,6 +259,7 @@ export function isPlottedChannel(
 	);
 }
 
+/** Returns plotted series. */
 export function getPlottedSeries(
 	series: GraphSeries[],
 	settings: GraphSettings,
@@ -269,12 +286,12 @@ export function pickTraceAppearance(
 		const key = `${entry.color.toLowerCase()}|${entry.lineStyle}`;
 		counts.set(key, (counts.get(key) ?? 0) + 1);
 	}
-	let best = {
+	let best: { color: string; lineStyle: GraphLineStyle_t } = {
 		color: GRAPH_PALETTE[0],
-		lineStyle: GRAPH_LINE_STYLES[0] as GraphLineStyle,
+		lineStyle: GRAPH_LINE_STYLE.Solid,
 	};
 	let fewest = Infinity;
-	for (const lineStyle of GRAPH_LINE_STYLES) {
+	for (const lineStyle of Object.values(GRAPH_LINE_STYLE)) {
 		for (const color of GRAPH_PALETTE) {
 			const count = counts.get(`${color}|${lineStyle}`) ?? 0;
 			if (count < fewest) {
@@ -297,7 +314,7 @@ export function attachGraphChannel(
 	if (index < 0 || isPlottedChannel(settings, channel)) return settings;
 	const visibleStyles = getPlottedSeries(series, settings).map((entry) => ({
 		color: entry.color,
-		lineStyle: entry.lineStyle ?? "solid",
+		lineStyle: entry.lineStyle ?? GRAPH_LINE_STYLE.Solid,
 	}));
 	const previous = settings.channels[channel];
 	const priorStyleFree =

@@ -6,26 +6,36 @@ implementing drag/resize behavior or duplicating the standard visual shell.
 
 ## Current modules
 
-- `telemetry/TelemetryModule.tsx` — configurable GDT field display with an
-  internal scrollable table, a **Channels** popover for adding topics and
-  showing or hiding configured fields, browser-local persistence, and named
-  layout support. Adding a topic includes its scalar fields; up to five are
-  visible by default. Numeric fields can be dragged into a graph. See
-  [Telemetry controls](../../../../../TELEMETRY_CHANNELS.md) for details.
-- `time-series-graph/TimeSeriesGraphModule.tsx` — container-responsive graph
-  with manual X/Y ranges, vertical wheel/drag panning, zoom, measurement
-  selection, per-trace colors/styles, and saved-view persistence. See
-  [Graph controls](../../../../../GRAPH_CONTROLS.md) for operator behavior and
-  warnings about the demo stream and mixed units.
-- `placeholder/PlaceholderModule.tsx` — **temporary content**, used where a
-  real feature is not implemented yet. It is a minimal `ModuleFrame` example,
-  not the recommended full-feature implementation guide.
+- `demo-stand/` — Demo-only simulator controls for simulated command responses and
+  stand reports. It never sends commands to stand hardware.
+- `mode-controls/` — operator requests for mode, valve, and Fire operations.
+  Displayed state follows received reports; acceptance is not physical feedback.
+- `operator-events/` — searchable, filterable event history held in browser
+  memory for the current session.
+- `pid/` — P&ID viewer and GDT-backed telemetry adapter. Its checked-in diagram
+  currently contains explicitly marked demo bindings.
+- `telemetry/` — configurable GDT topic-field table with auto-discovery,
+  per-instance settings, and numeric drag-to-graph. See
+  [Telemetry controls](../../../../../docs/TELEMETRY_CHANNELS.md).
+- `time-series-graph/` — GDT-backed numeric traces with range, pan/zoom,
+  styling, and per-instance saved settings. See
+  [Graph controls](../../../../../docs/GRAPH_CONTROLS.md).
+- `placeholder/` — generic temporary/fallback content, not a registered
+  feature in the normal dashboard catalog.
 
-All modules can be added or removed from the console menu. Graph and telemetry
-panels support repeated instances with independent saved settings; operational
-panels have one instance per layout. The active and named layouts preserve
-module membership. Each module uses the shared frame for pop-out and
-remove actions and the shared provider for data when applicable.
+The catalog and renderer are defined in
+[`dashboardLayout.ts`](../layout/dashboardLayout.ts) and
+[`DashboardCanvas.tsx`](../components/DashboardCanvas/DashboardCanvas.tsx).
+Operators and viewers can add or remove catalog modules while layout editing is
+unlocked; the dashboard may be empty. Telemetry and graph panels can each have
+up to eight instances with independent settings. The other catalog modules are
+limited to one instance each. Active and named layouts preserve membership.
+All panels use the shared window/frame components; live data and operator
+actions are supplied through the data and controller interfaces where needed.
+
+Each feature folder has a README describing its current implementation and
+important limitations. [`CONTROL_PANELS.md`](./CONTROL_PANELS.md) covers the
+shared operational behavior of the simulator, controls, and event history.
 
 ## Adding a module type
 
@@ -57,4 +67,4 @@ or dynamic-resize API at present.
 
 For exact file paths, a full JSX registration example, API details, styling
 ownership, and saved-layout caveats, see the repository's
-[`MODULE_DEVELOPER_GUIDE.md`](../../../../../MODULE_DEVELOPER_GUIDE.md).
+[`MODULE_DEVELOPER_GUIDE.md`](../../../../../docs/MODULE_DEVELOPER_GUIDE.md).

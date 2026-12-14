@@ -1,3 +1,14 @@
+import {
+	OPERATING_MODE,
+	type OperatingMode_t,
+} from "../protocol/gdtStandValues";
+
+export { OPERATING_MODE, VALVE_REPORT_NAME } from "../protocol/gdtStandValues";
+export type {
+	OperatingMode_t,
+	ValveReportName_t,
+} from "../protocol/gdtStandValues";
+
 /** Shared operator-control topic contracts. Valve IDs match nile-common. */
 export const TOPICS = {
 	reportedMode: "stand/mode",
@@ -9,59 +20,92 @@ export const TOPICS = {
 	fireRequest: "stand/fire/request/mock",
 } as const;
 
-export const OPERATING_MODES = [
-	"SAFE",
-	"CHECKOUT",
-	"OX_FILL",
-	"PRESSURIZATION_FIRE",
-] as const;
-export type OperatingMode = (typeof OPERATING_MODES)[number];
-export function isOperatingMode(value: unknown): value is OperatingMode {
-	return OPERATING_MODES.some((mode) => mode === value);
+/** Checks whether operating mode. */
+export function isOperatingMode(value: unknown): value is OperatingMode_t {
+	return Object.values(OPERATING_MODE).some((mode) => mode === value);
 }
 
 // Canonical valve identifiers from nile-common (see valves.ts).
 export { VALVES, isValveId } from "./valves";
-export type { ValveId } from "./valves";
-import type { ValveId } from "./valves";
+export type { ValveId_t } from "./valves";
+import type { ValveId_t } from "./valves";
 import type { FireTiming } from "./fireTiming";
 
-export type ValveState = "OPEN" | "CLOSED" | "UNKNOWN";
-export type ValveStates = Record<ValveId, ValveState>;
+/** Action targets accepted for manual valve requests. */
+export const VALVE_TARGET = {
+	Open: "OPEN",
+	Closed: "CLOSED",
+} as const;
+export type ValveTarget_t = (typeof VALVE_TARGET)[keyof typeof VALVE_TARGET];
+
+/** Valve states represented in stand reports, including an unknown report. */
+export const VALVE_STATE = {
+	...VALVE_TARGET,
+	Unknown: "UNKNOWN",
+} as const;
+export type ValveState_t = (typeof VALVE_STATE)[keyof typeof VALVE_STATE];
+export type ValveStates = Record<ValveId_t, ValveState_t>;
+
+/** Discriminants for operator command requests. */
+export const COMMAND_KIND = {
+	Mode: "MODE",
+	Valve: "VALVE",
+	Fire: "FIRE",
+} as const;
+
+/** Lifecycle states for commands still awaiting terminal resolution. */
+export const COMMAND_ACTIVITY_STATUS = {
+	Sent: "SENT",
+	Accepted: "ACCEPTED",
+	Uncertain: "UNCERTAIN",
+} as const;
+export type CommandActivityStatus_t =
+	(typeof COMMAND_ACTIVITY_STATUS)[keyof typeof COMMAND_ACTIVITY_STATUS];
+
+/** Complete set of command lifecycle outcomes recorded by the controller. */
+export const COMMAND_STATUS = {
+	...COMMAND_ACTIVITY_STATUS,
+	Applied: "APPLIED",
+	Reported: "REPORTED",
+	Rejected: "REJECTED",
+	SendFailed: "SEND_FAILED",
+} as const;
+export type CommandStatus_t =
+	(typeof COMMAND_STATUS)[keyof typeof COMMAND_STATUS];
 export type ValveCommand = {
 	id: string;
-	valve: ValveId;
-	target: "OPEN" | "CLOSED";
+	valve: ValveId_t;
+	target: ValveTarget_t;
 };
-export type ModeCommand = { id: string; mode: OperatingMode };
+export type ModeCommand = { id: string; mode: OperatingMode_t };
 export type FireCommand = { id: string } & FireTiming;
-/**
- * Browser-only acknowledgment shape. This is NOT nile-common's wire-level
- * CommandResponse, which uses CommandResponseKind and command-type IDs.
- */
-export type MockCommandResponse = {
+/** Browser projection of terminal responses; it is not a NILE wire message. */
+export type DemoCommandResponse = {
 	id: string;
 	accepted: boolean;
 	message: string;
 };
 export type TopicValues = {
-	[TOPICS.reportedMode]: OperatingMode;
+	[TOPICS.reportedMode]: OperatingMode_t;
 	[TOPICS.requestedMode]: ModeCommand;
 	[TOPICS.valveStates]: ValveStates;
 	[TOPICS.valveRequest]: ValveCommand;
 	[TOPICS.fireRequest]: FireCommand;
-	[TOPICS.commandResponse]: MockCommandResponse;
+	[TOPICS.commandResponse]: DemoCommandResponse;
 };
-export type TopicName = keyof TopicValues;
+export type TopicName_t = keyof TopicValues;
 export type Unsubscribe = () => void;
 /** The subscriber gets the latest snapshot immediately, even when undefined. */
 export interface TopicReader {
-	read<T extends TopicName>(topic: T): TopicValues[T] | undefined;
-	subscribe<T extends TopicName>(
+	read<T extends TopicName_t>(topic: T): TopicValues[T] | undefined;
+	subscribe<T extends TopicName_t>(
 		topic: T,
 		callback: (value: TopicValues[T] | undefined) => void,
 	): Unsubscribe;
 }
 export interface TopicWriter {
-	publish<T extends TopicName>(topic: T, value: TopicValues[T]): void | Promise<void>;
+	publish<T extends TopicName_t>(
+		topic: T,
+		value: TopicValues[T],
+	): void | Promise<void>;
 }

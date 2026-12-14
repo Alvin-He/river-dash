@@ -1,29 +1,84 @@
-#! /bin/bash
+#!/bin/bash
 
-# This script compiles and creates an release artifact
+# Build the frontend and optimized Rust server into a clean release bundle.
 
-set -e
+set -euo pipefail
 
 SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 SCRIPT_DIR="$(dirname -- "${SCRIPT_PATH}")"
+DIST_DIR="${SCRIPT_DIR}/dist"
+DIST_MANIFEST=".river-dash-dist-manifest"
+DIST_FORMAT="river-dash-release-v1"
+STAGING_DIR=""
 
-cd "${SCRIPT_DIR}"
+cleanup_staging() {
+	if [[ -n "${STAGING_DIR}" && -d "${STAGING_DIR}" ]]; then
+		rm -rf -- "${STAGING_DIR}"
+	fi
+}
+
+verify_existing_dist() {
+	if [[ ! -e "${DIST_DIR}" && ! -L "${DIST_DIR}" ]]; then
+		return 0
+	fi
+
+	if [[ ! -d "${DIST_DIR}" || -L "${DIST_DIR}" || \
+		! -f "${DIST_DIR}/${DIST_MANIFEST}" ]] || \
+		! grep -Fxq "format=${DIST_FORMAT}" "${DIST_DIR}/${DIST_MANIFEST}"; then
+		echo "Refusing to replace dist/: it is not a River Dash generated bundle" >&2
+		return 1
+	fi
+	if find "${DIST_DIR}" -type f \
+		\( -name '*.db' -o -name '*.log' -o -name '*.csv' \) \
+		-print -quit | grep -q .; then
+		echo "Refusing to replace dist/: runtime database or log data is present" >&2
+		return 1
+	fi
+	if [[ -e "${DIST_DIR}/database" || -e "${DIST_DIR}/log" ]]; then
+		echo "Refusing to replace dist/: runtime database or log directories are present" >&2
+		return 1
+	fi
+}
+
+trap cleanup_staging EXIT
+
+# Refuse unsafe targets before spending time on either build.
+verify_existing_dist
 
 echo "Building frontend"
-
 cd "${SCRIPT_DIR}/frontend"
 npm run build
 
-echo "Building Backend"
+echo "Building optimized backend"
 cd "${SCRIPT_DIR}/backend"
-cargo +nightly build
+cargo +nightly build --locked --release
 
-echo "Removing old build artifacts"
-if [ -d "${SCRIPT_DIR}/dist" ]; then
-    rm -r "${SCRIPT_DIR}/dist"
+echo "Assembling release bundle"
+STAGING_DIR="$(mktemp -d "${SCRIPT_DIR}/.dist-staging.XXXXXX")"
+mkdir -p "${STAGING_DIR}/frontend"
+cp -R "${SCRIPT_DIR}/frontend/packages/webconsole/dist/." \
+	"${STAGING_DIR}/frontend/"
+install -m 755 "${SCRIPT_DIR}/backend/target/release/main" \
+	"${STAGING_DIR}/server"
+printf 'format=%s\n' "${DIST_FORMAT}" \
+	> "${STAGING_DIR}/${DIST_MANIFEST}"
+
+if [[ ! -f "${STAGING_DIR}/frontend/index.html" ]]; then
+	echo "Frontend build did not produce frontend/index.html" >&2
+	exit 1
+fi
+if [[ ! -x "${STAGING_DIR}/server" ]]; then
+	echo "Backend release binary is missing or not executable" >&2
+	exit 1
 fi
 
-echo "Packaging"
-mkdir "${SCRIPT_DIR}/dist/"
-cp -r "${SCRIPT_DIR}/frontend/packages/webconsole/dist" "${SCRIPT_DIR}/dist/frontend"
-cp -r "${SCRIPT_DIR}/backend/target/debug/main" "${SCRIPT_DIR}/dist/server"
+verify_existing_dist
+if [[ -e "${DIST_DIR}" || -L "${DIST_DIR}" ]]; then
+	rm -rf -- "${DIST_DIR}"
+fi
+
+mv -- "${STAGING_DIR}" "${DIST_DIR}"
+STAGING_DIR=""
+trap - EXIT
+
+echo "Release bundle created at ${DIST_DIR}"

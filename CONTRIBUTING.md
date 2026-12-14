@@ -4,7 +4,7 @@ Hello there, welcome to the contributing guide & guidelines for contributing to 
 
 First off, thank you for your interest in working on River Dash and all of it's associated components. Welcome!
 
-This file describes pretty much all you need to know to begin contributing to River Dash. The River Dash project is governed by our [Contributor License Agreement](##Contributor-License-Agreement). **_Please Please Please_** make sure you read this agreement before contributing. You can find out more details in the [How to Contribute](##how-to-contribute) section.
+This file describes pretty much all you need to know to begin contributing to River Dash. The River Dash project is governed by our [Contributor License Agreement](#contributor-license-agreement). **_Please Please Please_** make sure you read this agreement before contributing. You can find out more details in the [How to Contribute](#how-to-contribute) section.
 
 **If this is the first time you are contributing to River Dash or any of it's components, PLEASE add your name and email to [contributors.md](./contributors.md) to show that you have read and agreed to this contribution guideline.**
 
@@ -73,11 +73,11 @@ Here's the typical steps associated with development:
 3. Start writing code and start testing your code
    - For JS/TS/NPM package, within each of the packages you are using. run `npm run dev` to start a development GUI build.
 
-   - For Rust code, run `cargo run` or `cargo test`. to run or unit test the Rust code.
+   - For Rust code, run `cargo +nightly run --locked` or `cargo +nightly test --locked` from `backend/` to use the committed dependency graph.
 
 4. Make sure you are following the appropriate [Style Guidelines](#style-guidelines) for each section of the code; and also our [General Coding Conventions](#general-coding-conventions)
 5. After verifying the code work, commit your work with a commit message
-   - The `./commit` script is a helper script that runs formatting and checks before you commit. You can use it as `./commit -m "commit message"`. Or run it empty as `./commit` if you just want to run pre commit formats and checks. We recommend running this script before committing.
+   - `./commit` runs frontend and backend checks. Along with applying the formatter to the codebase. You can use it as `./commit -m "commit message"`, or run it empty to run the checks and formatter without committing. 
    - **If this is the first time you are contributing to River Dash or any of it's components, PLEASE add your name and email to [contributors.md](./contributors.md) to show that you have read and agreed to this contribution guideline.**
 6. Finally, push to your forked repo or the development branch you have been given access to. Then open a pull request when you are ready to be merge into the mainline branches.
 
@@ -101,12 +101,12 @@ These are just the general guidelines. If you really want to write good code, I 
 
 ### Javascript/Typescript Guidelines
 
-1. All Javascript/Typescript must pass `ESLint` and `Prettier`'s formatting and lint tests. Use `./commit` script to automatically run the checks on commit. Or set up your editor to automatically run them on save (By default we have set up VSCode to do this if you have the correct extensions).
+1. All Javascript/Typescript must pass ESLint and Prettier formatting, and the TypeScript production build must succeed. Run `npm run check` from `frontend/`; CI and `./commit` run the same gate, which formats authored frontend files before completing.
 2. JS/TS code should not produce runtime errors in the dev console. All code should run without errors unless it's caused by network failure. In which case it should be gracefully handled.
 
 ### Rust Guidelines
 
-1. All Rust must pass `rustfmt`'s formatter/linter checks, and also compile without any warning or errors. Use `./commit` script to automatically run the checks on commit. Or set up your editor to automatically run them on save (By default we have set up VSCode to do this if you have the correct extensions).
+1. Commit `backend/Cargo.lock` and build with it locked. The required backend gate is `cd backend && cargo +nightly fmt -- --check && RUSTFLAGS="-D warnings" cargo +nightly check --locked --all-targets`; CI also runs `cargo +nightly build --locked` and `cargo +nightly test --locked`. `./commit` runs the formatting and warning-denied check commands.
 2. All errors must be handled gracefully. The Rust code must not panic except OOM or panic resulting from a `Result::expect()`. `Result::unwarp` or any of it's sister function must not be used. Use a `Result::expect` if something really is unexpected and the program must terminate if the `Result` isn't `Ok`. If not, handle the errors gracefully and return an `ErrorType` upstream. Don't use `Result::expect` if there's another option that doesn't involve a panic.
 3. `unsafe` Rust code must be marked with a `//SAFETY: ...` comment describing why it's fine. Don't use unsafe unless it's really needed.
 

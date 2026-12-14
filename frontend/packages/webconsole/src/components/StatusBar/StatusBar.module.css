@@ -40,9 +40,15 @@
 .connection {
 	flex: 0 0 auto;
 }
-.connected { color: #81c784; }
-.warning { color: var(--color-caution); }
-.error { color: var(--color-error); }
+.connected {
+	color: #81c784;
+}
+.warning {
+	color: var(--color-caution);
+}
+.error {
+	color: var(--color-error);
+}
 .summary {
 	flex: 1 1 0;
 	min-width: 0;
@@ -58,17 +64,26 @@
 	text-align: left;
 	white-space: nowrap;
 }
-.summary:hover { background: var(--color-raised); }
-.summary:focus-visible { outline: 2px solid var(--color-accent); }
-.pending, .message {
+.summary:hover {
+	background: var(--color-raised);
+}
+.summary:focus-visible {
+	outline: 2px solid var(--color-accent);
+}
+.pending,
+.message {
 	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	border-left: 1px solid var(--color-border);
 	padding-left: 8px;
 }
-.pending { flex: 0 1 45%; }
-.message { flex: 1 1 55%; }
+.pending {
+	flex: 0 1 45%;
+}
+.message {
+	flex: 1 1 55%;
+}
 .details {
 	position: absolute;
 	right: 8px;
@@ -126,6 +141,12 @@
 	border: 0;
 }
 @media (max-width: 680px) {
-	.root, .summary { gap: 4px; }
-	.pending, .message { padding-left: 4px; }
+	.root,
+	.summary {
+		gap: 4px;
+	}
+	.pending,
+	.message {
+		padding-left: 4px;
+	}
 }

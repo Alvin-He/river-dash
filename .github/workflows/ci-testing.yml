@@ -17,10 +17,8 @@ jobs:
           node-version: 24
 
       - run: cd ./frontend && npm ci && npx playwright install 
-      - name: Build Frontend
-        run: cd ./frontend && npm run build
-      - name: Lint Frontend
-        run: cd ./frontend && npm run lint
+      - name: Check Frontend
+        run: cd ./frontend && npm run check
       - name: Test Frontend
         run: cd ./frontend && npm run test 
   
@@ -28,7 +26,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: rustfmt
+      - name: Check Backend Formatting
+        run: cd ./backend && cargo +nightly fmt -- --check
+      - name: Check Backend Without Warnings
+        run: cd ./backend && RUSTFLAGS="-D warnings" cargo +nightly check --locked --all-targets
       - name: Build Backend
-        run: cd ./backend && cargo build
+        run: cd ./backend && cargo +nightly build --locked
       - name: Test Backend
-        run: cd ./backend && cargo test
+        run: cd ./backend && cargo +nightly test --locked

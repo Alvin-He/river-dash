@@ -1,5 +1,9 @@
-import type { PendingSnapshot } from "../../data/pendingCommandTracker";
-export { parseConnectionReport } from "../../data/standConnectionTopics";
+import type { PendingSnapshot } from "../../data/commands/pendingCommandTracker";
+import {
+	DASHBOARD_PROVIDER_KIND,
+	type DashboardProviderKind_t,
+} from "../../contracts/dashboardProvider";
+export { parseConnectionReport } from "../../protocol/connectionReports";
 
 /** Both command and telemetry clients must report success for a connected stand. */
 export function standConnection(
@@ -11,12 +15,17 @@ export function standConnection(
 	return undefined;
 }
 
+/** Handles pending summary. */
 export function pendingSummary(
 	pending: PendingSnapshot,
-	provider: "live" | "demo",
+	provider: DashboardProviderKind_t,
 ): string {
-	const origin = provider === "demo" ? "Simulation" : "Live";
-	if (pending.commands.length === 0) return pending.available ? "None observed" : `Unavailable (${origin.toLowerCase()})`;
+	const origin =
+		provider === DASHBOARD_PROVIDER_KIND.Demo ? "Simulation" : "Live";
+	if (pending.commands.length === 0)
+		return pending.available
+			? "None observed"
+			: `Unavailable (${origin.toLowerCase()})`;
 	const summary = `${pending.commands.length} · ${pending.commands.map((command) => command.label).join(", ")}`;
 	return !pending.available
 		? `${summary} · ${origin} updates unavailable`

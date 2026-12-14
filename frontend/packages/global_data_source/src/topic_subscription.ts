@@ -1,4 +1,3 @@
-
 import {
 	EventTopicDeclared,
 	EventTopicInitialized,
@@ -22,7 +21,7 @@ export type GdtTopicState =
 			readonly info: TopicInfo;
 			readonly data: Any;
 			readonly timestamp: Temporal.Instant;
-		}
+	  }
 	| { readonly status: "disconnected"; readonly info: TopicInfo };
 
 /** Current GDT catalog, including local and remote declarations. */
@@ -38,6 +37,7 @@ export function subscribeToGdtTopicCatalog(
 	table: GlobalDataTable<Transport> = GDT,
 ): () => void {
 	let active = true;
+	/** Handles update. */
 	const update = () => {
 		if (active) onChange(getGdtTopicCatalog(table));
 	};
@@ -69,16 +69,23 @@ export function subscribeToGdtTopic(
 	let removeUpdateListener: (() => void) | undefined;
 	let lastUnavailable: GdtTopicState | undefined;
 
+	/** Handles emit. */
 	function emit(state: GdtTopicState) {
 		if (!active) return;
 		if (state.status !== "ready") {
-			if (lastUnavailable?.status === state.status &&
-				("info" in state ? "info" in lastUnavailable && lastUnavailable.info === state.info : true)) return;
+			if (
+				lastUnavailable?.status === state.status &&
+				("info" in state
+					? "info" in lastUnavailable && lastUnavailable.info === state.info
+					: true)
+			)
+				return;
 			lastUnavailable = state;
 		} else lastUnavailable = undefined;
 		onChange(state);
 	}
 
+	/** Detach topic. */
 	function detachTopic() {
 		removeUpdateListener?.();
 		removeUpdateListener = undefined;
@@ -86,6 +93,7 @@ export function subscribeToGdtTopic(
 		activeInfo = undefined;
 	}
 
+	/** Refreshes the current data. */
 	function refresh() {
 		if (!active) return;
 		const remote = table.get_remote_topic(name);
@@ -129,19 +137,30 @@ export function subscribeToGdtTopic(
 		});
 	}
 
+	/** Handles on declared. */
+	/** Handles declared. */
 	const onDeclared = (event: Event) => {
 		if ((event as EventTopicDeclared).m_info.name === name) refresh();
 	};
+	/** Handles on initialized. */
+	/** Handles initialized. */
 	const onInitialized = (event: Event) => {
 		if ((event as EventTopicInitialized).m_info.name === name) refresh();
 	};
+	/** Handles on remote change. */
+	/** Handles remote change. */
 	const onRemoteChange = () => refresh();
+	/** Handles on disconnect. */
+	/** Handles disconnect. */
 	const onDisconnect = () => refresh();
 
 	// Attach catalog listeners before reading the catalog to avoid a missed
 	// declaration or initialization between the lookup and listener setup.
 	const removeDeclared = EventTopicDeclared.add_listener_to(table, onDeclared);
-	const removeInitialized = EventTopicInitialized.add_listener_to(table, onInitialized);
+	const removeInitialized = EventTopicInitialized.add_listener_to(
+		table,
+		onInitialized,
+	);
 	table.addEventListener(REMOTE_TOPIC_CHANGED, onRemoteChange);
 	table.addEventListener(REMOTE_STREAM_DISCONNECTED, onDisconnect);
 	refresh();

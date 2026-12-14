@@ -8,18 +8,17 @@
 	"main": "index.js",
 	"scripts": {
 		"format": "prettier --write './**/*.{js,jsx,ts,tsx,css,md,json}' --config ./.prettierrc",
+		"format:check": "prettier --check './**/*.{js,jsx,ts,tsx,css,md,json}' --config ./.prettierrc",
 		"build": "npm run build:gdt && npm run build:web",
 		"build:gdt": "npm run build --workspace=@river-dash/global-data-source",
 		"build:web": "npm run build --workspace=@river-dash/webconsole",
-
 		"test": "npm run test:gdt && npm run test:web",
 		"test:gdt": "npm run test --workspace=@river-dash/global-data-source",
 		"test:web": "npm run test --workspace=@river-dash/webconsole",
-		
 		"lint": "npm run lint:gdt && npm run lint:web",
 		"lint:gdt": "npm run lint --workspace=@river-dash/global-data-source",
 		"lint:web": "npm run lint --workspace=@river-dash/webconsole",
-
+		"check": "npm run lint && npm run build && npm run format",
 		"start": "npm run build && npm run dev -w @river-dash/webconsole"
 	},
 	"workspaces": [

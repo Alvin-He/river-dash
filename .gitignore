@@ -1,9 +1,8 @@
 # General Files
-*.lock
+# Keep backend/Cargo.lock and frontend/package-lock.json tracked for reproducible builds.
 
 # NODE/REACT/VITE/WEB
 node_modules
-package-lock.json
 
 # RUST/CARGO/BACKEND
 backend/target

@@ -1,3 +1,5 @@
+import { VALVE_IDS, type ValveId_t } from "../contracts/valveIds";
+
 /**
  * Valve handles defined by nile-common/src/comms/commands/controls.rs.
  *
@@ -10,24 +12,33 @@
  * The Rust constants spell "OXODIZER"; UI labels use "Oxidizer", while the
  * two-byte valve handles remain identical to the source protocol.
  */
-export const VALVES = [
-	{
-		id: "OP",
-		label: "Oxidizer pressure",
-		system: "OXIDIZER",
-		group: "PRESSURE",
-	},
-	{ id: "OV", label: "Oxidizer vent", system: "OXIDIZER", group: "VENT" },
-	{ id: "OR", label: "Oxidizer run", system: "OXIDIZER", group: "RUN" },
-	{ id: "OF", label: "Oxidizer fill", system: "OXIDIZER", group: "FILL" },
-	{ id: "FP", label: "Fuel pressure", system: "FUEL", group: "PRESSURE" },
-	{ id: "FV", label: "Fuel vent", system: "FUEL", group: "VENT" },
-	{ id: "FR", label: "Fuel run", system: "FUEL", group: "RUN" },
-] as const;
+type ValveSystem_t = "OXIDIZER" | "FUEL";
+type ValveGroup_t = "PRESSURE" | "VENT" | "RUN" | "FILL";
+interface ValveDetails {
+	readonly label: string;
+	readonly system: ValveSystem_t;
+	readonly group: ValveGroup_t;
+}
 
-export type ValveId = (typeof VALVES)[number]["id"];
+const VALVE_DETAILS_BY_ID: Readonly<Record<ValveId_t, ValveDetails>> = {
+	OP: { label: "Oxidizer pressure", system: "OXIDIZER", group: "PRESSURE" },
+	OV: { label: "Oxidizer vent", system: "OXIDIZER", group: "VENT" },
+	OR: { label: "Oxidizer run", system: "OXIDIZER", group: "RUN" },
+	OF: { label: "Oxidizer fill", system: "OXIDIZER", group: "FILL" },
+	FP: { label: "Fuel pressure", system: "FUEL", group: "PRESSURE" },
+	FV: { label: "Fuel vent", system: "FUEL", group: "VENT" },
+	FR: { label: "Fuel run", system: "FUEL", group: "RUN" },
+};
+
+/** Combines canonical valve IDs with controller display metadata. */
+export const VALVES = VALVE_IDS.map((id) => ({
+	id,
+	...VALVE_DETAILS_BY_ID[id],
+}));
+
+export type { ValveId_t } from "../contracts/valveIds";
 
 /** Runtime check used at the UI boundary before issuing valve requests. */
-export function isValveId(value: string): value is ValveId {
+export function isValveId(value: string): value is ValveId_t {
 	return VALVES.some((valve) => valve.id === value);
 }

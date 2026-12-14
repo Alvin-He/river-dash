@@ -1,4 +1,5 @@
-import { layoutStorageKey, type LayoutScope } from "./layoutStorage";
+import { ACCESS_ROLE } from "../auth/accessRole";
+import { layoutStorageKey, type LayoutScope_t } from "./layoutStorage";
 import {
 	parseTelemetrySettings,
 	type TelemetrySettings,
@@ -8,39 +9,59 @@ import {
 	type GraphSettings,
 } from "../modules/time-series-graph/graphSettings";
 import {
+	MODULE_KIND,
 	MIN_SURFACE_WIDTH,
 	repeatableModuleKind,
 	parseSavedLayout,
 	type DashboardLayout,
 } from "./dashboardLayout";
+import {
+	LAYOUT_CONFIGURATIONS_KEY,
+	LAYOUT_CONFIGURATION_FORMAT,
+	LAYOUT_IMPORT_SIZE_LABEL,
+	MAX_LAYOUT_CONFIGURATIONS,
+	MAX_LAYOUT_COORDINATE,
+	MAX_LAYOUT_IMPORT_BYTES,
+	MAX_LAYOUT_NAME_LENGTH,
+	MAX_LAYOUT_REFERENCE_WIDTH,
+	STATUS_BAR_POSITION_STORAGE_KEY,
+	STATUS_BAR_POSITION,
+	type StatusBarPosition_t,
+} from "./layoutConstants";
 
-/** Browser-local named layouts are separate from the current auto-saved layout. */
-export const LAYOUT_CONFIGURATIONS_KEY = "river-dash-layout-configurations-v1";
-export const MAX_LAYOUT_CONFIGURATIONS = 30;
-export const MAX_LAYOUT_IMPORT_BYTES = 128 * 1024;
-const MAX_LAYOUT_NAME_LENGTH = 48;
-const MAX_REFERENCE_WIDTH = 100000;
-const MAX_LAYOUT_COORDINATE = 250000;
-const STATUS_BAR_POSITION_KEY = "river-dash-status-bar-position-v1";
-
-export type StatusBarPosition = "top" | "bottom";
-
-function isStatusBarPosition(value: unknown): value is StatusBarPosition {
-	return value === "top" || value === "bottom";
+/** Accepts only the supported status-bar positions. */
+function isStatusBarPosition(value: unknown): value is StatusBarPosition_t {
+	return (
+		value === STATUS_BAR_POSITION.Top || value === STATUS_BAR_POSITION.Bottom
+	);
 }
 
-export function readStatusBarPosition(scope: LayoutScope = "operator"): StatusBarPosition {
+/** Reads the saved status-bar position, defaulting to the bottom. */
+export function readStatusBarPosition(
+	scope: LayoutScope_t = ACCESS_ROLE.Operator,
+): StatusBarPosition_t {
 	try {
-		const position = localStorage.getItem(layoutStorageKey(STATUS_BAR_POSITION_KEY, scope));
-		return isStatusBarPosition(position) ? position : "bottom";
+		const position = localStorage.getItem(
+			layoutStorageKey(STATUS_BAR_POSITION_STORAGE_KEY, scope),
+		);
+		return isStatusBarPosition(position)
+			? position
+			: STATUS_BAR_POSITION.Bottom;
 	} catch {
-		return "bottom";
+		return STATUS_BAR_POSITION.Bottom;
 	}
 }
 
-export function writeStatusBarPosition(position: StatusBarPosition, scope: LayoutScope = "operator"): void {
+/** Saves the selected status-bar position when browser storage is available. */
+export function writeStatusBarPosition(
+	position: StatusBarPosition_t,
+	scope: LayoutScope_t = ACCESS_ROLE.Operator,
+): void {
 	try {
-		localStorage.setItem(layoutStorageKey(STATUS_BAR_POSITION_KEY, scope), position);
+		localStorage.setItem(
+			layoutStorageKey(STATUS_BAR_POSITION_STORAGE_KEY, scope),
+			position,
+		);
 	} catch {
 		// The current placement remains usable without browser storage.
 	}
@@ -51,7 +72,7 @@ export interface LayoutSnapshot {
 	layout: DashboardLayout;
 	referenceWidth: number;
 	/** Absent in older layouts; loading them preserves the current placement. */
-	statusBarPosition?: StatusBarPosition;
+	statusBarPosition?: StatusBarPosition_t;
 	/** Optional for backwards compatibility with geometry-only saved layouts. */
 	graphSettings?: GraphSettings;
 	/** Optional for older layout JSON; absent preserves current telemetry choices. */
@@ -67,10 +88,12 @@ export interface LayoutConfiguration {
 	snapshot: LayoutSnapshot;
 }
 
+/** Checks whether a value is a non-array object. */
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+/** Trims and validates a saved layout name. */
 export function normalizeLayoutName(input: string): string {
 	const name = input.trim().replace(/\s+/g, " ");
 	if (!name) throw new Error("Enter a name for this layout.");
@@ -99,7 +122,7 @@ export function parseLayoutSnapshot(value: unknown): LayoutSnapshot | null {
 		typeof referenceWidth !== "number" ||
 		!Number.isFinite(referenceWidth) ||
 		referenceWidth < MIN_SURFACE_WIDTH ||
-		referenceWidth > MAX_REFERENCE_WIDTH
+		referenceWidth > MAX_LAYOUT_REFERENCE_WIDTH
 	)
 		return null;
 
@@ -109,7 +132,7 @@ export function parseLayoutSnapshot(value: unknown): LayoutSnapshot | null {
 			(p) =>
 				p.x + p.width > referenceWidth + 0.001 ||
 				p.y + p.height > MAX_LAYOUT_COORDINATE ||
-				p.width > MAX_REFERENCE_WIDTH,
+				p.width > MAX_LAYOUT_REFERENCE_WIDTH,
 		)
 	)
 		return null;
@@ -129,7 +152,8 @@ export function parseLayoutSnapshot(value: unknown): LayoutSnapshot | null {
 		}
 	}
 	const statusBarPosition = value.statusBarPosition;
-	if ("statusBarPosition" in value && !isStatusBarPosition(statusBarPosition)) return null;
+	if ("statusBarPosition" in value && !isStatusBarPosition(statusBarPosition))
+		return null;
 	if ("graphSettings" in value && !isRecord(value.graphSettings)) return null;
 	if ("telemetrySettings" in value && !isRecord(value.telemetrySettings))
 		return null;
@@ -139,8 +163,12 @@ export function parseLayoutSnapshot(value: unknown): LayoutSnapshot | null {
 		moduleSettings = {};
 		for (const [id, rawSettings] of Object.entries(value.moduleSettings)) {
 			const kind = repeatableModuleKind(id);
-			if (!kind || !Object.hasOwn(layout, id) || !isRecord(rawSettings)) return null;
-			moduleSettings[id] = kind === "graphs" ? parseGraphSettings(rawSettings) : parseTelemetrySettings(rawSettings);
+			if (!kind || !Object.hasOwn(layout, id) || !isRecord(rawSettings))
+				return null;
+			moduleSettings[id] =
+				kind === MODULE_KIND.Graphs
+					? parseGraphSettings(rawSettings)
+					: parseTelemetrySettings(rawSettings);
 		}
 	}
 	return {
@@ -158,6 +186,7 @@ export function parseLayoutSnapshot(value: unknown): LayoutSnapshot | null {
 	};
 }
 
+/** Validates a saved layout record and parses its snapshot. */
 function parseConfiguration(value: unknown): LayoutConfiguration | null {
 	if (
 		!isRecord(value) ||
@@ -182,10 +211,15 @@ function parseConfiguration(value: unknown): LayoutConfiguration | null {
 	}
 }
 
-export function readLayoutConfigurations(scope: LayoutScope = "operator"): LayoutConfiguration[] {
+/** Reads valid, unique named layouts from browser storage. */
+export function readLayoutConfigurations(
+	scope: LayoutScope_t = ACCESS_ROLE.Operator,
+): LayoutConfiguration[] {
 	try {
 		const parsed: unknown = JSON.parse(
-			localStorage.getItem(layoutStorageKey(LAYOUT_CONFIGURATIONS_KEY, scope)) ?? "null",
+			localStorage.getItem(
+				layoutStorageKey(LAYOUT_CONFIGURATIONS_KEY, scope),
+			) ?? "null",
 		);
 		if (
 			!isRecord(parsed) ||
@@ -208,7 +242,11 @@ export function readLayoutConfigurations(scope: LayoutScope = "operator"): Layou
 	}
 }
 
-export function writeLayoutConfigurations(items: LayoutConfiguration[], scope: LayoutScope = "operator"): void {
+/** Persists named layouts in browser storage. */
+export function writeLayoutConfigurations(
+	items: LayoutConfiguration[],
+	scope: LayoutScope_t = ACCESS_ROLE.Operator,
+): void {
 	try {
 		localStorage.setItem(
 			layoutStorageKey(LAYOUT_CONFIGURATIONS_KEY, scope),
@@ -221,6 +259,7 @@ export function writeLayoutConfigurations(items: LayoutConfiguration[], scope: L
 	}
 }
 
+/** Add layout configuration. */
 export function addLayoutConfiguration(
 	existing: LayoutConfiguration[],
 	nameInput: string,
@@ -240,7 +279,9 @@ export function addLayoutConfiguration(
 	}
 	const snapshot = parseLayoutSnapshot(snapshotInput);
 	if (!snapshot)
-		throw new Error("This configuration has invalid or unsupported layout settings.");
+		throw new Error(
+			"This configuration has invalid or unsupported layout settings.",
+		);
 	return [
 		...existing,
 		{ id, name, savedAt: new Date().toISOString(), snapshot },
@@ -253,7 +294,7 @@ export function serializeLayoutConfiguration(
 ): string {
 	return JSON.stringify(
 		{
-			format: "river-dash-layout",
+			format: LAYOUT_CONFIGURATION_FORMAT,
 			version: 1,
 			name: item.name,
 			referenceWidth: item.snapshot.referenceWidth,
@@ -261,7 +302,9 @@ export function serializeLayoutConfiguration(
 			...(item.snapshot.statusBarPosition
 				? { statusBarPosition: item.snapshot.statusBarPosition }
 				: {}),
-			...(item.snapshot.moduleSettings ? { moduleSettings: item.snapshot.moduleSettings } : {}),
+			...(item.snapshot.moduleSettings
+				? { moduleSettings: item.snapshot.moduleSettings }
+				: {}),
 			...(item.snapshot.graphSettings
 				? { graphSettings: item.snapshot.graphSettings }
 				: {}),
@@ -274,12 +317,13 @@ export function serializeLayoutConfiguration(
 	);
 }
 
+/** Parses and validates an imported layout JSON document. */
 export function parseImportedLayoutConfiguration(text: string): {
 	name: string;
 	snapshot: LayoutSnapshot;
 } {
 	if (new Blob([text]).size > MAX_LAYOUT_IMPORT_BYTES)
-		throw new Error("Layout file exceeds 128 KB.");
+		throw new Error(`Layout file exceeds ${LAYOUT_IMPORT_SIZE_LABEL}.`);
 	let parsed: unknown;
 	try {
 		parsed = JSON.parse(text);
@@ -288,7 +332,7 @@ export function parseImportedLayoutConfiguration(text: string): {
 	}
 	if (
 		!isRecord(parsed) ||
-		parsed.format !== "river-dash-layout" ||
+		parsed.format !== LAYOUT_CONFIGURATION_FORMAT ||
 		parsed.version !== 1 ||
 		typeof parsed.name !== "string"
 	) {

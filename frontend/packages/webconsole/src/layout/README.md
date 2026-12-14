@@ -37,11 +37,11 @@ live result. Highlighting stops after the interaction ends.
 ## Creating and removing panels
 
 Open the floating menu using **Shift+M**, unlock the layout, and use the
-**Modules** group to add Time series graph or Telemetry overview panels. The
-same group lists current instances and offers a Remove action; an unlocked
-panel also shows a remove button in its header. At most eight panels of each
-kind may exist. These two panel types are the only removable ones: Propellant
-pressures, P&ID, Mode & Valve Control and Operator event log are fixed.
+**Modules** group to add catalog panels. The same group lists current instances
+and offers a Remove action; an unlocked panel also shows a remove button in its
+header. The dashboard may be empty. At most eight Telemetry overview and Time
+series graph panels may exist; each other catalog kind is limited to one
+instance per layout.
 
 Added panels have stable IDs (`graphs`, `graphs-1`, etc.; `telemetry`,
 `telemetry-1`, etc.). Their positions and sizes are independent, and their
@@ -50,7 +50,8 @@ and re-adding an ID starts that panel with default settings; a named layout
 saved beforehand can restore the former arrangement and settings. Removing all
 instances of either type is allowed; add the type again from the menu.
 
-The layout hook autosaves the active **set of panels and their geometry** in
+All catalog panels can be removed, and the layout hook autosaves the active
+**set of panels and their geometry** in
 `river-dash-layout-v1`. Narrow-window packing dynamically iterates the present
 IDs and never rewrites the desktop arrangement on resize alone. The module
 registry and input validation are in `dashboardLayout.ts`. Only the graph and
@@ -125,4 +126,4 @@ glow, crowded pushes, lock mode, window narrowing, scrolling, reload/restore,
 and Reset layout before merging.
 
 For a complete feature example and CSS ownership table, see
-[`MODULE_DEVELOPER_GUIDE.md`](../../../../../MODULE_DEVELOPER_GUIDE.md).
+[`MODULE_DEVELOPER_GUIDE.md`](../../../../../docs/MODULE_DEVELOPER_GUIDE.md).

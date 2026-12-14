@@ -3,16 +3,18 @@ import type { Diagram, PIDViewerHandle } from "@de-nile/pid-viewer";
 import { ModuleFrame } from "../../components/ModuleFrame";
 import { DiagramPanel } from "./DiagramPanel";
 import styles from "./PIDModule.module.css";
+import { PID_THEME, type PidTheme_t } from "./pidTheme";
 
+/** Renders the PIDModule component. */
 export function PIDModule({
 	title = "P&ID",
 	isAffected = false,
-	theme = "dark",
+	theme = PID_THEME.Dark,
 	diagram,
 }: {
 	title?: string;
 	isAffected?: boolean;
-	theme?: "light" | "dark";
+	theme?: PidTheme_t;
 	diagram?: Diagram;
 }) {
 	const viewerRef = useRef<PIDViewerHandle>(null);
