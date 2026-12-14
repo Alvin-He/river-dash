@@ -16,7 +16,7 @@ npm run build
 
 echo "Building Backend"
 cd "${SCRIPT_DIR}/backend"
-cargo +nightly build
+cargo +nightly build --locked
 
 echo "Removing old build artifacts"
 if [ -d "${SCRIPT_DIR}/dist" ]; then

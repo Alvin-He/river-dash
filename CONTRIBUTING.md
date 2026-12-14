@@ -73,7 +73,7 @@ Here's the typical steps associated with development:
 3. Start writing code and start testing your code
    - For JS/TS/NPM package, within each of the packages you are using. run `npm run dev` to start a development GUI build.
 
-   - For Rust code, run `cargo run` or `cargo test`. to run or unit test the Rust code.
+   - For Rust code, run `cargo +nightly run --locked` or `cargo +nightly test --locked` from `backend/` to use the committed dependency graph.
 
 4. Make sure you are following the appropriate [Style Guidelines](#style-guidelines) for each section of the code; and also our [General Coding Conventions](#general-coding-conventions)
 5. After verifying the code work, commit your work with a commit message
@@ -106,7 +106,7 @@ These are just the general guidelines. If you really want to write good code, I 
 
 ### Rust Guidelines
 
-1. All Rust must pass `rustfmt`'s formatter/linter checks, and also compile without any warning or errors. Use `./commit` script to automatically run the checks on commit. Or set up your editor to automatically run them on save (By default we have set up VSCode to do this if you have the correct extensions).
+1. Commit `backend/Cargo.lock` and build with it locked. The required backend gate is `cd backend && cargo +nightly fmt -- --check && RUSTFLAGS="-D warnings" cargo +nightly check --locked --all-targets`; CI also runs `cargo +nightly build --locked` and `cargo +nightly test --locked`. `./commit` runs the formatting and warning-denied check commands.
 2. All errors must be handled gracefully. The Rust code must not panic except OOM or panic resulting from a `Result::expect()`. `Result::unwarp` or any of it's sister function must not be used. Use a `Result::expect` if something really is unexpected and the program must terminate if the `Result` isn't `Ok`. If not, handle the errors gracefully and return an `ErrorType` upstream. Don't use `Result::expect` if there's another option that doesn't involve a panic.
 3. `unsafe` Rust code must be marked with a `//SAFETY: ...` comment describing why it's fine. Don't use unsafe unless it's really needed.
 

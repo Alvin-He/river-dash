@@ -15,6 +15,7 @@ pub enum EntryKind {
 }
 
 impl EntryKind {
+	/// Returns the stable CSV label for this entry kind.
 	fn as_str(self) -> &'static str {
 		match self {
 			EntryKind::Command => "command",
@@ -48,6 +49,7 @@ impl CommandLog {
 		})
 	}
 
+	/// Appends one CSV row with a Unix timestamp in microseconds.
 	pub fn write(
 		&self,
 		kind: EntryKind,

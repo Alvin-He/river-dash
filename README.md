@@ -89,6 +89,8 @@ For more information on development setup and contribution practices, see
 - [Testing guide](./docs/TESTING.md)
 - [Authentication and access modes](./docs/AUTH_DEVELOPMENT.md)
 - [Cloudflare Quick Tunnel](./docs/CLOUDFLARE_TUNNEL.md)
+- [Current architecture](./docs/ARCHITECTURE.md)
+- [Historical TE4 architecture proposal](./docs/TE4_%20Design%20and%20Architecture.pdf)
 - [Webconsole README](./frontend/packages/webconsole/README.md)
 - [Global Data Table README](./frontend/packages/global_data_source/README.md)
 
@@ -109,7 +111,8 @@ Playwright UI, and LAN-access suites. Run Rust backend tests separately:
 
 ```sh
 cd ../backend
-cargo test
+cargo +nightly build --locked
+cargo +nightly test --locked
 ```
 
 See the [testing guide](./docs/TESTING.md) for suite details and limitations.

@@ -1,9 +1,6 @@
 use std::{
-	collections::{HashMap, VecDeque},
-	ops::Deref,
-	process::exit,
-	sync::{Arc, LazyLock},
-	time::{Duration, SystemTime},
+	collections::HashMap, ops::Deref, process::exit, sync::LazyLock,
+	time::SystemTime,
 };
 
 use nile_common::{
@@ -11,9 +8,9 @@ use nile_common::{
 		Command, CommandParseError, CommandResponseKind,
 		client::{CommandClient, CommandClientError},
 		controls::{
-			self, Control, VALVE_FUEL_PRESSURE, VALVE_FUEL_RUN,
-			VALVE_FUEL_VENT, VALVE_OXODIZER_FILL, VALVE_OXODIZER_PRESSURE,
-			VALVE_OXODIZER_RUN, VALVE_OXODIZER_VENT, ValveHandle,
+			Control, VALVE_FUEL_PRESSURE, VALVE_FUEL_RUN, VALVE_FUEL_VENT,
+			VALVE_OXODIZER_FILL, VALVE_OXODIZER_PRESSURE, VALVE_OXODIZER_RUN,
+			VALVE_OXODIZER_VENT,
 		},
 	},
 	critical, error, info, warning,
@@ -44,8 +41,8 @@ pub mod topic_def {
 
 		pub const NAME: &'static str = "nile_stand_command";
 
-		pub const IDX_ID: i32 = 0;
-		pub const IDX_CMD: i32 = 1;
+		pub const _IDX_ID: i32 = 0;
+		pub const _IDX_CMD: i32 = 1;
 		pub const IDX_CMD_SAFE: i32 = 0;
 		pub const IDX_CMD_FIRE: i32 = 1;
 		pub const IDX_CMD_VALVE_FUEL_PRESSURE: i32 = 2;
@@ -138,9 +135,9 @@ pub mod topic_def {
 		use super::*;
 
 		pub const NAME: &'static str = "nile_stand_command_response";
-		pub const IDX_ID: u32 = 0;
-		pub const IDX_STATUS_CODE: u32 = 1;
-		pub const IDX_MESSAGE: u32 = 2;
+		pub const _IDX_ID: u32 = 0;
+		pub const _IDX_STATUS_CODE: u32 = 1;
+		pub const _IDX_MESSAGE: u32 = 2;
 
 		pub const TYPE: LazyLock<DefTypes> = LazyLock::new(|| {
 			DefTypes::Group(vec![
@@ -246,6 +243,7 @@ pub struct NileController {
 }
 
 impl NileController {
+	/// Creates command topics, initializes valve state, and connects available providers.
 	pub async fn new(topic_register: TopicRegistry) -> Self {
 		let addr_receiver;
 		let pulse_sender;
@@ -408,6 +406,7 @@ impl NileController {
 		this
 	}
 
+	/// Starts the background task that receives and dispatches stand commands.
 	pub fn spawn_cmd_handler(mut self) {
 		tokio::spawn(async move {
 			let mut addr_receiver_open = true;
@@ -439,6 +438,7 @@ impl NileController {
 		});
 	}
 
+	/// Creates a readable valve state topic initialized to the unknown state.
 	#[inline]
 	fn init_valve_state_topic(
 		reg_held: &mut TopicRegistryData,
@@ -467,6 +467,7 @@ impl NileController {
 		publisher
 	}
 
+	/// Publishes a command response and records it in the command log.
 	#[inline]
 	fn send_command_response(&self, id: &String, code: u32, message: String) {
 		self.log_entry(EntryKind::Reply, id, &code.to_string(), &message);
@@ -487,7 +488,7 @@ impl NileController {
 		));
 	}
 
-	/// check if addr_receiver has got a new addr
+	/// Checks for a queued stand address update and handles receiver failures.
 	#[inline]
 	fn check_addr(&mut self) {
 		match self.addr_receiver.try_recv() {
@@ -509,6 +510,7 @@ impl NileController {
 		}
 	}
 
+	/// Reconnects the command client from an address update and publishes its status.
 	fn handle_addr_update(&mut self, update: TopicUpdate) {
 		if let ImplTypes::Message(addr) = update.get_data() {
 			// Replacing the option drops any previous client connection.
@@ -535,6 +537,7 @@ impl NileController {
 			.send(TopicUpdate::new(ImplTypes::U32(pulse), SystemTime::now()));
 	}
 
+	/// Sends a typed command to the stand and returns whether it succeeded.
 	#[inline]
 	fn send_command(&mut self, id: &String, cmd: impl Command) -> bool {
 		let client = if let Some(c) = &mut self.client {
@@ -624,6 +627,7 @@ impl NileController {
 		}
 	}
 
+	/// Decodes a command topic value and dispatches the matching stand operation.
 	#[inline]
 	fn match_cmd(&mut self, id: &String, adt: &ImplTypes) {
 		match adt {
@@ -753,6 +757,7 @@ impl NileController {
 		}
 	}
 
+	/// Validates and dispatches a newly received command topic update.
 	#[inline]
 	fn handle_command_update(&mut self, update: TopicUpdate) {
 		match update.get_data() {
@@ -772,6 +777,7 @@ impl NileController {
 		}
 	}
 
+	/// Writes a command or response row when command logging is available.
 	#[inline]
 	fn log_entry(&self, kind: EntryKind, id: &str, name: &str, data: &str) {
 		if let Some(log) = &self.cmd_log {
@@ -782,6 +788,7 @@ impl NileController {
 	}
 }
 
+/// Formats a command topic value as a name and compact data string for logging.
 fn describe_cmd(adt: &ImplTypes) -> (String, String) {
 	use topic_def::{command as c, valve};
 

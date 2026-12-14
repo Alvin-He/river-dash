@@ -14,6 +14,9 @@ the Vite access gateway is in
 [`auth/server/`](../frontend/packages/webconsole/src/auth/server/), and
 Cloudflare lifecycle and controls are in
 [`auth/tunnel/`](../frontend/packages/webconsole/src/auth/tunnel/).
+The backend persists account credentials and sessions in SQLite; dashboard
+layouts and named layout presets remain browser-local and are not synchronized
+through the separate backend `configs` API.
 
 The built viewer preview requires a viewer-mode build. Normally the tunnel
 manager performs that build and starts preview automatically when the local

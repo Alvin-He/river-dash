@@ -4,7 +4,7 @@ use std::{fmt::Debug, time::SystemTime};
 
 pub type RawJson = Box<serde_json::value::RawValue>;
 
-pub const SCHEMA_PROTO: &'static str = "RiverDash.pubsub.v1";
+pub const SCHEMA_PROTO: &str = "RiverDash.pubsub.v1";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub enum TopicOpenMode {
@@ -39,6 +39,7 @@ pub enum DataType {
 pub mod bigint_string {
 	use super::*;
 
+	/// Serializes a 128-bit integer as a decimal string.
 	pub fn serialize<S>(value: &i128, serializer: S) -> Result<S::Ok, S::Error>
 	where
 		S: Serializer,
@@ -46,6 +47,7 @@ pub mod bigint_string {
 		serializer.serialize_str(&value.to_string())
 	}
 
+	/// Deserializes a decimal string into a 128-bit integer.
 	pub fn deserialize<'de, D>(deserializer: D) -> Result<i128, D::Error>
 	where
 		D: Deserializer<'de>,
@@ -60,6 +62,7 @@ pub mod timestamp_string {
 	use super::*;
 	use std::time::{Duration, UNIX_EPOCH};
 
+	/// Serializes a system timestamp as Unix epoch nanoseconds.
 	pub fn serialize<S>(
 		value: &SystemTime,
 		serializer: S,
@@ -80,6 +83,7 @@ pub mod timestamp_string {
 		)
 	}
 
+	/// Deserializes Unix epoch nanoseconds into a system timestamp.
 	pub fn deserialize<'de, D>(deserializer: D) -> Result<SystemTime, D::Error>
 	where
 		D: Deserializer<'de>,

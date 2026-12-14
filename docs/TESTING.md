@@ -53,7 +53,7 @@ target operating system rather than copying `node_modules` across platforms.
 From `backend/`:
 
 ```sh
-cargo test
+cargo +nightly test --locked
 ```
 
 This runs the backend tests, including SQL and authentication coverage. They do

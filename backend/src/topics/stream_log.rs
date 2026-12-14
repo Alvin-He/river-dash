@@ -68,6 +68,7 @@ pub fn spawn(name: String, def: &DefTypes, mut rx: Receiver<TopicUpdate>) {
 	});
 }
 
+/// Opens or creates the topic CSV file and writes its header when empty.
 fn open(name: &str, cols: &[String]) -> io::Result<File> {
 	let safe: String = name
 		.chars()
@@ -111,6 +112,7 @@ fn columns(def: &DefTypes) -> Vec<String> {
 	cols
 }
 
+/// Appends leaf column names for a nested declaration using slash paths.
 fn collect_columns(path: &str, def: &DefTypes, out: &mut Vec<String>) {
 	match def {
 		DefTypes::Group(items) | DefTypes::Record(items) => {

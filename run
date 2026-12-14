@@ -11,7 +11,7 @@ cd "${SCRIPT_DIR}"
 
 echo "Starting Backend"
 cd "${SCRIPT_DIR}/backend"
-cargo +nightly run &
+cargo +nightly run --locked &
 BG_PID=$!
 # ensure that backend gets killed if frontend terminates
 trap "kill $BG_PID 2>/dev/null" EXIT

@@ -14,7 +14,7 @@ pub struct Config {
 	pub components: String,
 }
 
-// Get all objects of the database
+/// Returns every persisted configuration; SQLite does not guarantee row order.
 pub async fn get_all_configs(
 	pool: &SqlitePool,
 ) -> Result<Vec<Config>, sqlx::Error> {
@@ -23,7 +23,7 @@ pub async fn get_all_configs(
 		.await
 }
 
-// get a single object (its name should be unique)
+/// Looks up one configuration by its exact, case-sensitive name.
 pub async fn get_config(
 	pool: &SqlitePool,
 	name: &str,
@@ -36,7 +36,7 @@ pub async fn get_config(
 	.await
 }
 
-// Insert a new object into configs. If an object of this name already exists, update it.
+/// Inserts a configuration or replaces its payload when the name already exists.
 pub async fn upsert_config(
 	pool: &SqlitePool,
 	config: &Config,
@@ -52,7 +52,7 @@ pub async fn upsert_config(
 	Ok(())
 }
 
-// Remove a sinlge entry in the database by name
+/// Deletes a configuration by name and reports whether a row was removed.
 pub async fn delete_config(
 	pool: &SqlitePool,
 	name: &str,

@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use axum::extract::ws::{Message, Utf8Bytes, WebSocket};
 use futures_util::{
 	SinkExt, StreamExt,
@@ -7,10 +5,7 @@ use futures_util::{
 };
 use nile_common::log;
 use nile_common::log::Severity;
-use tokio::sync::{
-	Mutex, Notify,
-	broadcast::{self, error::RecvError},
-};
+use tokio::sync::broadcast::{self, error::RecvError};
 
 use crate::{BROADCAST_CHANNEL_SIZE, LOG_TAG};
 
@@ -24,6 +19,7 @@ pub struct ReplicationServer {
 }
 
 impl ReplicationServer {
+	/// Creates empty incoming, outgoing, and bootstrap broadcast channels.
 	pub fn new() -> Self {
 		Self {
 			channel: broadcast::Sender::new(BROADCAST_CHANNEL_SIZE),
@@ -31,14 +27,17 @@ impl ReplicationServer {
 		}
 	}
 
+	/// Subscribes to WebSocket messages received from connected peers.
 	pub fn subscribe_incoming(&self) -> broadcast::Receiver<JSONMsg> {
 		self.channel.subscribe()
 	}
 
+	/// Returns the channel used to publish messages to connected peers.
 	pub fn publish_outgoing(&self) -> broadcast::Sender<JSONMsg> {
 		self.channel.clone()
 	}
 
+	/// Requests a bootstrap response and returns its message receiver.
 	pub fn request_bootstrap(&self) -> broadcast::Receiver<JSONMsg> {
 		log!(Severity::Info, LOG_TAG, "Request Bootstrap");
 		let (sender, receiver) = broadcast::channel(BROADCAST_CHANNEL_SIZE);
@@ -56,6 +55,7 @@ impl ReplicationServer {
 }
 
 pub trait ReplicationNode {
+	/// Starts bidirectional replication for this node on the supplied server.
 	fn replicate_to(self, server: &ReplicationServer);
 }
 
@@ -65,6 +65,7 @@ pub struct WebsocketReplicationNode {
 	rx: SplitStream<WebSocket>,
 }
 impl WebsocketReplicationNode {
+	/// Splits a connected WebSocket into its receive and send halves.
 	pub fn new(socket: WebSocket) -> Self {
 		let (tx, rx) = socket.split();
 
@@ -72,6 +73,7 @@ impl WebsocketReplicationNode {
 	}
 }
 impl ReplicationNode for WebsocketReplicationNode {
+	/// Starts WebSocket forwarding tasks and sends the initial bootstrap stream.
 	fn replicate_to(self, server: &ReplicationServer) {
 		let mut rep_rx = server.subscribe_incoming();
 		let rep_tx = server.publish_outgoing();
@@ -153,6 +155,7 @@ impl ReplicationNode for WebsocketReplicationNode {
 }
 
 impl WebsocketReplicationNode {
+	/// Sends bootstrap messages until the channel closes or the peer disconnects.
 	async fn bootstrap(
 		server: &ReplicationServer,
 		tx: &mut SplitSink<WebSocket, Message>,

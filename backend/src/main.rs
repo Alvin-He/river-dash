@@ -14,7 +14,7 @@ use axum::{
 };
 
 use nile_common::log;
-use nile_common::{comms::stream::client::StreamClient, log::Severity};
+use nile_common::log::Severity;
 
 /// So we can let through if on localhost
 use std::net::SocketAddr;
@@ -51,7 +51,7 @@ static BASE_TARGET: log::CompoundTarget<'_> = log::compile(
 static TARGET: log::CompoundTarget<'_> =
 	BASE_TARGET.compile(&STATUS_LOG_TARGET);
 
-// Connects to database and opens port for frontend connection
+/// Starts the backend services and serves the frontend API and stream routes.
 #[tokio::main]
 async fn main() {
 	// Logs for this run live in the generated directory
@@ -94,7 +94,7 @@ async fn main() {
 
 	// CORS layer
 	let cors = CorsLayer::new()
-		.allow_origin("http://127.0.0.1:5173".parse::<HeaderValue>().unwrap()) // your frontend's exact origin
+		.allow_origin(HeaderValue::from_static("http://127.0.0.1:5173")) // your frontend's exact origin
 		.allow_methods([Method::GET, Method::POST, Method::DELETE])
 		.allow_headers([header::CONTENT_TYPE, header::AUTHORIZATION])
 		.allow_credentials(true);
@@ -149,9 +149,17 @@ async fn main() {
 		.with_state(database);
 
 	// Listen for a client
-	let listener = tokio::net::TcpListener::bind(BACKEND_DEFAULT_ADDR)
-		.await
-		.unwrap();
+	let listener =
+		match tokio::net::TcpListener::bind(BACKEND_DEFAULT_ADDR).await {
+			Ok(listener) => listener,
+			Err(e) => {
+				nile_common::critical!(
+					LOG_TAG,
+					"Failed to bind backend listener at {BACKEND_DEFAULT_ADDR}: {e}"
+				);
+				std::process::exit(1);
+			}
+		};
 	log!(
 		Severity::Info,
 		LOG_TAG,
@@ -159,10 +167,13 @@ async fn main() {
 	);
 
 	// Serve AND see client's address
-	axum::serve(
+	if let Err(e) = axum::serve(
 		listener,
 		app.into_make_service_with_connect_info::<SocketAddr>(),
 	)
 	.await
-	.unwrap();
+	{
+		nile_common::critical!(LOG_TAG, "Backend server failed: {e}");
+		std::process::exit(1);
+	}
 }

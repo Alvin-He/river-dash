@@ -26,7 +26,7 @@ pub struct Database {
 	sql_pool: SqlitePool,
 }
 
-// Initial connection to data.db
+/// Opens the SQLite database and ensures the configuration and auth tables exist.
 pub async fn connect() -> Result<SqlitePool, sqlx::Error> {
 	info!(TAG, "Connecting to database at database/data.db");
 
@@ -91,7 +91,7 @@ pub async fn connect() -> Result<SqlitePool, sqlx::Error> {
 }
 
 impl Database {
-	// New Database object
+	/// Wraps a SQLite pool for use by backend handlers and persistence methods.
 	pub fn new(sql_pool: SqlitePool) -> Self {
 		Self { sql_pool }
 	}
@@ -260,10 +260,10 @@ mod tests {
 	#[tokio::test]
 	async fn get_configs_returns_all_posted_configs() {
 		let db = setup_db().await;
-		Database::post_config(State(db.clone()), Json(cfg("a", "1")))
+		let _ = Database::post_config(State(db.clone()), Json(cfg("a", "1")))
 			.await
 			.unwrap();
-		Database::post_config(State(db.clone()), Json(cfg("b", "2")))
+		let _ = Database::post_config(State(db.clone()), Json(cfg("b", "2")))
 			.await
 			.unwrap();
 
@@ -287,7 +287,7 @@ mod tests {
 	#[tokio::test]
 	async fn get_config_returns_existing_config() {
 		let db = setup_db().await;
-		Database::post_config(
+		let _ = Database::post_config(
 			State(db.clone()),
 			Json(cfg("main", r#"{"x":1}"#)),
 		)
@@ -334,9 +334,12 @@ mod tests {
 	#[tokio::test]
 	async fn post_config_persists_to_database() {
 		let db = setup_db().await;
-		Database::post_config(State(db.clone()), Json(cfg("saved", "data")))
-			.await
-			.unwrap();
+		let _ = Database::post_config(
+			State(db.clone()),
+			Json(cfg("saved", "data")),
+		)
+		.await
+		.unwrap();
 
 		let stored = configs::get_config(&db.sql_pool, "saved").await.unwrap();
 		assert_eq!(stored.expect("row should exist").components, "data");
@@ -345,12 +348,14 @@ mod tests {
 	#[tokio::test]
 	async fn post_config_with_existing_name_overwrites() {
 		let db = setup_db().await;
-		Database::post_config(State(db.clone()), Json(cfg("dup", "old")))
-			.await
-			.unwrap();
-		Database::post_config(State(db.clone()), Json(cfg("dup", "new")))
-			.await
-			.unwrap();
+		let _ =
+			Database::post_config(State(db.clone()), Json(cfg("dup", "old")))
+				.await
+				.unwrap();
+		let _ =
+			Database::post_config(State(db.clone()), Json(cfg("dup", "new")))
+				.await
+				.unwrap();
 
 		let Json(all) = Database::get_configs(State(db)).await.unwrap();
 		assert_eq!(all.len(), 1);
@@ -370,9 +375,10 @@ mod tests {
 	#[tokio::test]
 	async fn delete_config_returns_204_and_removes_row() {
 		let db = setup_db().await;
-		Database::post_config(State(db.clone()), Json(cfg("gone", "x")))
-			.await
-			.unwrap();
+		let _ =
+			Database::post_config(State(db.clone()), Json(cfg("gone", "x")))
+				.await
+				.unwrap();
 
 		let status = Database::delete_config(
 			State(db.clone()),
@@ -397,9 +403,10 @@ mod tests {
 	#[tokio::test]
 	async fn delete_config_second_delete_is_404() {
 		let db = setup_db().await;
-		Database::post_config(State(db.clone()), Json(cfg("once", "x")))
-			.await
-			.unwrap();
+		let _ =
+			Database::post_config(State(db.clone()), Json(cfg("once", "x")))
+				.await
+				.unwrap();
 
 		assert_eq!(
 			Database::delete_config(
@@ -429,18 +436,20 @@ mod tests {
 	async fn handler_lifecycle_post_get_update_delete() {
 		let db = setup_db().await;
 
-		Database::post_config(State(db.clone()), Json(cfg("life", "v1")))
-			.await
-			.unwrap();
+		let _ =
+			Database::post_config(State(db.clone()), Json(cfg("life", "v1")))
+				.await
+				.unwrap();
 		let Json(c) =
 			Database::get_config(State(db.clone()), Path("life".into()))
 				.await
 				.unwrap();
 		assert_eq!(c.components, "v1");
 
-		Database::post_config(State(db.clone()), Json(cfg("life", "v2")))
-			.await
-			.unwrap();
+		let _ =
+			Database::post_config(State(db.clone()), Json(cfg("life", "v2")))
+				.await
+				.unwrap();
 		let Json(c) =
 			Database::get_config(State(db.clone()), Path("life".into()))
 				.await

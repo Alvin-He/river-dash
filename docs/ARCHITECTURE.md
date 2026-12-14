@@ -19,6 +19,8 @@ For general architecture diagrams and how parts of the programs connect together
 | [run](../run)                                                                     | Development launcher                                                 |
 
 Generated bundles, dependency folders, and captured logs are runtime/build artifacts, not source architecture.
+The Rust backend and frontend workspace both commit their dependency lockfiles;
+use `cargo --locked` for backend builds and `npm ci` for frontend installs.
 
 ## Frontend
 
@@ -210,7 +212,7 @@ The backend exposes login/setup/logout routes and protected config and WebSocket
 2. Intake publishes telemetry to `TopicRegistry`; `ReplicationServer` sends topic updates to browser GDT clients.
 3. Frontend data sources turn GDT updates into snapshots consumed by telemetry, graph, and P&ID modules.
 4. Operator modules call the controller/provider layer to issue actions; demo mode handles them locally, while live mode uses the backend/stand path.
-5. Named dashboard configs are stored by the backend. Active layouts and per-module display settings are stored in browser local storage and can be imported/exported.
+5. Active layout geometry, named layout presets, and per-module display settings are stored in browser `localStorage` under role-specific keys; they are not synchronized to backend accounts. Layouts can be imported/exported. The backend `configs` routes are a separate API and are not used by this layout flow.
 
 ## Shared configuration and constants
 
@@ -226,7 +228,7 @@ The backend exposes login/setup/logout routes and protected config and WebSocket
 | Layout and module preferences                       | [`src/layout/`](../frontend/packages/webconsole/src/layout/) and module settings helpers; stored in browser local storage by role/instance                                                                                                                                            |
 | Branding                                            | [`branding.ts`](../frontend/packages/webconsole/src/config/branding.ts); imported by BrandMark                                                                                                                                                                                        |
 | Frontend proxy/build and dependencies               | [Vite config](../frontend/packages/webconsole/vite.config.ts), [webconsole package manifest](../frontend/packages/webconsole/package.json), [workspace manifest](../frontend/package.json), and [lockfile](../frontend/package-lock.json)                                             |
-| Rust dependencies and toolchain                     | [`backend/Cargo.toml`](../backend/Cargo.toml), [`rust-toolchain.toml`](../backend/rust-toolchain.toml), and [`rustfmt.toml`](../backend/rustfmt.toml)                                                                                                                                 |
+| Rust dependencies and toolchain                     | [`backend/Cargo.toml`](../backend/Cargo.toml), committed [`backend/Cargo.lock`](../backend/Cargo.lock), [`rust-toolchain.toml`](../backend/rust-toolchain.toml), and [`rustfmt.toml`](../backend/rustfmt.toml)                                                                           |
 
 Stand endpoint addresses are entered at runtime in the [connection page](../frontend/packages/webconsole/src/pages/StandConnectionPage/). The Vite proxy bridges browser requests to the loopback backend in development.
 
