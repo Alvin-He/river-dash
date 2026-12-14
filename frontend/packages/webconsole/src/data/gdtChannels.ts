@@ -12,26 +12,38 @@ import {
 } from "@river-dash/global-data-source/types";
 
 export type ChannelValue =
-	| { readonly kind: typeof CHANNEL_VALUE_KIND.Number; readonly value: number | undefined }
-	| { readonly kind: typeof CHANNEL_VALUE_KIND.Text; readonly value: string | undefined };
+	| {
+			readonly kind: typeof CHANNEL_VALUE_KIND.Number;
+			readonly value: number | undefined;
+	  }
+	| {
+			readonly kind: typeof CHANNEL_VALUE_KIND.Text;
+			readonly value: string | undefined;
+	  };
 export type GdtField = ChannelValue & { readonly id: string };
 
 // JSON Pointer-style escaping keeps a topic containing '/' distinct from a
 // nested field. Reserved escapes distinguish duplicate siblings and ADT paths.
+/** Escape segment. */
 function escapeSegment(name: string): string {
 	return name.replace(/~/g, "~0").replace(/\//g, "~1");
 }
 
+/** Handles property. */
 function property(data: unknown, name: string): unknown {
 	return typeof data === "object" && data !== null && Object.hasOwn(data, name)
 		? (data as Record<string, unknown>)[name]
 		: undefined;
 }
 
+/** Handles finite. */
 function finite(value: unknown): number | undefined {
-	return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+	return typeof value === "number" && Number.isFinite(value)
+		? value
+		: undefined;
 }
 
+/** Handles flatten. */
 function flatten(declaration: Any, data: unknown, id: string): GdtField[] {
 	if (declaration instanceof Group) {
 		const counts = new Map<string, number>();
@@ -80,7 +92,13 @@ function flatten(declaration: Any, data: unknown, id: string): GdtField[] {
 	}
 	if (declaration instanceof Message) {
 		const value = property(data, "str");
-		return [{ id, kind: CHANNEL_VALUE_KIND.Text, value: typeof value === "string" ? value : undefined }];
+		return [
+			{
+				id,
+				kind: CHANNEL_VALUE_KIND.Text,
+				value: typeof value === "string" ? value : undefined,
+			},
+		];
 	}
 	if (declaration instanceof NumberBigInteger) {
 		// Keep all 64-bit integers exact; do not change channel kind as values grow.
@@ -93,13 +111,19 @@ function flatten(declaration: Any, data: unknown, id: string): GdtField[] {
 			},
 		];
 	}
-	if (declaration instanceof NumberDecimal || declaration instanceof NumberNorInteger) {
+	if (
+		declaration instanceof NumberDecimal ||
+		declaration instanceof NumberNorInteger
+	) {
 		return [
 			{
 				id,
 				kind: CHANNEL_VALUE_KIND.Number,
 				value: finite(
-					property(data, declaration instanceof NumberDecimal ? "decimal" : "int"),
+					property(
+						data,
+						declaration instanceof NumberDecimal ? "decimal" : "int",
+					),
 				),
 			},
 		];

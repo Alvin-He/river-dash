@@ -1,6 +1,10 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
-import { backendProxy, createBackendProxy, lanAccessPlugin } from "./lanAccess.js";
+import {
+	backendProxy,
+	createBackendProxy,
+	lanAccessPlugin,
+} from "./lanAccess.js";
 
 /**
  * Normal mode: loopback operator, other TCP clients viewers (existing LAN flow).
@@ -9,7 +13,9 @@ import { backendProxy, createBackendProxy, lanAccessPlugin } from "./lanAccess.j
  */
 export default defineConfig(({ mode }) => {
 	const viewerOnly = mode === "tunnel-viewer";
-	const proxy = { "/api": viewerOnly ? createBackendProxy(true) : backendProxy };
+	const proxy = {
+		"/api": viewerOnly ? createBackendProxy(true) : backendProxy,
+	};
 	return {
 		plugins: [lanAccessPlugin(viewerOnly), react()],
 		build: {

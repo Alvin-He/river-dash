@@ -54,6 +54,7 @@ export class MockTopicStore implements TopicReader, TopicWriter {
 		this.notify(topic, undefined);
 	}
 
+	/** Handles notify. */
 	private notify(
 		topic: TopicName_t,
 		value: TopicValues[TopicName_t] | undefined,

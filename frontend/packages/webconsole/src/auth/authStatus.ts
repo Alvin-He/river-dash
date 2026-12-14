@@ -7,4 +7,5 @@ export const AUTH_STATUS = {
 	Unauthenticated: "unauthenticated",
 } as const;
 
-export type AuthStatus_t = (typeof AUTH_STATUS)[keyof typeof AUTH_STATUS] | AccessRole_t;
+export type AuthStatus_t =
+	(typeof AUTH_STATUS)[keyof typeof AUTH_STATUS] | AccessRole_t;

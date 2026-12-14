@@ -7,7 +7,8 @@ export const GDT_SCHEMA_KIND = {
 	Group: "group",
 	Adt: "adt",
 } as const;
-export type GdtSchemaKind_t = (typeof GDT_SCHEMA_KIND)[keyof typeof GDT_SCHEMA_KIND];
+export type GdtSchemaKind_t =
+	(typeof GDT_SCHEMA_KIND)[keyof typeof GDT_SCHEMA_KIND];
 
 /** Path segment kinds used when selecting a field or ADT variant. */
 export const GDT_PATH_SEGMENT_KIND = {

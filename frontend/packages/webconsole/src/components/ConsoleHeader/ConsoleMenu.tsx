@@ -2,10 +2,17 @@ import { useEffect, useId, useRef, useState } from "react";
 import { matchesShiftShortcut } from "./keyboardShortcuts";
 import styles from "./ConsoleMenu.module.css";
 import type { LayoutConfiguration } from "../../layout/layoutConfigurations";
-import { STATUS_BAR_POSITION, type StatusBarPosition_t } from "../../layout/layoutConstants";
+import {
+	STATUS_BAR_POSITION,
+	type StatusBarPosition_t,
+} from "../../layout/layoutConstants";
 import { ACCESS_ROLE, type AccessRole_t } from "../../../accessRole";
 import type { LayoutMessageType_t } from "../../layout/layoutMessageType";
-import { MODULE_CATALOG, type ModuleKind_t, type ManagedModule } from "../../layout/dashboardLayout";
+import {
+	MODULE_CATALOG,
+	type ModuleKind_t,
+	type ManagedModule,
+} from "../../layout/dashboardLayout";
 import { LAYOUT_MESSAGE_TYPE } from "../../layout/layoutMessageType";
 
 /**
@@ -43,6 +50,7 @@ export interface ConsoleMenuProps {
 	onRemoveModule?: (id: string) => boolean;
 }
 
+/** Renders the ConsoleMenu component. */
 export function ConsoleMenu({
 	isLocked,
 	statusBarVisible,
@@ -83,12 +91,12 @@ export function ConsoleMenu({
 	const menuId = useId();
 	const isViewer = accessRole === ACCESS_ROLE.Viewer;
 	const canEditLayout = Boolean(onToggleLock);
-	const canManageLayouts =
-		Boolean(onSaveConfiguration && onLoadConfiguration);
+	const canManageLayouts = Boolean(onSaveConfiguration && onLoadConfiguration);
 	const canManageModules = Boolean(onAddModule && onRemoveModule);
 
 	// Shift+M opens the menu even when the status bar is hidden.
 	useEffect(() => {
+		/** Handles key down. */
 		function onKeyDown(event: KeyboardEvent) {
 			if (!shortcutEnabled || event.defaultPrevented || event.isComposing)
 				return;
@@ -108,6 +116,7 @@ export function ConsoleMenu({
 	useEffect(() => {
 		if (!isOpen || !shortcutEnabled) return;
 		panelRef.current?.focus();
+		/** Handles pointer down. */
 		function onPointerDown(event: PointerEvent) {
 			if (
 				event.target instanceof Node &&
@@ -120,6 +129,7 @@ export function ConsoleMenu({
 		return () => document.removeEventListener("pointerdown", onPointerDown);
 	}, [isOpen, shortcutEnabled]);
 
+	/** Run action. */
 	function runAction(action: () => void) {
 		setIsOpen(false);
 		action();
@@ -178,7 +188,9 @@ export function ConsoleMenu({
 					{(accessRole || statusLabel) && (
 						<div className={styles.context}>
 							{accessRole && (
-								<span>{isViewer ? "VIEWER · NO STAND CONTROL" : "LOCAL OPERATOR"}</span>
+								<span>
+									{isViewer ? "VIEWER · NO STAND CONTROL" : "LOCAL OPERATOR"}
+								</span>
 							)}
 							{statusLabel && <span>{statusLabel}</span>}
 						</div>
@@ -242,26 +254,27 @@ export function ConsoleMenu({
 					{canManageModules && (
 						<div className={styles.group}>
 							<span className={styles.groupTitle}>Modules</span>
-                            <div className={styles.moduleAddRow}>
-                                {MODULE_CATALOG.map(({ kind, label, limit }) => (
-                                    <button
-                                        key={kind}
-                                        type="button"
-                                        className={styles.smallButton}
-                                        disabled={isLocked || managedModules.filter(module => module.kind === kind).length >= limit}
-                                        onClick={() => {
-                                            if (onAddModule?.(kind)) setIsOpen(false);
-                                        }}
-                                    >
-                                        + {label}
-                                    </button>
-                                ))}
-                            </div>
+							<div className={styles.moduleAddRow}>
+								{MODULE_CATALOG.map(({ kind, label, limit }) => (
+									<button
+										key={kind}
+										type="button"
+										className={styles.smallButton}
+										disabled={
+											isLocked ||
+											managedModules.filter((module) => module.kind === kind)
+												.length >= limit
+										}
+										onClick={() => {
+											if (onAddModule?.(kind)) setIsOpen(false);
+										}}
+									>
+										+ {label}
+									</button>
+								))}
+							</div>
 							{managedModules.length ? (
-								<ul
-									className={styles.savedList}
-									aria-label="Dashboard modules"
-								>
+								<ul className={styles.savedList} aria-label="Dashboard modules">
 									{managedModules.map((module) => (
 										<li key={module.id} className={styles.savedItem}>
 											<span className={styles.savedName}>{module.label}</span>
@@ -278,9 +291,7 @@ export function ConsoleMenu({
 									))}
 								</ul>
 							) : (
-								<p className={styles.hint}>
-									No modules. Add one above.
-								</p>
+								<p className={styles.hint}>No modules. Add one above.</p>
 							)}
 							{isLocked && (
 								<p className={styles.hint}>
@@ -416,7 +427,11 @@ export function ConsoleMenu({
 											? styles.messageError
 											: styles.messageSuccess
 									}
-								role={layoutMessage.type === LAYOUT_MESSAGE_TYPE.Error ? "alert" : "status"}
+									role={
+										layoutMessage.type === LAYOUT_MESSAGE_TYPE.Error
+											? "alert"
+											: "status"
+									}
 								>
 									{layoutMessage.text}
 								</p>
@@ -465,7 +480,9 @@ export function ConsoleMenu({
 							type="button"
 							className={styles.item}
 							aria-pressed={statusBarPosition === STATUS_BAR_POSITION.Top}
-							onClick={() => runAction(() => onSetStatusBarPosition(STATUS_BAR_POSITION.Top))}
+							onClick={() =>
+								runAction(() => onSetStatusBarPosition(STATUS_BAR_POSITION.Top))
+							}
 						>
 							Dock at top{" "}
 							{statusBarPosition === STATUS_BAR_POSITION.Top && (
@@ -476,7 +493,11 @@ export function ConsoleMenu({
 							type="button"
 							className={styles.item}
 							aria-pressed={statusBarPosition === STATUS_BAR_POSITION.Bottom}
-							onClick={() => runAction(() => onSetStatusBarPosition(STATUS_BAR_POSITION.Bottom))}
+							onClick={() =>
+								runAction(() =>
+									onSetStatusBarPosition(STATUS_BAR_POSITION.Bottom),
+								)
+							}
 						>
 							Dock at bottom{" "}
 							{statusBarPosition === STATUS_BAR_POSITION.Bottom && (

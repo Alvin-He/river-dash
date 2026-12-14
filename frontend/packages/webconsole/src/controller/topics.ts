@@ -16,7 +16,9 @@ export const OPERATING_MODE = {
 	OxFill: "OX_FILL",
 	PressurizationFire: "PRESSURIZATION_FIRE",
 } as const;
-export type OperatingMode_t = (typeof OPERATING_MODE)[keyof typeof OPERATING_MODE];
+export type OperatingMode_t =
+	(typeof OPERATING_MODE)[keyof typeof OPERATING_MODE];
+/** Checks whether operating mode. */
 export function isOperatingMode(value: unknown): value is OperatingMode_t {
 	return Object.values(OPERATING_MODE).some((mode) => mode === value);
 }
@@ -48,7 +50,8 @@ export const VALVE_REPORT_NAME = {
 	Closed: "Closed",
 	Unknown: "Unknown",
 } as const;
-export type ValveReportName_t = (typeof VALVE_REPORT_NAME)[keyof typeof VALVE_REPORT_NAME];
+export type ValveReportName_t =
+	(typeof VALVE_REPORT_NAME)[keyof typeof VALVE_REPORT_NAME];
 
 /** Discriminants for operator command requests. */
 export const COMMAND_KIND = {
@@ -63,7 +66,8 @@ export const COMMAND_ACTIVITY_STATUS = {
 	Accepted: "ACCEPTED",
 	Uncertain: "UNCERTAIN",
 } as const;
-export type CommandActivityStatus_t = (typeof COMMAND_ACTIVITY_STATUS)[keyof typeof COMMAND_ACTIVITY_STATUS];
+export type CommandActivityStatus_t =
+	(typeof COMMAND_ACTIVITY_STATUS)[keyof typeof COMMAND_ACTIVITY_STATUS];
 
 /** Complete set of command lifecycle outcomes recorded by the controller. */
 export const COMMAND_STATUS = {
@@ -73,7 +77,8 @@ export const COMMAND_STATUS = {
 	Rejected: "REJECTED",
 	SendFailed: "SEND_FAILED",
 } as const;
-export type CommandStatus_t = (typeof COMMAND_STATUS)[keyof typeof COMMAND_STATUS];
+export type CommandStatus_t =
+	(typeof COMMAND_STATUS)[keyof typeof COMMAND_STATUS];
 export type ValveCommand = {
 	id: string;
 	valve: ValveId_t;
@@ -109,5 +114,8 @@ export interface TopicReader {
 	): Unsubscribe;
 }
 export interface TopicWriter {
-	publish<T extends TopicName_t>(topic: T, value: TopicValues[T]): void | Promise<void>;
+	publish<T extends TopicName_t>(
+		topic: T,
+		value: TopicValues[T],
+	): void | Promise<void>;
 }

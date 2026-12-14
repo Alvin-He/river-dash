@@ -1,6 +1,13 @@
-import { GRAPH_LINE_STYLE, type GraphLineStyle_t, type GraphSeries } from "./types";
+import {
+	GRAPH_LINE_STYLE,
+	type GraphLineStyle_t,
+	type GraphSeries,
+} from "./types";
 import type { AxisRange } from "./graphMath";
-import { parseGdtTopicBinding, type GdtTopicBinding } from "../../data/gdtBinding";
+import {
+	parseGdtTopicBinding,
+	type GdtTopicBinding,
+} from "../../data/gdtBinding";
 
 export const GRAPH_SETTINGS_KEY = "river-dash-time-series-graph-v1";
 export const MIN_WINDOW_SECONDS = 5;
@@ -58,6 +65,7 @@ export const DEFAULT_GRAPH_SETTINGS: GraphSettings = {
 	gdtDiscoveryComplete: false,
 };
 
+/** Handles clamp number. */
 export function clampNumber(
 	value: number,
 	minimum: number,
@@ -66,18 +74,22 @@ export function clampNumber(
 	return Math.max(minimum, Math.min(maximum, value));
 }
 
+/** Checks whether object. */
 function isObject(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** Checks whether valid hex. */
 function isValidHex(value: unknown): value is string {
 	return typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value);
 }
 
+/** Checks whether line style. */
 function isLineStyle(value: unknown): value is GraphLineStyle_t {
 	return Object.values(GRAPH_LINE_STYLE).includes(value as GraphLineStyle_t);
 }
 
+/** Handles default channel settings. */
 export function defaultChannelSettings(
 	series: GraphSeries,
 	index: number,
@@ -184,19 +196,24 @@ export function parseGraphSettings(value: unknown): GraphSettings {
 	};
 }
 
+/** Parses gdt graph lines. */
 function parseGdtGraphLines(value: unknown): GdtGraphLine[] {
 	if (!Array.isArray(value)) return [];
 	const seen = new Set<string>();
-	return value.flatMap((item): GdtGraphLine[] => {
-		if (!isObject(item) || typeof item.id !== "string") return [];
-		const id = item.id.trim();
-		if (!id || id.length > MAX_GRAPH_LINE_ID_LENGTH || seen.has(id)) return [];
-		seen.add(id);
-		const binding = parseGdtTopicBinding(item.binding);
-		return [{ id, ...(binding ? { binding } : {}) }];
-	}).slice(0, MAX_SAVED_CHANNELS);
+	return value
+		.flatMap((item): GdtGraphLine[] => {
+			if (!isObject(item) || typeof item.id !== "string") return [];
+			const id = item.id.trim();
+			if (!id || id.length > MAX_GRAPH_LINE_ID_LENGTH || seen.has(id))
+				return [];
+			seen.add(id);
+			const binding = parseGdtTopicBinding(item.binding);
+			return [{ id, ...(binding ? { binding } : {}) }];
+		})
+		.slice(0, MAX_SAVED_CHANNELS);
 }
 
+/** Reads graph settings. */
 export function readGraphSettings(
 	storage?: Pick<Storage, "getItem">,
 	key = GRAPH_SETTINGS_KEY,
@@ -214,6 +231,7 @@ export function readGraphSettings(
 	}
 }
 
+/** Writes graph settings. */
 export function writeGraphSettings(
 	settings: GraphSettings,
 	storage?: Pick<Storage, "setItem">,
@@ -241,6 +259,7 @@ export function isPlottedChannel(
 	);
 }
 
+/** Returns plotted series. */
 export function getPlottedSeries(
 	series: GraphSeries[],
 	settings: GraphSettings,

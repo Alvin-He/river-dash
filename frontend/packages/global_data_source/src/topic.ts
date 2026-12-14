@@ -157,30 +157,37 @@ export class TopicRead<Data>
 		this.m_awaiting_promises.length = 0;
 	}
 
+	/** Checks whether data. */
 	has_data(): boolean {
 		return this.m_has_data;
 	}
+	/** Reads data. */
 	read_data(): Data {
 		this.m_has_data = false;
 		return this.m_data;
 	}
+	/** Handles try read new data. */
 	try_read_new_data(): Data | null {
 		if (this.m_has_data) {
 			this.m_has_data = false;
 			return this.m_data;
 		} else return null;
 	}
+	/** Reads new data async. */
 	async read_new_data_async(): Promise<Data> {
 		return new Promise<Data>((resolve, _) => {
 			this.m_awaiting_promises.push(resolve);
 		});
 	}
+	/** Returns name. */
 	get_name(): string {
 		return this.m_name;
 	}
+	/** Returns last update time. */
 	get_last_update_time(): Temporal.Instant {
 		return this.m_lut;
 	}
+	/** Returns time since last update. */
 	get_time_since_last_update(): Temporal.Duration {
 		return this.m_delta;
 	}
@@ -268,14 +275,17 @@ export class TopicWrite<Data> implements TopicTraitWrite<Data> {
 		this.m_data_setter = data_setter;
 	}
 
+	/** Writes data. */
 	write_data(data: Data): void {
 		this.m_data_setter(data, Temporal.Now.instant());
 	}
 
+	/** Writes data ts. */
 	write_data_ts(data: Data, ts: Temporal.Instant): void {
 		this.m_data_setter(data, ts);
 	}
 
+	/** Returns name. */
 	get_name(): string {
 		return this.m_name;
 	}
@@ -309,9 +319,11 @@ export class TopicRW<Data>
 		this.m_data_setter = data_setter;
 	}
 
+	/** Writes data. */
 	write_data(data: Data): void {
 		this.write_data_ts(data, Temporal.Now.instant());
 	}
+	/** Writes data ts. */
 	write_data_ts(data: Data, ts: Temporal.Instant): void {
 		this.notify_update(data, ts);
 		this.m_data_setter(data, ts);

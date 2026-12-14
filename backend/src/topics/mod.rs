@@ -8,8 +8,8 @@ use std::{
 	time::SystemTime,
 };
 use tokio::sync::{
-	broadcast::{self, error::RecvError},
 	Mutex,
+	broadcast::{self, error::RecvError},
 };
 
 use crate::stream::{
@@ -880,7 +880,11 @@ impl TopicRegistry {
 						{
 							Ok(m) => m,
 							Err(e) => {
-								log!(Severity::Error, LOG_TAG, "Topic Registry: Unable to deserialize message! {e}");
+								log!(
+									Severity::Error,
+									LOG_TAG,
+									"Topic Registry: Unable to deserialize message! {e}"
+								);
 								continue;
 							}
 						};
@@ -920,7 +924,8 @@ impl TopicRegistry {
 									) {
 										Ok(t) => Arc::new(t),
 										Err(e) => {
-											log!(Severity::Error,
+											log!(
+												Severity::Error,
 												LOG_TAG,
 												"Topic: Unable to deserialize declare: {e}"
 											);
@@ -994,14 +999,18 @@ impl TopicRegistry {
 				for topic in lock.network_topics.values() {
 					match topic.network_serialize_declare_msg() {
 						Ok(msg) => _ = tx.send(msg),
-						Err(e) => log!(Severity::Error, LOG_TAG,
+						Err(e) => log!(
+							Severity::Error,
+							LOG_TAG,
 							"Topic Registry: Unable to serialize declare for bootstrap! {e}"
 						),
 					}
 					match topic.network_serialize_latest_update_msg().await {
 						Ok(Some(msg)) => _ = tx.send(msg),
 						Ok(None) => {}
-						Err(e) => log!(Severity::Error, LOG_TAG,
+						Err(e) => log!(
+							Severity::Error,
+							LOG_TAG,
 							"Topic Registry: Unable to serialize latest update for bootstrap! {e}"
 						),
 					}
@@ -1090,12 +1099,14 @@ mod tests {
 				ImplTypes::Message("ready".into()),
 			])
 		);
-		assert!(tokio::time::timeout(
-			std::time::Duration::from_millis(20),
-			outgoing.recv()
-		)
-		.await
-		.is_err());
+		assert!(
+			tokio::time::timeout(
+				std::time::Duration::from_millis(20),
+				outgoing.recv()
+			)
+			.await
+			.is_err()
+		);
 
 		let message = topic
 			.network_serialize_latest_update_msg()

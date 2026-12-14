@@ -5,18 +5,26 @@ export const DASHBOARD_PROVIDER_KIND = {
 	Live: "live",
 	Demo: "demo",
 } as const;
-export type DashboardProviderKind_t = (typeof DASHBOARD_PROVIDER_KIND)[keyof typeof DASHBOARD_PROVIDER_KIND];
+export type DashboardProviderKind_t =
+	(typeof DASHBOARD_PROVIDER_KIND)[keyof typeof DASHBOARD_PROVIDER_KIND];
 
 export type StandProviderSelection =
-	| { readonly role: typeof ACCESS_ROLE.Viewer; readonly kind: typeof DASHBOARD_PROVIDER_KIND.Live }
-	| { readonly role: typeof ACCESS_ROLE.Operator; readonly kind: DashboardProviderKind_t };
+	| {
+			readonly role: typeof ACCESS_ROLE.Viewer;
+			readonly kind: typeof DASHBOARD_PROVIDER_KIND.Live;
+	  }
+	| {
+			readonly role: typeof ACCESS_ROLE.Operator;
+			readonly kind: DashboardProviderKind_t;
+	  };
 
 /** Viewers always monitor live data; only operators choose a stand provider. */
 export function resolveStartupProvider(
 	role: AccessRole_t,
 	requested: DashboardProviderKind_t | undefined,
 ): StandProviderSelection | undefined {
-	if (role === ACCESS_ROLE.Viewer) return { role, kind: DASHBOARD_PROVIDER_KIND.Live };
+	if (role === ACCESS_ROLE.Viewer)
+		return { role, kind: DASHBOARD_PROVIDER_KIND.Live };
 	return requested === undefined ? undefined : { role, kind: requested };
 }
 

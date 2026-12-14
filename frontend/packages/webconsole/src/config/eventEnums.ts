@@ -17,4 +17,5 @@ export const EVENT_SEVERITY = {
 	Critical: "critical",
 	Unknown: "unknown",
 } as const;
-export type EventSeverity_t = (typeof EVENT_SEVERITY)[keyof typeof EVENT_SEVERITY];
+export type EventSeverity_t =
+	(typeof EVENT_SEVERITY)[keyof typeof EVENT_SEVERITY];

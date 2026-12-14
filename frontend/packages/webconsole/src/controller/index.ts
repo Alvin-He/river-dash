@@ -14,7 +14,17 @@ export { OperatorEventLog } from "./OperatorEventLog";
 export type { OperatorEvent } from "./OperatorEventLog";
 export { useStandMode } from "./useStandMode";
 /** Public controller enums and topic contracts used by frontend modules. */
-export { OPERATING_MODE, VALVES, TOPICS, VALVE_TARGET, VALVE_STATE, VALVE_REPORT_NAME, COMMAND_KIND, COMMAND_ACTIVITY_STATUS, COMMAND_STATUS } from "./topics";
+export {
+	OPERATING_MODE,
+	VALVES,
+	TOPICS,
+	VALVE_TARGET,
+	VALVE_STATE,
+	VALVE_REPORT_NAME,
+	COMMAND_KIND,
+	COMMAND_ACTIVITY_STATUS,
+	COMMAND_STATUS,
+} from "./topics";
 /** Value types derived from the controller's constant enums. */
 export type {
 	OperatingMode_t,

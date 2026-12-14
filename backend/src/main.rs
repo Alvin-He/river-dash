@@ -13,8 +13,8 @@ use axum::{
 	routing::{get, post},
 };
 
-use nile_common::{comms::stream::client::StreamClient, log::Severity};
 use nile_common::log;
+use nile_common::{comms::stream::client::StreamClient, log::Severity};
 
 /// So we can let through if on localhost
 use std::net::SocketAddr;
@@ -24,16 +24,15 @@ use axum::http::{HeaderValue, Method, header};
 use tower_http::cors::CorsLayer;
 
 mod intake;
+mod run_dir;
 mod sql;
 mod stream;
 mod topics;
-mod run_dir;
 
 /// default listen addr
 pub const BACKEND_DEFAULT_ADDR: &'static str = "127.0.0.1:9090";
 /// default number of slots per channel
 pub const BROADCAST_CHANNEL_SIZE: usize = 1028;
-
 
 // Log setup as seen in nile_common::log
 pub const LOG_TAG: &'static str = "Backend";
@@ -41,38 +40,42 @@ static FILE_TARGET: log::FileTarget<std::path::PathBuf> =
 	log::FileTarget::new(|| run_dir::RUN_DIR.join("backend.log"));
 
 static TERM_TARGET: log::TargetFilter<log::TerminalTarget> =
-    log::TargetFilter::new(log::Severity::Info, log::TerminalTarget);
+	log::TargetFilter::new(log::Severity::Info, log::TerminalTarget);
 
 static STATUS_LOG_TARGET: intake::status_log::StatusLogTarget =
 	intake::status_log::StatusLogTarget;
 static BASE_TARGET: log::CompoundTarget<'_> = log::compile(
-    &FILE_TARGET as &dyn log::Target,
-    &TERM_TARGET as &dyn log::Target,
+	&FILE_TARGET as &dyn log::Target,
+	&TERM_TARGET as &dyn log::Target,
 );
-static TARGET: log::CompoundTarget<'_> = BASE_TARGET.compile(&STATUS_LOG_TARGET);
+static TARGET: log::CompoundTarget<'_> =
+	BASE_TARGET.compile(&STATUS_LOG_TARGET);
 
 // Connects to database and opens port for frontend connection
 #[tokio::main]
 async fn main() {
-
 	// Logs for this run live in the generated directory
 	if let Err(e) = std::fs::create_dir_all(&*run_dir::RUN_DIR) {
 		eprintln!("Failed to create run log directory: {e}");
 		std::process::exit(1);
 	}
-	
-    // Set up logging, other operations will be able to see
-    log::set_global_target(&TARGET);
-    nile_common::info!(LOG_TAG, "Backend starting");
 
-    let pool = match sql::connect().await {
-        Ok(pool) => pool,
-        Err(e) => {
-            nile_common::critical!(LOG_TAG, "Database connection failed: {}", e);
-            std::process::exit(1);
-        }
-    };
-    nile_common::info!(LOG_TAG, "Database connected");
+	// Set up logging, other operations will be able to see
+	log::set_global_target(&TARGET);
+	nile_common::info!(LOG_TAG, "Backend starting");
+
+	let pool = match sql::connect().await {
+		Ok(pool) => pool,
+		Err(e) => {
+			nile_common::critical!(
+				LOG_TAG,
+				"Database connection failed: {}",
+				e
+			);
+			std::process::exit(1);
+		}
+	};
+	nile_common::info!(LOG_TAG, "Database connected");
 
 	let replication_server = stream::replication::ReplicationServer::new();
 	let topic_register = topics::TopicRegistry::new(&replication_server);
@@ -106,17 +109,30 @@ async fn main() {
 			"/configs/{name}",
 			get(sql::Database::get_config).delete(sql::Database::delete_config),
 		)
-		.route("/stream/ws", get(move |headers: HeaderMap, ws: WebSocketUpgrade| {
-			let server = replication_server.clone();
-			async move {
-				if !matches!(headers.get(header::ORIGIN).and_then(|h| h.to_str().ok()),
-					Some("http://127.0.0.1:5173" | "http://localhost:5173" |
-					     "http://127.0.0.1:4173" | "http://localhost:4173")) {
-					return Err(StatusCode::FORBIDDEN);
+		.route(
+			"/stream/ws",
+			get(move |headers: HeaderMap, ws: WebSocketUpgrade| {
+				let server = replication_server.clone();
+				async move {
+					if !matches!(
+						headers
+							.get(header::ORIGIN)
+							.and_then(|h| h.to_str().ok()),
+						Some(
+							"http://127.0.0.1:5173"
+								| "http://localhost:5173"
+								| "http://127.0.0.1:4173"
+								| "http://localhost:4173"
+						)
+					) {
+						return Err(StatusCode::FORBIDDEN);
+					}
+					Ok(stream::StreamProcessor::new(&server)
+						.ws_handler(ws)
+						.await)
 				}
-				Ok(stream::StreamProcessor::new(&server).ws_handler(ws).await)
-			}
-		}))
+			}),
+		)
 		.route_layer(middleware::from_fn_with_state(
 			database.clone(),
 			sql::Database::require_auth,

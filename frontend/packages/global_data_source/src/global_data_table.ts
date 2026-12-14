@@ -83,6 +83,7 @@ class TopicRegistered
 	is_remote = false;
 	remote_sample: RemoteTopicSample | undefined;
 
+	/** Initializes the instance. */
 	constructor(
 		name: string,
 		mode: TopicOpenMode_t,
@@ -121,6 +122,7 @@ class TopicRegistered
 		);
 	}
 
+	/** Handles network serialize update. */
 	public network_serialize_update(): object {
 		if (this.last_data_ts === undefined) return {} satisfies Topic_ut;
 
@@ -130,6 +132,7 @@ class TopicRegistered
 		} satisfies Topic_ut);
 	}
 
+	/** Handles network deserialize update. */
 	public network_deserialize_update(data: object): Result<void, string> {
 		return zod_parse(Topic_us, data)
 			.andThrough((t) => {
@@ -153,6 +156,7 @@ class TopicRegistered
 			});
 	}
 
+	/** Handles network serialize declare. */
 	public network_serialize_declare(): object {
 		return {
 			name: this.info.name,
@@ -161,6 +165,7 @@ class TopicRegistered
 			declaration: this.info.declaration.network_serialize_declare(),
 		} satisfies Topic_dt;
 	}
+	/** Handles network deserialize declare. */
 	public static network_deserialize_declare(
 		data: object,
 	): Result<TopicRegistered, string> {
@@ -174,7 +179,12 @@ class TopicRegistered
 			)
 			.map((t) => {
 				const topic = new TopicRegistered(
-					t.name, t.mode, t.type, t.declaration, undefined, true,
+					t.name,
+					t.mode,
+					t.type,
+					t.declaration,
+					undefined,
+					true,
 				);
 				topic.is_remote = true;
 				return topic;
@@ -345,6 +355,7 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 		name: string,
 		mode: typeof TopicOpenMode.ReadWriteMany,
 	): Result<TopicRW<Any>, Errors_t>;
+	/** Returns topic. */
 	public get_topic(
 		name: string,
 		mode: TopicOpenMode_t,
@@ -432,6 +443,7 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 		init_ts?: Temporal.Instant,
 		peer_mode?: TopicOpenMode_t,
 	): TopicRW<D>;
+	/** Creates topic. */
 	public initialize_topic<D extends Any>(
 		name: string,
 		mode: TopicOpenMode_t,
@@ -515,18 +527,25 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 	/** Read-only remote schemas and samples. Historical schemas preserve graph history. */
 	public get_remote_read_topics(): readonly RemoteTopicState[] {
 		const active = Array.from(this.m_topic_registry.values())
-			.filter((topic) => topic.is_remote && topic.info.mode === TopicOpenMode.Read)
+			.filter(
+				(topic) => topic.is_remote && topic.info.mode === TopicOpenMode.Read,
+			)
 			.map((topic) => ({ info: topic.info, sample: topic.remote_sample }));
 		const disconnected = Array.from(this.m_disconnected_topics.values())
 			.filter((info) => info.mode === TopicOpenMode.Read)
-			.map((info): RemoteTopicState => ({ info, sample: undefined, disconnected: true }));
+			.map((info): RemoteTopicState => ({
+				info,
+				sample: undefined,
+				disconnected: true,
+			}));
 		return [...active, ...disconnected];
 	}
 
 	/** A remote declaration and its accepted sample, never a local write handle. */
 	public get_remote_topic(name: string): RemoteTopicState | undefined {
 		const topic = this.m_topic_registry.get(name);
-		if (topic?.is_remote) return { info: topic.info, sample: topic.remote_sample };
+		if (topic?.is_remote)
+			return { info: topic.info, sample: topic.remote_sample };
 		const info = this.m_disconnected_topics.get(name);
 		return info ? { info, sample: undefined, disconnected: true } : undefined;
 	}
@@ -549,25 +568,41 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 	 */
 	public async send_remote_update(name: string, data: Any): Promise<void> {
 		const topic = this.m_topic_registry.get(name);
-		if (!topic?.is_remote || !topic.remote_sample || topic.info.mode === TopicOpenMode.Read) {
+		if (
+			!topic?.is_remote ||
+			!topic.remote_sample ||
+			topic.info.mode === TopicOpenMode.Read
+		) {
 			throw new Error(`Remote writable topic ${name} is unavailable`);
 		}
 		const update = data.network_serialize_update();
 		// Validate against a fresh declaration so validation never mutates a report.
-		const declaration = network_deserialize_any_declare(topic.info.type, topic.info.declaration.network_serialize_declare());
-		if (declaration.isErr()) throw new Error(`Invalid declaration for ${name}: ${declaration.error}`);
+		const declaration = network_deserialize_any_declare(
+			topic.info.type,
+			topic.info.declaration.network_serialize_declare(),
+		);
+		if (declaration.isErr())
+			throw new Error(`Invalid declaration for ${name}: ${declaration.error}`);
 		const validation = declaration.value.network_deserialize_update(update);
-		if (validation.isErr()) throw new Error(`Invalid update for ${name}: ${validation.error}`);
-		await this.m_topic_stream_endpoint.send_message_checked(new NetworkStreamMessage(
-			name, NetworkStreamMessageType.Update,
-			zod_encode(Topic_us, { data: update, ts: Temporal.Now.instant() }),
-		));
+		if (validation.isErr())
+			throw new Error(`Invalid update for ${name}: ${validation.error}`);
+		await this.m_topic_stream_endpoint.send_message_checked(
+			new NetworkStreamMessage(
+				name,
+				NetworkStreamMessageType.Update,
+				zod_encode(Topic_us, { data: update, ts: Temporal.Now.instant() }),
+			),
+		);
 	}
 
 	// create a callback that sets a topic's data
+	/** Returns topic data setter. */
 	private get_topic_data_setter(topic: TopicRegistered) {
 		return (data: Any, ts: Temporal.Instant) => {
-			if (topic.is_remote && this.m_topic_registry.get(topic.info.name) !== topic) {
+			if (
+				topic.is_remote &&
+				this.m_topic_registry.get(topic.info.name) !== topic
+			) {
 				throw new Error(`Remote topic ${topic.info.name} is no longer current`);
 			}
 			const is_uninitialized = topic.last_data_ts == undefined;
@@ -588,19 +623,29 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 	}
 
 	// called when adding a new topic to the registry
+	/** Handles declare new topic. */
 	private declare_new_topic(entry: TopicRegistered) {
 		const existing = this.m_topic_registry.get(entry.info.name);
 		// A locally initialized peer topic is also echoed back by the server.
 		// Keep its writer and local topic handles; subsequent network updates are
 		// applied to this entry by the normal update path.
-		if (existing && !existing.is_local && !existing.is_remote && entry.is_remote) {
+		if (
+			existing &&
+			!existing.is_local &&
+			!existing.is_remote &&
+			entry.is_remote
+		) {
 			if (existing.info.type !== entry.info.type) {
-				console.error(`Conflicting network declaration for local topic ${entry.info.name}`);
+				console.error(
+					`Conflicting network declaration for local topic ${entry.info.name}`,
+				);
 			}
 			return;
 		}
 		const replacedRemote = existing?.is_remote;
-		const replacedDisconnected = this.m_disconnected_topics.delete(entry.info.name);
+		const replacedDisconnected = this.m_disconnected_topics.delete(
+			entry.info.name,
+		);
 		this.m_topic_infos.set(entry.info.name, entry.info);
 		this.m_topic_registry.set(entry.info.name, entry);
 
@@ -751,14 +796,19 @@ export class EventTopicInitialized extends Event {
  * Viewer/tunnel devices are intentionally disconnected until proper stream
  * authorization exists at the Rust boundary.
  */
-export function localStreamEnabled(location: Pick<Location, "hostname" | "port" | "protocol" | "search">): boolean {
+export function localStreamEnabled(
+	location: Pick<Location, "hostname" | "port" | "protocol" | "search">,
+): boolean {
 	const params = new URLSearchParams(location.search);
-	return ["localhost", "127.0.0.1"].includes(location.hostname) &&
+	return (
+		["localhost", "127.0.0.1"].includes(location.hostname) &&
 		["5173", "4173"].includes(location.port) &&
 		location.protocol === "http:" &&
-		params.get("experimentalStream") !== "0";
+		params.get("experimentalStream") !== "0"
+	);
 }
 
+/** Creates default transport. */
 export function createDefaultTransport(): Transport {
 	if (typeof window !== "undefined" && localStreamEnabled(window.location)) {
 		return new TransportWebsocket(new URL("ws://127.0.0.1:9090/stream/ws"));
@@ -766,7 +816,9 @@ export function createDefaultTransport(): Transport {
 	return new TransportNothing();
 }
 
-export const GDT = new GlobalDataTable<Transport>(new NetworkTopicStream(createDefaultTransport()));
+export const GDT = new GlobalDataTable<Transport>(
+	new NetworkTopicStream(createDefaultTransport()),
+);
 
 /** Replace the global transport, preserving local topics only. */
 export function setGlobalTransport(transport: Transport): void {

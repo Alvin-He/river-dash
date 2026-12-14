@@ -104,7 +104,9 @@
 	font-size: 13px;
 	letter-spacing: 0;
 	outline: none;
-	transition: border-color 120ms ease, box-shadow 120ms ease;
+	transition:
+		border-color 120ms ease,
+		box-shadow 120ms ease;
 }
 
 .field input::placeholder {

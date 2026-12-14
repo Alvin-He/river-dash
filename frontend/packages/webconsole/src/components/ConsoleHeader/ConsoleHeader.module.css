@@ -158,7 +158,7 @@
 		overflow-x: auto;
 	}
 
-	.topbar>* {
+	.topbar > * {
 		flex-shrink: 0;
 	}
 }

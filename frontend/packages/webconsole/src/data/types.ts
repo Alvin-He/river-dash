@@ -19,7 +19,8 @@ export const CHANNEL_AVAILABILITY = {
 	LastKnown: "last-known",
 	Unavailable: "unavailable",
 } as const;
-export type ChannelAvailability_t = (typeof CHANNEL_AVAILABILITY)[keyof typeof CHANNEL_AVAILABILITY];
+export type ChannelAvailability_t =
+	(typeof CHANNEL_AVAILABILITY)[keyof typeof CHANNEL_AVAILABILITY];
 
 /** Discriminants for numeric, textual, and boolean telemetry channels. */
 export const CHANNEL_VALUE_KIND = {
@@ -27,8 +28,12 @@ export const CHANNEL_VALUE_KIND = {
 	Text: "text",
 	Boolean: "boolean",
 } as const;
-export type ChannelValueKind_t = (typeof CHANNEL_VALUE_KIND)[keyof typeof CHANNEL_VALUE_KIND];
-export type NumericTextKind_t = Exclude<ChannelValueKind_t, typeof CHANNEL_VALUE_KIND.Boolean>;
+export type ChannelValueKind_t =
+	(typeof CHANNEL_VALUE_KIND)[keyof typeof CHANNEL_VALUE_KIND];
+export type NumericTextKind_t = Exclude<
+	ChannelValueKind_t,
+	typeof CHANNEL_VALUE_KIND.Boolean
+>;
 
 export interface Sample<T> {
 	/** Graph timeline timestamp in milliseconds; no wall-clock epoch is required. */
@@ -66,8 +71,14 @@ export interface NumericChannel extends Channel {
 
 export type DiscreteChannel = Channel &
 	(
-		| { readonly kind: typeof CHANNEL_VALUE_KIND.Text; readonly sample: Sample<string> | null }
-		| { readonly kind: typeof CHANNEL_VALUE_KIND.Boolean; readonly sample: Sample<boolean> | null }
+		| {
+				readonly kind: typeof CHANNEL_VALUE_KIND.Text;
+				readonly sample: Sample<string> | null;
+		  }
+		| {
+				readonly kind: typeof CHANNEL_VALUE_KIND.Boolean;
+				readonly sample: Sample<boolean> | null;
+		  }
 	);
 
 export type DataChannel = NumericChannel | DiscreteChannel;

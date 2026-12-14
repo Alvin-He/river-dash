@@ -29,15 +29,26 @@ export function ConsoleHeader({
 	return (
 		<header className={styles.topbar}>
 			<div className={styles.brand}>
-				<span className={styles.brandMark} aria-hidden="true"><BrandMark /></span>
+				<span className={styles.brandMark} aria-hidden="true">
+					<BrandMark />
+				</span>
 				<b>NILE CONSOLE</b>
 				<small>TS-01 / SOUTH PAD</small>
 			</div>
-			<button className={styles.resetLayout} onClick={onResetLayout} disabled={isLocked} title="Restore the default module arrangement">Reset layout</button>
+			<button
+				className={styles.resetLayout}
+				onClick={onResetLayout}
+				disabled={isLocked}
+				title="Restore the default module arrangement"
+			>
+				Reset layout
+			</button>
 			<button className={styles.layoutLock} onClick={onToggleLock}>
 				{isLocked ? "Edit layout" : "Lock layout"}
 			</button>
-			<p className={styles.connection}>SIMULATION · NO HARDWARE · MODE: {standMode ?? "UNKNOWN"}</p>
+			<p className={styles.connection}>
+				SIMULATION · NO HARDWARE · MODE: {standMode ?? "UNKNOWN"}
+			</p>
 			<button
 				className={styles.fullscreen}
 				type="button"
@@ -54,9 +65,13 @@ export function ConsoleHeader({
 			>
 				{isFullscreen ? "Exit full screen" : "Full screen"}
 			</button>
-			<button className={styles.signOut} onClick={onSignOut}>Sign out</button>
+			<button className={styles.signOut} onClick={onSignOut}>
+				Sign out
+			</button>
 			{fullscreenError && (
-				<p className={styles.fullscreenError} role="alert">{fullscreenError}</p>
+				<p className={styles.fullscreenError} role="alert">
+					{fullscreenError}
+				</p>
 			)}
 		</header>
 	);

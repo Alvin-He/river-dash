@@ -86,7 +86,11 @@ describe("layout configurations", () => {
 		expect(readLayoutConfigurations("operator")).toEqual(operator);
 		expect(readLayoutConfigurations("viewer")).toEqual(viewer);
 		expect(readStatusBarPosition("operator")).toBe("top");
-		for (const key of ["river-dash-layout-v1", "graph-settings:graphs-1", "telemetry-settings:telemetry-1"]) {
+		for (const key of [
+			"river-dash-layout-v1",
+			"graph-settings:graphs-1",
+			"telemetry-settings:telemetry-1",
+		]) {
 			expect(layoutStorageKey(key, "operator")).toBe(key);
 			expect(layoutStorageKey(key, "viewer")).toBe(`${key}:viewer`);
 		}
@@ -104,15 +108,20 @@ describe("layout configurations", () => {
 	it("round-trips both status bar positions and preserves older layouts", () => {
 		for (const position of ["top", "bottom"] as const) {
 			const [saved] = addLayoutConfiguration([], position, {
-				...snapshot(), statusBarPosition: position,
+				...snapshot(),
+				statusBarPosition: position,
 			});
-			expect(parseImportedLayoutConfiguration(serializeLayoutConfiguration(saved)).snapshot)
-				.toEqual(saved.snapshot);
+			expect(
+				parseImportedLayoutConfiguration(serializeLayoutConfiguration(saved))
+					.snapshot,
+			).toEqual(saved.snapshot);
 			expect(saved.snapshot.statusBarPosition).toBe(position);
 		}
 		expect(parseLayoutSnapshot(snapshot())).toEqual(snapshot());
 		for (const invalid of ["left", null, 0]) {
-			expect(parseLayoutSnapshot({ ...snapshot(), statusBarPosition: invalid })).toBeNull();
+			expect(
+				parseLayoutSnapshot({ ...snapshot(), statusBarPosition: invalid }),
+			).toBeNull();
 		}
 	});
 
@@ -131,8 +140,12 @@ describe("layout configurations", () => {
 		vi.stubGlobal("localStorage", { getItem: () => "left" });
 		expect(readStatusBarPosition()).toBe("bottom");
 		vi.stubGlobal("localStorage", {
-			getItem: () => { throw new Error("Storage disabled"); },
-			setItem: () => { throw new Error("Storage disabled"); },
+			getItem: () => {
+				throw new Error("Storage disabled");
+			},
+			setItem: () => {
+				throw new Error("Storage disabled");
+			},
 		});
 		expect(readStatusBarPosition()).toBe("bottom");
 		expect(() => writeStatusBarPosition("top")).not.toThrow();
@@ -173,16 +186,18 @@ describe("layout configurations", () => {
 			...older,
 			telemetrySettings: {
 				autoDiscover: true,
-				rows: [{
-					id: "pressure-row",
-					visible: true,
-					binding: {
-						topicName: "stand/pressure",
-						fieldPath: [],
-						manualSchema: { kind: "number-sized" },
-						unit: "kPa",
+				rows: [
+					{
+						id: "pressure-row",
+						visible: true,
+						binding: {
+							topicName: "stand/pressure",
+							fieldPath: [],
+							manualSchema: { kind: "number-sized" },
+							unit: "kPa",
+						},
 					},
-				}],
+				],
 			},
 		};
 		const [saved] = addLayoutConfiguration(
@@ -202,7 +217,9 @@ describe("layout configurations", () => {
 		expect(
 			parseLayoutSnapshot({
 				...older,
-				telemetrySettings: { rows: [{ id: "bad", binding: { topicName: "" } }] },
+				telemetrySettings: {
+					rows: [{ id: "bad", binding: { topicName: "" } }],
+				},
 			})?.telemetrySettings,
 		).toEqual({ rows: [], autoDiscover: true });
 	});
@@ -210,7 +227,10 @@ describe("layout configurations", () => {
 	it("round-trips an intentionally empty dashboard", () => {
 		const empty = { ...snapshot(), layout: {} };
 		const [saved] = addLayoutConfiguration([], "Empty", empty);
-		expect(parseImportedLayoutConfiguration(serializeLayoutConfiguration(saved)).snapshot).toEqual(empty);
+		expect(
+			parseImportedLayoutConfiguration(serializeLayoutConfiguration(saved))
+				.snapshot,
+		).toEqual(empty);
 	});
 
 	it("rejects unsafe or incompatible imported geometry", () => {

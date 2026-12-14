@@ -7,15 +7,15 @@ named tunnel tokens are not configured.
 
 ## Supported hosting systems
 
-| Host | Setup |
-| --- | --- |
-| macOS (Apple Silicon, arm64) | Existing installation or automatic download |
-| macOS (Intel, x64) | Existing installation or automatic download |
-| Windows (Intel/AMD, x64) | Existing installation or automatic download |
-| Windows 11 (ARM64) | Existing installation or automatic x64 download (emulated) |
-| Linux (Intel/AMD, x64) | Existing installation or automatic download |
-| Linux (arm64 / aarch64) | Existing installation or automatic download |
-| Other architectures | Install the official executable first |
+| Host                         | Setup                                                      |
+| ---------------------------- | ---------------------------------------------------------- |
+| macOS (Apple Silicon, arm64) | Existing installation or automatic download                |
+| macOS (Intel, x64)           | Existing installation or automatic download                |
+| Windows (Intel/AMD, x64)     | Existing installation or automatic download                |
+| Windows 11 (ARM64)           | Existing installation or automatic x64 download (emulated) |
+| Linux (Intel/AMD, x64)       | Existing installation or automatic download                |
+| Linux (arm64 / aarch64)      | Existing installation or automatic download                |
+| Other architectures          | Install the official executable first                      |
 
 The installer selects a release asset using the host Node.js platform and
 architecture. On Apple Silicon, use native arm64 Node.js for a native connector.

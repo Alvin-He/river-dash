@@ -29,24 +29,45 @@ import {
 } from "./layoutConstants";
 
 /** Browser-local named layouts are separate from the current auto-saved layout. */
-export { LAYOUT_CONFIGURATIONS_KEY, MAX_LAYOUT_CONFIGURATIONS, MAX_LAYOUT_IMPORT_BYTES } from "./layoutConstants";
+export {
+	LAYOUT_CONFIGURATIONS_KEY,
+	MAX_LAYOUT_CONFIGURATIONS,
+	MAX_LAYOUT_IMPORT_BYTES,
+} from "./layoutConstants";
 
+/** Checks whether status bar position. */
 function isStatusBarPosition(value: unknown): value is StatusBarPosition_t {
-	return value === STATUS_BAR_POSITION.Top || value === STATUS_BAR_POSITION.Bottom;
+	return (
+		value === STATUS_BAR_POSITION.Top || value === STATUS_BAR_POSITION.Bottom
+	);
 }
 
-export function readStatusBarPosition(scope: LayoutScope_t = ACCESS_ROLE.Operator): StatusBarPosition_t {
+/** Reads status bar position. */
+export function readStatusBarPosition(
+	scope: LayoutScope_t = ACCESS_ROLE.Operator,
+): StatusBarPosition_t {
 	try {
-		const position = localStorage.getItem(layoutStorageKey(STATUS_BAR_POSITION_STORAGE_KEY, scope));
-		return isStatusBarPosition(position) ? position : STATUS_BAR_POSITION.Bottom;
+		const position = localStorage.getItem(
+			layoutStorageKey(STATUS_BAR_POSITION_STORAGE_KEY, scope),
+		);
+		return isStatusBarPosition(position)
+			? position
+			: STATUS_BAR_POSITION.Bottom;
 	} catch {
 		return STATUS_BAR_POSITION.Bottom;
 	}
 }
 
-export function writeStatusBarPosition(position: StatusBarPosition_t, scope: LayoutScope_t = ACCESS_ROLE.Operator): void {
+/** Writes status bar position. */
+export function writeStatusBarPosition(
+	position: StatusBarPosition_t,
+	scope: LayoutScope_t = ACCESS_ROLE.Operator,
+): void {
 	try {
-		localStorage.setItem(layoutStorageKey(STATUS_BAR_POSITION_STORAGE_KEY, scope), position);
+		localStorage.setItem(
+			layoutStorageKey(STATUS_BAR_POSITION_STORAGE_KEY, scope),
+			position,
+		);
 	} catch {
 		// The current placement remains usable without browser storage.
 	}
@@ -73,10 +94,12 @@ export interface LayoutConfiguration {
 	snapshot: LayoutSnapshot;
 }
 
+/** Checks whether record. */
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+/** Normalize layout name. */
 export function normalizeLayoutName(input: string): string {
 	const name = input.trim().replace(/\s+/g, " ");
 	if (!name) throw new Error("Enter a name for this layout.");
@@ -135,7 +158,8 @@ export function parseLayoutSnapshot(value: unknown): LayoutSnapshot | null {
 		}
 	}
 	const statusBarPosition = value.statusBarPosition;
-	if ("statusBarPosition" in value && !isStatusBarPosition(statusBarPosition)) return null;
+	if ("statusBarPosition" in value && !isStatusBarPosition(statusBarPosition))
+		return null;
 	if ("graphSettings" in value && !isRecord(value.graphSettings)) return null;
 	if ("telemetrySettings" in value && !isRecord(value.telemetrySettings))
 		return null;
@@ -145,8 +169,12 @@ export function parseLayoutSnapshot(value: unknown): LayoutSnapshot | null {
 		moduleSettings = {};
 		for (const [id, rawSettings] of Object.entries(value.moduleSettings)) {
 			const kind = repeatableModuleKind(id);
-			if (!kind || !Object.hasOwn(layout, id) || !isRecord(rawSettings)) return null;
-			moduleSettings[id] = kind === "graphs" ? parseGraphSettings(rawSettings) : parseTelemetrySettings(rawSettings);
+			if (!kind || !Object.hasOwn(layout, id) || !isRecord(rawSettings))
+				return null;
+			moduleSettings[id] =
+				kind === "graphs"
+					? parseGraphSettings(rawSettings)
+					: parseTelemetrySettings(rawSettings);
 		}
 	}
 	return {
@@ -164,6 +192,7 @@ export function parseLayoutSnapshot(value: unknown): LayoutSnapshot | null {
 	};
 }
 
+/** Parses configuration. */
 function parseConfiguration(value: unknown): LayoutConfiguration | null {
 	if (
 		!isRecord(value) ||
@@ -188,10 +217,15 @@ function parseConfiguration(value: unknown): LayoutConfiguration | null {
 	}
 }
 
-export function readLayoutConfigurations(scope: LayoutScope_t = ACCESS_ROLE.Operator): LayoutConfiguration[] {
+/** Reads layout configurations. */
+export function readLayoutConfigurations(
+	scope: LayoutScope_t = ACCESS_ROLE.Operator,
+): LayoutConfiguration[] {
 	try {
 		const parsed: unknown = JSON.parse(
-			localStorage.getItem(layoutStorageKey(LAYOUT_CONFIGURATIONS_KEY, scope)) ?? "null",
+			localStorage.getItem(
+				layoutStorageKey(LAYOUT_CONFIGURATIONS_KEY, scope),
+			) ?? "null",
 		);
 		if (
 			!isRecord(parsed) ||
@@ -214,7 +248,11 @@ export function readLayoutConfigurations(scope: LayoutScope_t = ACCESS_ROLE.Oper
 	}
 }
 
-export function writeLayoutConfigurations(items: LayoutConfiguration[], scope: LayoutScope_t = ACCESS_ROLE.Operator): void {
+/** Writes layout configurations. */
+export function writeLayoutConfigurations(
+	items: LayoutConfiguration[],
+	scope: LayoutScope_t = ACCESS_ROLE.Operator,
+): void {
 	try {
 		localStorage.setItem(
 			layoutStorageKey(LAYOUT_CONFIGURATIONS_KEY, scope),
@@ -227,6 +265,7 @@ export function writeLayoutConfigurations(items: LayoutConfiguration[], scope: L
 	}
 }
 
+/** Add layout configuration. */
 export function addLayoutConfiguration(
 	existing: LayoutConfiguration[],
 	nameInput: string,
@@ -246,7 +285,9 @@ export function addLayoutConfiguration(
 	}
 	const snapshot = parseLayoutSnapshot(snapshotInput);
 	if (!snapshot)
-		throw new Error("This configuration has invalid or unsupported layout settings.");
+		throw new Error(
+			"This configuration has invalid or unsupported layout settings.",
+		);
 	return [
 		...existing,
 		{ id, name, savedAt: new Date().toISOString(), snapshot },
@@ -267,7 +308,9 @@ export function serializeLayoutConfiguration(
 			...(item.snapshot.statusBarPosition
 				? { statusBarPosition: item.snapshot.statusBarPosition }
 				: {}),
-			...(item.snapshot.moduleSettings ? { moduleSettings: item.snapshot.moduleSettings } : {}),
+			...(item.snapshot.moduleSettings
+				? { moduleSettings: item.snapshot.moduleSettings }
+				: {}),
 			...(item.snapshot.graphSettings
 				? { graphSettings: item.snapshot.graphSettings }
 				: {}),
@@ -280,6 +323,7 @@ export function serializeLayoutConfiguration(
 	);
 }
 
+/** Parses imported layout configuration. */
 export function parseImportedLayoutConfiguration(text: string): {
 	name: string;
 	snapshot: LayoutSnapshot;

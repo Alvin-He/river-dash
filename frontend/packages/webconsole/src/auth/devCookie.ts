@@ -4,7 +4,10 @@
  * HTTP LAN => SameSite=Lax, HttpOnly.
  * HTTPS Cloudflare Tunnel => SameSite=Lax, HttpOnly, Secure.
  */
-export function normalizeDevCookies(cookies: string[], secure = false): string[] {
+export function normalizeDevCookies(
+	cookies: string[],
+	secure = false,
+): string[] {
 	return cookies.map((cookie) => {
 		if (!/^session=/i.test(cookie)) return cookie;
 		let normalized = /;\s*SameSite=/i.test(cookie)

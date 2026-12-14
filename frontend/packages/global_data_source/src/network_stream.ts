@@ -22,6 +22,7 @@ export class NetworkStreamMessage implements NetworkSerDeclare {
 	declare public type: NetworkStreamMessageType_t;
 	declare public data: unknown;
 
+	/** Initializes the instance. */
 	public constructor(
 		name: string,
 		type: NetworkStreamMessageType_t,
@@ -32,6 +33,7 @@ export class NetworkStreamMessage implements NetworkSerDeclare {
 		this.data = data;
 	}
 
+	/** Handles network serialize declare. */
 	public network_serialize_declare(): object {
 		return {
 			name: this.name,
@@ -40,6 +42,7 @@ export class NetworkStreamMessage implements NetworkSerDeclare {
 		} satisfies NetworkStreamMessage_st;
 	}
 
+	/** Handles network deserialize declare. */
 	public static network_deserialize_declare(
 		data: object,
 	): Result<NetworkStreamMessage, string> {
@@ -57,16 +60,19 @@ export interface Transport {
 }
 
 export class TransportNothing implements Transport {
+	/** Send data. */
 	public send_data(_data: string): Promise<Result<void, string>> {
 		return new Promise((r) => {
 			r(ok());
 		});
 	}
+	/** Receive data. */
 	public receive_data(): Promise<Result<string[], string>> {
 		return new Promise((r) => {
 			setTimeout(() => r(ok([])), 100);
 		});
 	}
+	/** Releases resources owned by this object. */
 	public dispose(): void {
 		return;
 	}
@@ -81,10 +87,12 @@ export class TransportWebsocket implements Transport {
 	private disconnected = false;
 	private reconnectTimer: ReturnType<typeof setTimeout> | undefined;
 
+	/** Initializes the instance. */
 	constructor(private readonly endpoint: URL) {
 		this.connect();
 	}
 
+	/** Handles connect. */
 	private connect(): void {
 		if (this.reconnectTimer !== undefined) {
 			clearTimeout(this.reconnectTimer);
@@ -123,10 +131,12 @@ export class TransportWebsocket implements Transport {
 		};
 	}
 
+	/** Schedule reconnect. */
 	private scheduleReconnect(): void {
 		this.reconnectTimer ??= setTimeout(() => this.connect(), 1000);
 	}
 
+	/** Send data. */
 	public send_data(data: string): Promise<Result<void, string>> {
 		if (this.socket?.readyState !== WebSocket.OPEN) {
 			return Promise.resolve(err("WebSocket not connected"));
@@ -139,6 +149,7 @@ export class TransportWebsocket implements Transport {
 		}
 	}
 
+	/** Receive data. */
 	public receive_data(): Promise<Result<string[], string>> {
 		if (this.queued.length > 0) {
 			return Promise.resolve(ok(this.queued.splice(0)));
@@ -150,12 +161,14 @@ export class TransportWebsocket implements Transport {
 		return new Promise((resolve) => this.pending.push(resolve));
 	}
 
+	/** Releases resources owned by this object. */
 	public dispose(): void {
 		if (this.reconnectTimer !== undefined) clearTimeout(this.reconnectTimer);
 		this.reconnectTimer = undefined;
 		this.disconnected = true;
 		this.queued = [];
-		for (const resolve of this.pending.splice(0)) resolve(err("WebSocket disposed"));
+		for (const resolve of this.pending.splice(0))
+			resolve(err("WebSocket disposed"));
 		this.socket?.close();
 		this.socket = undefined;
 	}
@@ -168,12 +181,14 @@ export class NetworkTopicStream<T extends Transport> {
 	declare private m_receiving: AbortController;
 	declare private m_receive_task: Promise<void> | undefined;
 
+	/** Initializes the instance. */
 	public constructor(transport: T) {
 		this.m_transport = transport;
 		this.m_receiving = new AbortController();
 		this.m_receive_task = undefined;
 	}
 
+	/** Handles stream send message. */
 	public stream_send_message(
 		msg: NetworkStreamMessage,
 	): Result<null, Error | string> {
@@ -209,24 +224,29 @@ export class NetworkTopicStream<T extends Transport> {
 		if (result.isErr()) throw new globalThis.Error(result.error);
 	}
 
+	/** Set on msg. */
 	public set_on_msg(cb: StreamMsgCallback | undefined) {
 		this.m_msg_cb = cb;
 	}
 
+	/** Set on receive error. */
 	public set_on_receive_error(cb: (() => void) | undefined) {
 		this.m_receive_error_cb = cb;
 	}
 
+	/** Handles start. */
 	public start() {
 		this.stop();
 		this.m_receiving = new AbortController();
 		void this.get_new_msgs();
 	}
 
+	/** Handles stop. */
 	public stop() {
 		this.m_receiving.abort();
 	}
 
+	/** Releases resources owned by this object. */
 	public dispose(): void {
 		this.stop();
 		this.m_transport.dispose?.();
@@ -240,6 +260,7 @@ export class NetworkTopicStream<T extends Transport> {
 		this.start();
 	}
 
+	/** Returns new msgs. */
 	private async get_new_msgs() {
 		const abort_controller = this.m_receiving;
 		let msgs: string[] = [];
@@ -262,8 +283,7 @@ export class NetworkTopicStream<T extends Transport> {
 						(msg) => {
 							if (this.m_msg_cb) this.m_msg_cb(msg);
 						},
-						(e) =>
-							console.error(`Invalid topic message: ${e}`),
+						(e) => console.error(`Invalid topic message: ${e}`),
 					);
 			}
 
@@ -273,7 +293,9 @@ export class NetworkTopicStream<T extends Transport> {
 			const result = await this.m_transport.receive_data();
 			if (abort_controller.signal.aborted) return;
 			result.match(
-				(m) => { msgs = m; },
+				(m) => {
+					msgs = m;
+				},
 				(e) => {
 					console.error(`Failed to receive topic messages: ${e}`);
 					this.m_receive_error_cb?.();

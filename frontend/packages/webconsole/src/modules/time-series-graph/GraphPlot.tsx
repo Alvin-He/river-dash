@@ -26,6 +26,7 @@ interface GraphPlotProps {
 	onHorizontalZoom: (factor: number) => void;
 }
 
+/** Renders the GraphPlot component. */
 export function GraphPlot({
 	series,
 	scale,
@@ -59,6 +60,7 @@ export function GraphPlot({
 	useEffect(() => {
 		const surface = surfaceRef.current;
 		if (!surface) return;
+		/** Handles wheel. */
 		function onWheel(event: WheelEvent) {
 			if (!event.cancelable) return;
 			event.preventDefault();
@@ -81,6 +83,7 @@ export function GraphPlot({
 		return () => surface.removeEventListener("wheel", onWheel);
 	}, []);
 
+	/** Handles key down. */
 	function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
 		switch (event.key) {
 			case "ArrowUp":
@@ -133,7 +136,9 @@ export function GraphPlot({
 									strokeDasharray={getStrokeDasharray(currentSeries.lineStyle)}
 								/>
 							</svg>
-							{currentSeries.displayName ?? channelDisplayName(currentSeries.channel)} <em>({currentSeries.unit})</em>
+							{currentSeries.displayName ??
+								channelDisplayName(currentSeries.channel)}{" "}
+							<em>({currentSeries.unit})</em>
 						</span>
 					))
 				) : (
@@ -211,16 +216,22 @@ export function GraphPlot({
 							/>
 						))}
 						{series.flatMap((currentSeries) =>
-							splitGraphSegments(pointsInTimeRange(currentSeries.points, startTime, endTime))
-								.map((segment, index) => (
-									<polyline
-										key={`${currentSeries.channel}:${index}`}
-										className={styles.trace}
-										points={createPolylinePoints(segment, scale, startTime, endTime)}
-										stroke={currentSeries.color}
-										strokeDasharray={getStrokeDasharray(currentSeries.lineStyle)}
-									/>
-								)),
+							splitGraphSegments(
+								pointsInTimeRange(currentSeries.points, startTime, endTime),
+							).map((segment, index) => (
+								<polyline
+									key={`${currentSeries.channel}:${index}`}
+									className={styles.trace}
+									points={createPolylinePoints(
+										segment,
+										scale,
+										startTime,
+										endTime,
+									)}
+									stroke={currentSeries.color}
+									strokeDasharray={getStrokeDasharray(currentSeries.lineStyle)}
+								/>
+							)),
 						)}
 					</svg>
 					<div className={styles.timeAxis} aria-hidden="true">

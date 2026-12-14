@@ -9,6 +9,7 @@ import {
 
 export const SCHEMA_PROTO = "RiverDash.pubsub.v1";
 
+/** Handles zod parse. */
 export function zod_parse<S extends zod.ZodType>(
 	schema: S,
 	value: unknown,
@@ -21,6 +22,7 @@ export function zod_parse<S extends zod.ZodType>(
 	return ok(r.data);
 }
 
+/** Handles zod encode. */
 export function zod_encode<S extends zod.ZodType, T extends zod.infer<S>>(
 	schema: S,
 	value: T,
@@ -32,6 +34,7 @@ export function zod_encode<S extends zod.ZodType, T extends zod.infer<S>>(
 }
 
 const stringToBigInt = zod.codec(zod.string(), zod.bigint(), {
+	/** Handles decode. */
 	decode: (s, ctx) => {
 		try {
 			return BigInt(s);
@@ -45,6 +48,7 @@ const stringToBigInt = zod.codec(zod.string(), zod.bigint(), {
 			return zod.NEVER;
 		}
 	},
+	/** Handles encode. */
 	encode: (b) => String(b),
 });
 
@@ -52,6 +56,7 @@ const bigintToTemporal = zod.codec(
 	stringToBigInt,
 	zod.instanceof(Temporal.Instant),
 	{
+		/** Handles decode. */
 		decode: (b, ctx) => {
 			try {
 				return Temporal.Instant.fromEpochNanoseconds(b);
@@ -66,6 +71,7 @@ const bigintToTemporal = zod.codec(
 				return zod.NEVER;
 			}
 		},
+		/** Handles encode. */
 		encode: (t) => t.epochNanoseconds,
 	},
 );

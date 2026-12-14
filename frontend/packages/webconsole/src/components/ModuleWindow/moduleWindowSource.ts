@@ -4,4 +4,5 @@ export const MODULE_WINDOW_SOURCE = {
 	Simulation: "simulation",
 } as const;
 
-export type ModuleWindowSource_t = (typeof MODULE_WINDOW_SOURCE)[keyof typeof MODULE_WINDOW_SOURCE];
+export type ModuleWindowSource_t =
+	(typeof MODULE_WINDOW_SOURCE)[keyof typeof MODULE_WINDOW_SOURCE];

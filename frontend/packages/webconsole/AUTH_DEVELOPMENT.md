@@ -3,10 +3,10 @@
 The Vite host provides a role-aware gateway to the Rust/Axum backend.
 The connection entry point determines the browser's access role:
 
-| Entry point | Host binding | Role | Intended use |
-|---|---|---|---|
-| Normal Vite dev: `npm run dev --workspace=@river-dash/webconsole` | `0.0.0.0:5173` | Local loopback browser = operator; other TCP peers = viewer | Operator UI / optional LAN viewers |
-| Built viewer preview: `npm run preview:tunnel --workspace=@river-dash/webconsole` | `127.0.0.1:4174` | **Every request = viewer**, even loopback | Cloudflare Tunnel public URL |
+| Entry point                                                                       | Host binding     | Role                                                        | Intended use                       |
+| --------------------------------------------------------------------------------- | ---------------- | ----------------------------------------------------------- | ---------------------------------- |
+| Normal Vite dev: `npm run dev --workspace=@river-dash/webconsole`                 | `0.0.0.0:5173`   | Local loopback browser = operator; other TCP peers = viewer | Operator UI / optional LAN viewers |
+| Built viewer preview: `npm run preview:tunnel --workspace=@river-dash/webconsole` | `127.0.0.1:4174` | **Every request = viewer**, even loopback                   | Cloudflare Tunnel public URL       |
 
 The built viewer preview requires a viewer-mode build. Normally the tunnel
 manager performs that build and starts preview automatically when the local
@@ -44,7 +44,7 @@ accepts configuration writes and account creation through `/setup`. Its
 loopback authentication exception means the frontend proxy must reject viewer
 writes. Restrict direct access to the backend port with the host firewall.
 
-Only the viewer-only *built preview* accepts arbitrary public Host headers
+Only the viewer-only _built preview_ accepts arbitrary public Host headers
 (required because Quick Tunnel hostnames are random). **Do not** point a
 Cloudflare Tunnel at the operator/dev frontend port, which exposes development
 source and local operator capabilities.

@@ -120,6 +120,7 @@ export class NumberSized<
 	declare private m_n: Repr;
 	declare protected readonly m_max: Repr;
 	declare protected readonly m_min: Repr;
+	/** Initializes the instance. */
 	protected constructor(init: Repr, max: Repr, min: Repr) {
 		this.m_n = init;
 		this.m_max = max;
@@ -148,6 +149,7 @@ export class NumberSized<
 		return ok(this);
 	}
 
+	/** Handles network serialize declare. */
 	public network_serialize_declare(): object {
 		return {} satisfies Message_dt;
 	}
@@ -171,17 +173,20 @@ export class NumberNorInteger
 	extends NumberSized<number>
 	implements NetworkDeUpdate, NetworkSerUpdate
 {
+	/** Handles checked set. */
 	public override checked_set(n: number): Result<this, NumericError_t> {
 		if (!Number.isSafeInteger(n)) return err(NumericError.ErrNotAnInteger);
 		return super.checked_set(n);
 	}
 
+	/** Handles network deserialize update. */
 	public network_deserialize_update(data: object): Result<void, string> {
 		return zod_parse(NumberNorInteger_us, data).andThen((v) =>
 			this.checked_set(v.int).mapErr((e) => String(e)),
 		) as Result<unknown, string> as Result<void, string>;
 	}
 
+	/** Handles network serialize update. */
 	public network_serialize_update(): object {
 		return {
 			int: this.get(),
@@ -196,12 +201,14 @@ export class NumberBigInteger
 	extends NumberSized<bigint>
 	implements NetworkDeUpdate, NetworkSerUpdate
 {
+	/** Handles network deserialize update. */
 	public network_deserialize_update(data: object): Result<void, string> {
 		return zod_parse(NumberBigInteger_us, data).andThen((v) =>
 			this.checked_set(v.big).mapErr((e) => String(e)),
 		) as Result<unknown, string> as Result<void, string>;
 	}
 
+	/** Handles network serialize update. */
 	public network_serialize_update(): object {
 		return zod_encode(NumberBigInteger_us, {
 			big: this.get(),
@@ -221,17 +228,20 @@ export class NumberDecimal
 	extends NumberSized<number>
 	implements NetworkDeUpdate, NetworkSerUpdate
 {
+	/** Handles checked set. */
 	public override checked_set(n: number): Result<this, NumericError_t> {
 		if (!Number.isFinite(n)) return err(NumericError.ErrNotFinite);
 		return super.checked_set(n);
 	}
 
+	/** Handles network deserialize update. */
 	public network_deserialize_update(data: object): Result<void, string> {
 		return zod_parse(NumberDecimal_us, data).andThen((v) =>
 			this.checked_set(v.decimal).mapErr((e) => String(e)),
 		) as Result<unknown, string> as Result<void, string>;
 	}
 
+	/** Handles network serialize update. */
 	public network_serialize_update(): object {
 		return {
 			decimal: this.get(),
@@ -252,14 +262,17 @@ export class I32 extends NumberNorInteger {
 	public static readonly MAX: number = 2 ** 31 - 1;
 	public static readonly MIN: number = -(2 ** 31);
 
+	/** Initializes the instance. */
 	private constructor() {
 		super(0, I32.MAX, I32.MIN);
 	}
 
+	/** Handles from. */
 	public static from(n: number): Result<I32, NumericError_t> {
 		return new I32().checked_set(n);
 	}
 
+	/** Handles network deserialize declare. */
 	public static network_deserialize_declare(
 		_data: object,
 	): Result<I32, string> {
@@ -282,14 +295,17 @@ export class I16 extends NumberNorInteger {
 	public static readonly MAX: number = 2 ** 15 - 1;
 	public static readonly MIN: number = -(2 ** 15);
 
+	/** Initializes the instance. */
 	private constructor() {
 		super(0, I16.MAX, I16.MIN);
 	}
 
+	/** Handles from. */
 	public static from(n: number): Result<I16, NumericError_t> {
 		return new I16().checked_set(n);
 	}
 
+	/** Handles network deserialize declare. */
 	public static network_deserialize_declare(
 		_data: object,
 	): Result<I16, string> {
@@ -312,14 +328,17 @@ export class I64 extends NumberBigInteger {
 	public static readonly MAX: bigint = 2n ** 63n - 1n;
 	public static readonly MIN: bigint = -(2n ** 63n);
 
+	/** Initializes the instance. */
 	private constructor() {
 		super(0n, I64.MAX, I64.MIN);
 	}
 
+	/** Handles from. */
 	public static from(n: bigint): Result<I64, NumericError_t> {
 		return new I64().checked_set(n);
 	}
 
+	/** Handles network deserialize declare. */
 	public static network_deserialize_declare(
 		_data: object,
 	): Result<I64, string> {
@@ -342,14 +361,17 @@ export class U16 extends NumberNorInteger {
 	public static readonly MAX: number = 2 ** 16 - 1;
 	public static readonly MIN: number = 0;
 
+	/** Initializes the instance. */
 	private constructor() {
 		super(0, U16.MAX, U16.MIN);
 	}
 
+	/** Handles from. */
 	public static from(n: number): Result<U16, NumericError_t> {
 		return new U16().checked_set(n);
 	}
 
+	/** Handles network deserialize declare. */
 	public static network_deserialize_declare(
 		_data: object,
 	): Result<U16, string> {
@@ -372,14 +394,17 @@ export class U32 extends NumberNorInteger {
 	public static readonly MAX: number = 2 ** 32 - 1;
 	public static readonly MIN: number = 0;
 
+	/** Initializes the instance. */
 	private constructor() {
 		super(0, U32.MAX, U32.MIN);
 	}
 
+	/** Handles from. */
 	public static from(n: number): Result<U32, NumericError_t> {
 		return new U32().checked_set(n);
 	}
 
+	/** Handles network deserialize declare. */
 	public static network_deserialize_declare(
 		_data: object,
 	): Result<U32, string> {
@@ -402,14 +427,17 @@ export class U64 extends NumberBigInteger {
 	public static readonly MAX: bigint = 2n ** 64n - 1n;
 	public static readonly MIN: bigint = 0n;
 
+	/** Initializes the instance. */
 	private constructor() {
 		super(0n, U64.MAX, U64.MIN);
 	}
 
+	/** Handles from. */
 	public static from(n: bigint): Result<U64, NumericError_t> {
 		return new U64().checked_set(n);
 	}
 
+	/** Handles network deserialize declare. */
 	public static network_deserialize_declare(
 		_data: object,
 	): Result<U64, string> {
@@ -432,18 +460,22 @@ export class F32 extends NumberDecimal {
 	public static readonly MAX: number = Math.fround((2 - 2 ** -23) * 2 ** 127);
 	public static readonly MIN: number = Math.fround(-(2 - 2 ** -23) * 2 ** 127);
 
+	/** Initializes the instance. */
 	private constructor() {
 		super(0, F32.MAX, F32.MIN);
 	}
 
+	/** Handles checked set. */
 	public override checked_set(n: number): Result<this, NumericError_t> {
 		return super.checked_set(Math.fround(n));
 	}
 
+	/** Handles from. */
 	public static from(n: number): Result<F32, NumericError_t> {
 		return new F32().checked_set(n);
 	}
 
+	/** Handles network deserialize declare. */
 	public static network_deserialize_declare(
 		_data: object,
 	): Result<F32, string> {
@@ -469,14 +501,17 @@ export class F64 extends NumberDecimal {
 	public static readonly MAX: number = Number.MAX_VALUE;
 	public static readonly MIN: number = -Number.MAX_VALUE; // MIN_VALUE is not actually min
 
+	/** Initializes the instance. */
 	private constructor() {
 		super(0, F64.MAX, F64.MIN);
 	}
 
+	/** Handles from. */
 	public static from(n: number): Result<F64, NumericError_t> {
 		return new F64().checked_set(n);
 	}
 
+	/** Handles network deserialize declare. */
 	public static network_deserialize_declare(
 		_data: object,
 	): Result<F64, string> {
@@ -518,6 +553,7 @@ export class Message
 	 * @param value the initial value
 	 */
 	public constructor(value: string);
+	/** Initializes the instance. */
 	public constructor(value?: string) {
 		this.m_value = value ?? "";
 	}
@@ -540,18 +576,22 @@ export class Message
 		this.m_value = value;
 	}
 
+	/** Handles network serialize update. */
 	public network_serialize_update(): object {
 		return { str: this.get() };
 	}
+	/** Handles network deserialize update. */
 	public network_deserialize_update(data: object): Result<void, string> {
 		return zod_parse(Message_us, data).map((v) => {
 			this.set(v.str);
 		});
 	}
+	/** Handles network serialize declare. */
 	public network_serialize_declare(): object {
 		return {} satisfies Message_dt;
 	}
 
+	/** Handles network deserialize declare. */
 	public static network_deserialize_declare(
 		_data: object,
 	): Result<Message, string> {
@@ -619,6 +659,7 @@ export class TaggedUnion<T, TIdent>
 	 */
 	public set_active(variant: TUVariant<T, TIdent>): Result<null, string>;
 	public set_active(ident: number | TUVariant<T, TIdent>): Result<null, string>;
+	/** Set active. */
 	public set_active(
 		ident: number | TUVariant<T, TIdent>,
 	): Result<null, string> {
@@ -660,11 +701,13 @@ export class TaggedUnion<T, TIdent>
 		return this.m_variants.get(discriminant);
 	}
 
+	/** Handles network serialize update. */
 	public network_serialize_update(): object {
 		if (this.m_active == undefined) return {} satisfies TaggedUnion_ut;
 
 		return { variant: this.m_active.discriminant } satisfies TaggedUnion_ut;
 	}
+	/** Handles network deserialize update. */
 	public network_deserialize_update(data: object): Result<void, string> {
 		return zod_parse(TaggedUnion_us, data).andThen((v) => {
 			if (v.variant !== undefined) {
@@ -711,6 +754,7 @@ export interface TUVariant<T, TIdent> {
  */
 export class Enum extends TaggedUnion<void, void> implements NetworkSerDeclare {
 	public static readonly TYPE: DataTypes_t = DataTypes.Enum;
+	/** Handles network serialize declare. */
 	public network_serialize_declare(): object {
 		const enum_dec: Enum_dt = { variants: [] };
 
@@ -721,6 +765,7 @@ export class Enum extends TaggedUnion<void, void> implements NetworkSerDeclare {
 		return enum_dec;
 	}
 
+	/** Handles network deserialize declare. */
 	public static network_deserialize_declare(
 		data: object,
 	): Result<Enum, string> {
@@ -759,6 +804,7 @@ export class ADT
 {
 	public static readonly TYPE: DataTypes_t = DataTypes.ADT;
 
+	/** Handles network serialize declare. */
 	public network_serialize_declare(): object {
 		const adt_dec: ADT_dt = { variants: [] };
 
@@ -776,6 +822,7 @@ export class ADT
 		return adt_dec;
 	}
 
+	/** Handles network deserialize declare. */
 	public static network_deserialize_declare(data: object): Result<ADT, string> {
 		return zod_parse(ADT_ds, data).andThen((v) => {
 			const new_adt = new ADT();
@@ -794,6 +841,7 @@ export class ADT
 		});
 	}
 
+	/** Handles network serialize update. */
 	public override network_serialize_update(): object {
 		return {
 			...super.network_serialize_update(),
@@ -801,6 +849,7 @@ export class ADT
 		} satisfies ADT_ut;
 	}
 
+	/** Handles network deserialize update. */
 	public override network_deserialize_update(
 		data: object,
 	): Result<void, string> {
@@ -856,6 +905,7 @@ export class Group
 		return this;
 	}
 
+	/** Handles network serialize declare. */
 	public network_serialize_declare(): object {
 		const group_d: Group_d = [];
 
@@ -870,6 +920,7 @@ export class Group
 		return group_d;
 	}
 
+	/** Handles network deserialize declare. */
 	public static network_deserialize_declare(
 		data: object,
 	): Result<Group, string> {
@@ -889,6 +940,7 @@ export class Group
 		});
 	}
 
+	/** Handles network serialize update. */
 	public network_serialize_update(): object {
 		const update_obj: Group_ut = [];
 
@@ -899,6 +951,7 @@ export class Group
 		return update_obj;
 	}
 
+	/** Handles network deserialize update. */
 	public network_deserialize_update(data: object): Result<void, string> {
 		return zod_parse(Group_us, data).andThen((v) => {
 			if (this.length !== v.length)

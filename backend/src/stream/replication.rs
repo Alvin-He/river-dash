@@ -161,7 +161,11 @@ impl WebsocketReplicationNode {
 		loop {
 			match recv.recv().await {
 				Ok(data) => {
-					log!(Severity::Debug, LOG_TAG, "WebSocket: Send Bootstrap msg {data}");
+					log!(
+						Severity::Debug,
+						LOG_TAG,
+						"WebSocket: Send Bootstrap msg {data}"
+					);
 					if let Err(e) = tx.send(Message::Text(data)).await {
 						log!(
 							Severity::Error,
@@ -180,7 +184,11 @@ impl WebsocketReplicationNode {
 					break;
 				}
 				Err(RecvError::Lagged(n)) => {
-					log!(Severity::Warning, LOG_TAG, "WebSocket: Bootstrap Lagged by {n}");
+					log!(
+						Severity::Warning,
+						LOG_TAG,
+						"WebSocket: Bootstrap Lagged by {n}"
+					);
 					continue;
 				}
 			}

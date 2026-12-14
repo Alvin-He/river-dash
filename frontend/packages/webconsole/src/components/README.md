@@ -28,14 +28,14 @@ feature modules in `../modules/` supply domain content and its internal styling.
 
 ## `ModuleFrame` public interface
 
-| Prop | Required | Description |
-| --- | --- | --- |
-| `title: string` | Yes | Standard header text; header is the drag grip. |
-| `children: ReactNode` | Yes | Feature content inside the padded body. |
-| `status?: "live" \| "idle" \| "warning" \| "error"` | No | Status color; defaults to `idle`. |
-| `statusLabel?: string` | No | Optional visible status label (no label means no status indicator). |
-| `actions?: ReactNode` | No | Optional header controls. |
-| `className?: string` | No | Extra class on the outer panel, including `affected-module`. |
+| Prop                                                | Required | Description                                                         |
+| --------------------------------------------------- | -------- | ------------------------------------------------------------------- |
+| `title: string`                                     | Yes      | Standard header text; header is the drag grip.                      |
+| `children: ReactNode`                               | Yes      | Feature content inside the padded body.                             |
+| `status?: "live" \| "idle" \| "warning" \| "error"` | No       | Status color; defaults to `idle`.                                   |
+| `statusLabel?: string`                              | No       | Optional visible status label (no label means no status indicator). |
+| `actions?: ReactNode`                               | No       | Optional header controls.                                           |
+| `className?: string`                                | No       | Extra class on the outer panel, including `affected-module`.        |
 
 The child content wrapper is `display: flex; flex: 1; min-height: 0;
 overflow: hidden; padding: 8px`. Children may use flex, grid, SVG, or other

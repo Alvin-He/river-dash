@@ -5,7 +5,8 @@ export const BACKEND_LOG_SEVERITY = {
 	Error: "ERROR",
 	Critical: "CRITICAL",
 } as const;
-type BackendLogSeverity_t = (typeof BACKEND_LOG_SEVERITY)[keyof typeof BACKEND_LOG_SEVERITY];
+type BackendLogSeverity_t =
+	(typeof BACKEND_LOG_SEVERITY)[keyof typeof BACKEND_LOG_SEVERITY];
 
 /** Severity represented by each NILE log prefix. */
 const NILE_LOG_SEVERITY_BY_TAG = {
@@ -30,17 +31,41 @@ export interface BackendLog extends Omit<NileLog, "severity"> {
 
 /** The header alone establishes severity. The source timestamp is monotonic. */
 export function parseNileLog(raw: string): NileLog | undefined {
-	const match = /^\s*(\d+)µs[ \t]+\[([A-Z]+)\][ \t]+<([^>\r\n]+)>[ \t]+([\s\S]*?)\r?\n?$/.exec(raw);
+	const match =
+		/^\s*(\d+)µs[ \t]+\[([A-Z]+)\][ \t]+<([^>\r\n]+)>[ \t]+([\s\S]*?)\r?\n?$/.exec(
+			raw,
+		);
 	if (!match) return undefined;
-	return { severity: NILE_LOG_SEVERITY_BY_TAG[match[2] as keyof typeof NILE_LOG_SEVERITY_BY_TAG] ?? EVENT_SEVERITY.Unknown, timestampMicros: match[1], tag: match[3], message: match[4], raw };
+	return {
+		severity:
+			NILE_LOG_SEVERITY_BY_TAG[
+				match[2] as keyof typeof NILE_LOG_SEVERITY_BY_TAG
+			] ?? EVENT_SEVERITY.Unknown,
+		timestampMicros: match[1],
+		tag: match[3],
+		message: match[4],
+		raw,
+	};
 }
 
+/** Parses backend log. */
 export function parseBackendLog(raw: string): BackendLog | undefined {
 	const parsed = parseNileLog(raw);
-	if (parsed?.severity !== EVENT_SEVERITY.Error && parsed?.severity !== EVENT_SEVERITY.Critical) return undefined;
-	return { ...parsed, severity: parsed.severity === EVENT_SEVERITY.Error ? BACKEND_LOG_SEVERITY.Error : BACKEND_LOG_SEVERITY.Critical };
+	if (
+		parsed?.severity !== EVENT_SEVERITY.Error &&
+		parsed?.severity !== EVENT_SEVERITY.Critical
+	)
+		return undefined;
+	return {
+		...parsed,
+		severity:
+			parsed.severity === EVENT_SEVERITY.Error
+				? BACKEND_LOG_SEVERITY.Error
+				: BACKEND_LOG_SEVERITY.Critical,
+	};
 }
 
+/** Handles message string. */
 export function messageString(data: unknown): string | undefined {
 	if (typeof data !== "object" || data === null) return undefined;
 	const str = (data as { str?: unknown }).str;

@@ -1,6 +1,7 @@
 const API_SERVER = new URL("http://10.1.0.2:3000");
 
 let logged_in = false;
+/** Handles sign in with mock credentials. */
 export async function signInWithMockCredentials(
 	username: string,
 	password: string,
@@ -23,11 +24,13 @@ export async function signInWithMockCredentials(
 	return true;
 }
 
+/** Handles sign out of mock session. */
 export function signOutOfMockSession(): void {
 	cookieStore.delete("session");
 	logged_in = false;
 }
 
+/** Checks whether open dashboard. */
 export function canOpenDashboard(): boolean {
 	// Only the Vite dev server allows going directly to /dashboard.
 	return import.meta.env.DEV || logged_in;

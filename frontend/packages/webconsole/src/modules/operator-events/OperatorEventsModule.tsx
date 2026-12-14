@@ -20,7 +20,10 @@ type EventFilter_t = (typeof FILTERS)[number];
 /** Additional severity choice that bypasses severity filtering. */
 const SEVERITY_FILTER = { All: "all" } as const;
 /** Severity options, derived from the shared event-severity enum. */
-const SEVERITIES = [SEVERITY_FILTER.All, ...Object.values(EVENT_SEVERITY)] as const;
+const SEVERITIES = [
+	SEVERITY_FILTER.All,
+	...Object.values(EVENT_SEVERITY),
+] as const;
 
 /** Stable fallback snapshot for server rendering. */
 const EMPTY_EVENTS: readonly OperatorEvent[] = [];
@@ -40,7 +43,9 @@ export function OperatorEventsModule({ log, isAffected = false }: Props) {
 	);
 	const [filter, setFilter] = useState<EventFilter_t>(EVENT_FILTER.All);
 	const [query, setQuery] = useState("");
-	const [severity, setSeverity] = useState<(typeof SEVERITIES)[number]>(SEVERITY_FILTER.All);
+	const [severity, setSeverity] = useState<(typeof SEVERITIES)[number]>(
+		SEVERITY_FILTER.All,
+	);
 
 	// Derive from the current snapshot during render. This keeps already stored
 	// messages responsive when any filter changes, without waiting for a new log
@@ -48,9 +53,13 @@ export function OperatorEventsModule({ log, isAffected = false }: Props) {
 	const searchText = query.trim().toLowerCase();
 	const visibleEvents = entries.filter((event) => {
 		const matchesKind = filter === EVENT_FILTER.All || event.kind === filter;
-		const matchesSeverity = severity === SEVERITY_FILTER.All || event.severity === severity;
-		const searchableText = `${event.message} ${event.commandId ?? ""}`.toLowerCase();
-		return matchesKind && matchesSeverity && searchableText.includes(searchText);
+		const matchesSeverity =
+			severity === SEVERITY_FILTER.All || event.severity === severity;
+		const searchableText =
+			`${event.message} ${event.commandId ?? ""}`.toLowerCase();
+		return (
+			matchesKind && matchesSeverity && searchableText.includes(searchText)
+		);
 	});
 
 	return (
@@ -76,9 +85,19 @@ export function OperatorEventsModule({ log, isAffected = false }: Props) {
 					<select
 						aria-label="Filter event severity"
 						value={severity}
-						onChange={(event) => setSeverity(event.currentTarget.value as (typeof SEVERITIES)[number])}
+						onChange={(event) =>
+							setSeverity(
+								event.currentTarget.value as (typeof SEVERITIES)[number],
+							)
+						}
 					>
-						{SEVERITIES.map((value) => <option key={value} value={value}>{value === SEVERITY_FILTER.All ? "All severities" : value[0].toUpperCase() + value.slice(1)}</option>)}
+						{SEVERITIES.map((value) => (
+							<option key={value} value={value}>
+								{value === SEVERITY_FILTER.All
+									? "All severities"
+									: value[0].toUpperCase() + value.slice(1)}
+							</option>
+						))}
 					</select>
 					<input
 						aria-label="Search events"

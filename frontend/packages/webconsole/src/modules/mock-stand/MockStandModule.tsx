@@ -23,6 +23,7 @@ interface Props {
 	isAffected?: boolean;
 }
 
+/** Describe request. */
 function describeRequest(command: PendingMockRequest): string {
 	switch (command.kind) {
 		case COMMAND_KIND.Mode:
@@ -67,6 +68,7 @@ export function MockStandModule({
 		[simulator],
 	);
 
+	/** Handles change auto processing. */
 	function changeAutoProcessing(enabled: boolean): void {
 		simulator.setAutoProcessing(enabled);
 		setAutoProcessing(enabled);
@@ -77,11 +79,13 @@ export function MockStandModule({
 		);
 	}
 
+	/** Handles respond. */
 	function respond(shouldAccept: boolean): void {
 		const result = simulator.respondToPending(shouldAccept);
 		setFeedback(result?.message ?? "No requests waiting");
 	}
 
+	/** Report accepted mode. */
 	function reportAcceptedMode(): void {
 		const report = simulator.publishAcceptedModeReport();
 		setFeedback(
@@ -91,6 +95,7 @@ export function MockStandModule({
 		);
 	}
 
+	/** Report accepted valve. */
 	function reportAcceptedValve(): void {
 		const report = simulator.publishAcceptedValveReport();
 		setFeedback(
@@ -143,7 +148,10 @@ export function MockStandModule({
 						</option>
 					))}
 				</select>
-				<button type="button" onClick={() => simulator.reportMode(OPERATING_MODE.Safe)}>
+				<button
+					type="button"
+					onClick={() => simulator.reportMode(OPERATING_MODE.Safe)}
+				>
 					Simulate stand entering SAFE
 				</button>
 				<button type="button" onClick={() => simulator.clearReportedMode()}>

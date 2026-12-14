@@ -19,7 +19,9 @@ use nile_common::{
 };
 use nile_common::{critical, error, info, log, warning};
 use tokio::{
-	sync::broadcast::{self, error::TryRecvError}, task::spawn_blocking, time::sleep,
+	sync::broadcast::{self, error::TryRecvError},
+	task::spawn_blocking,
+	time::sleep,
 };
 
 use crate::{
@@ -32,7 +34,8 @@ pub const NILE_MESSAGES_TOPIC: &'static str = "nile_messages";
 pub const NILE_STREAM_CLIENT_ADDR_TOPIC: &'static str =
 	"nile_stand_stream_addr"; // Message
 pub const NILE_STREAM_NEW_ADDR_WAIT: Duration = Duration::from_millis(10);
-pub const NILE_STAND_STREAM_ALIVE_TOPIC: &'static str = "nile_stand_stream_alive"; // U32
+pub const NILE_STAND_STREAM_ALIVE_TOPIC: &'static str =
+	"nile_stand_stream_alive"; // U32
 
 pub struct NileClient {
 	client: Option<StreamClient>,
@@ -108,8 +111,7 @@ impl NileClient {
 						DefTypes::U32,
 					);
 					let p = t.publish();
-					register
-						.init_network_topic(t, TopicOpenMode::Read);
+					register.init_network_topic(t, TopicOpenMode::Read);
 					p
 				};
 			}
@@ -120,10 +122,10 @@ impl NileClient {
 				map_value_sender: HashMap::new(),
 				msg_sender: log_sender,
 				addr_receiver,
-				pulse_sender
+				pulse_sender,
 			};
 			crate::intake::status_log::attach(this.msg_sender.clone());
-	
+
 			// check if we already have an addr
 			this.check_addr();
 
@@ -165,11 +167,17 @@ impl NileClient {
 						"NILE Stream addr receiver got incorrect type."
 					);
 				}
-			
+
 				if self.client.is_some() {
-					_ = self.pulse_sender.send(TopicUpdate::new(ImplTypes::U32(1), SystemTime::now()));	
+					_ = self.pulse_sender.send(TopicUpdate::new(
+						ImplTypes::U32(1),
+						SystemTime::now(),
+					));
 				} else {
-					_ = self.pulse_sender.send(TopicUpdate::new(ImplTypes::U32(0), SystemTime::now()));	
+					_ = self.pulse_sender.send(TopicUpdate::new(
+						ImplTypes::U32(0),
+						SystemTime::now(),
+					));
 				}
 			}
 			Err(TryRecvError::Closed) => {
@@ -190,7 +198,7 @@ impl NileClient {
 		}
 	}
 
-	/// receive event from nile stand 
+	/// receive event from nile stand
 	async fn receive(&mut self) {
 		self.check_addr();
 		let client = if let Some(c) = &mut self.client {

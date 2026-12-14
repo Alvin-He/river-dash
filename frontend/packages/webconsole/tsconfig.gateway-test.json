@@ -1,11 +1,19 @@
 {
-  "compilerOptions": {
-    "target": "ES2023",
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
-    "types": ["node"],
-    "skipLibCheck": true,
-    "outDir": ".lan-test-build"
-  },
-  "include": ["lanAccess.ts", "lanAccess.test.ts", "quickTunnel.ts", "cloudflaredBinary.ts", "cloudflaredBinary.test.ts", "quickTunnel.test.ts", "src/auth/devCookie.ts"]
+	"compilerOptions": {
+		"target": "ES2023",
+		"module": "NodeNext",
+		"moduleResolution": "NodeNext",
+		"types": ["node"],
+		"skipLibCheck": true,
+		"outDir": ".lan-test-build"
+	},
+	"include": [
+		"lanAccess.ts",
+		"test/lanAccess.test.ts",
+		"quickTunnel.ts",
+		"cloudflaredBinary.ts",
+		"test/cloudflaredBinary.test.ts",
+		"test/quickTunnel.test.ts",
+		"src/auth/devCookie.ts"
+	]
 }

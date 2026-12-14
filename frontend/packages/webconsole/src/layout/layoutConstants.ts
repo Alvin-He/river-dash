@@ -9,7 +9,8 @@ export const STATUS_BAR_POSITION = {
 	Top: "top",
 	Bottom: "bottom",
 } as const;
-export type StatusBarPosition_t = (typeof STATUS_BAR_POSITION)[keyof typeof STATUS_BAR_POSITION];
+export type StatusBarPosition_t =
+	(typeof STATUS_BAR_POSITION)[keyof typeof STATUS_BAR_POSITION];
 
 export const MAX_LAYOUT_CONFIGURATIONS = 30;
 export const MAX_LAYOUT_IMPORT_BYTES = 128 * 1024;

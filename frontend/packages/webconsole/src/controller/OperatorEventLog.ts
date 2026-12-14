@@ -1,5 +1,10 @@
 import type { Unsubscribe } from "./topics";
-import { EVENT_KIND, EVENT_SEVERITY, type EventKind_t, type EventSeverity_t } from "../config/eventEnums";
+import {
+	EVENT_KIND,
+	EVENT_SEVERITY,
+	type EventKind_t,
+	type EventSeverity_t,
+} from "../config/eventEnums";
 export interface OperatorEvent {
 	id: number;
 	occurredAt: string;
@@ -23,20 +28,28 @@ export class OperatorEventLog implements OperatorEventReader {
 	private nextId = 1;
 	private readonly limit = 500;
 
-	hasCommandEvent(kind: typeof EVENT_KIND.Request | typeof EVENT_KIND.Response, commandId: string): boolean {
-		return this.entries.some((entry) => entry.kind === kind && entry.commandId === commandId);
+	/** Checks whether an event records a command. */
+	hasCommandEvent(
+		kind: typeof EVENT_KIND.Request | typeof EVENT_KIND.Response,
+		commandId: string,
+	): boolean {
+		return this.entries.some(
+			(entry) => entry.kind === kind && entry.commandId === commandId,
+		);
 	}
 
 	/** Stable, read-only snapshot for React's useSyncExternalStore. */
 	snapshot(): readonly OperatorEvent[] {
 		return this.entries;
 	}
+	/** Handles subscribe. */
 	subscribe(listener: () => void): Unsubscribe {
 		this.listeners.add(listener);
 		return () => {
 			this.listeners.delete(listener);
 		};
 	}
+	/** Handles record. */
 	record(
 		kind: EventKind_t,
 		message: string,

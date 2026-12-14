@@ -27,6 +27,7 @@ interface TopicHistory {
 
 const MAX_POINTS = 10_000;
 
+/** Append sample. */
 function appendSample(
 	previous: readonly Sample<number>[],
 	sample: Sample<number>,
@@ -44,6 +45,7 @@ function appendSample(
 	return [...history.slice(firstRetained), next];
 }
 
+/** Project topic. */
 function projectTopic(
 	topic: RemoteTopicState,
 	history: TopicHistory,
@@ -63,7 +65,9 @@ function projectTopic(
 	return flattenGdtTopic(topic).map((field): DataChannel => {
 		const old = previous.get(field.id);
 		const lastSample =
-			old?.kind === CHANNEL_VALUE_KIND.Number ? old.samples.at(-1) : old?.sample;
+			old?.kind === CHANNEL_VALUE_KIND.Number
+				? old.samples.at(-1)
+				: old?.sample;
 		// Ignore older updates for this channel, but never invent a fresh sample.
 		if (
 			timestamp !== undefined &&
@@ -73,9 +77,13 @@ function projectTopic(
 		)
 			return old;
 		const freshness: ChannelFreshness = {
-			availability: topic.disconnected || (frame && (field.value === undefined || timestamp === undefined))
-				? CHANNEL_AVAILABILITY.Unavailable
-				: frame ? CHANNEL_AVAILABILITY.LastKnown : CHANNEL_AVAILABILITY.NotReceived,
+			availability:
+				topic.disconnected ||
+				(frame && (field.value === undefined || timestamp === undefined))
+					? CHANNEL_AVAILABILITY.Unavailable
+					: frame
+						? CHANNEL_AVAILABILITY.LastKnown
+						: CHANNEL_AVAILABILITY.NotReceived,
 			...(frame ? { lastReceivedAtMs: frame.receivedAtMs } : {}),
 			sourceClock: clock,
 		};
@@ -90,7 +98,8 @@ function projectTopic(
 		// Units are not a separate field in the wire declaration. Do not guess.
 		const base = { id: field.id, unit: "", freshness };
 		if (field.kind === CHANNEL_VALUE_KIND.Number) {
-			const samples = old?.kind === CHANNEL_VALUE_KIND.Number ? old.samples : [];
+			const samples =
+				old?.kind === CHANNEL_VALUE_KIND.Number ? old.samples : [];
 			const available = metadata !== undefined && field.value !== undefined;
 			return {
 				...base,
@@ -133,6 +142,7 @@ export function createGdtDataSource(
 	const listeners = new Set<() => void>();
 	let detach: (() => void) | undefined;
 
+	/** Refreshes the current data. */
 	function refresh(): boolean {
 		let changed = false;
 		const topics = reader.getTopics();
@@ -147,10 +157,14 @@ export function createGdtDataSource(
 			const name = topic.info.name;
 			let history = histories.get(name);
 			// Retain history only across compatible declarations in a new session.
-			const reconnect = history?.state.disconnected && !topic.disconnected &&
+			const reconnect =
+				history?.state.disconnected &&
+				!topic.disconnected &&
 				history.state.info.mode === topic.info.mode &&
 				history.state.info.type === topic.info.type &&
-				JSON.stringify(history.state.info.declaration.network_serialize_declare()) ===
+				JSON.stringify(
+					history.state.info.declaration.network_serialize_declare(),
+				) ===
 					JSON.stringify(topic.info.declaration.network_serialize_declare());
 			if (!history || (history.state.info !== topic.info && !reconnect)) {
 				history = {
@@ -158,15 +172,23 @@ export function createGdtDataSource(
 					channels: [],
 				};
 				histories.set(name, history);
-			} else if (!reconnect && history.state.sample === topic.sample &&
-				history.state.disconnected === topic.disconnected) continue;
-			if (topic.disconnected || reconnect) history.awaitingReconnectSample = true;
+			} else if (
+				!reconnect &&
+				history.state.sample === topic.sample &&
+				history.state.disconnected === topic.disconnected
+			)
+				continue;
+			if (topic.disconnected || reconnect)
+				history.awaitingReconnectSample = true;
 			const sourceNs = topic.sample
 				? BigInt(topic.sample.sourceTimestampNs)
 				: undefined;
 			if (sourceNs !== undefined && history.awaitingReconnectSample) {
 				// A restarted publisher may have a different clock origin.
-				if (history.lastSourceNs !== undefined && sourceNs <= history.lastSourceNs) {
+				if (
+					history.lastSourceNs !== undefined &&
+					sourceNs <= history.lastSourceNs
+				) {
 					history.channels = [];
 					history.lastSourceNs = undefined;
 				}
@@ -188,8 +210,8 @@ export function createGdtDataSource(
 			changed = true;
 		}
 		if (changed)
-				snapshot = {
-					origin,
+			snapshot = {
+				origin,
 				channels: Array.from(histories.values()).flatMap(
 					(topic) => topic.channels,
 				),
@@ -202,16 +224,20 @@ export function createGdtDataSource(
 		return changed;
 	}
 
+	/** Handles update. */
 	function update() {
 		if (refresh()) for (const listener of listeners) listener();
 	}
 
 	return {
+		/** Returns snapshot. */
 		getSnapshot() {
 			if (!detach) refresh();
 			return snapshot;
 		},
+		/** Handles subscribe. */
 		subscribe(onChange) {
+			/** Handles listener. */
 			const listener = () => onChange();
 			listeners.add(listener);
 			if (!detach) {

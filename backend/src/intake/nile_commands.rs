@@ -25,12 +25,12 @@ use tokio::sync::broadcast::{
 
 use crate::{
 	LOG_TAG,
+	intake::command_log::{CommandLog, EntryKind},
 	stream::schema::TopicOpenMode,
 	topics::{
 		DefTypes, ImplTypes, Topic, TopicRegistry, TopicRegistryData,
 		TopicUpdate,
 	},
-	intake::command_log::{CommandLog, EntryKind},
 };
 
 pub const NILE_COMMAND_CLIENT_ADDR_TOPIC: &'static str =
@@ -232,7 +232,7 @@ pub struct NileController {
 	// topics
 	command_topic: Receiver<TopicUpdate>,
 	command_response_topic: Sender<TopicUpdate>,
-    pulse_sender: Sender<TopicUpdate>,
+	pulse_sender: Sender<TopicUpdate>,
 	// valves states
 	topic_v_f_pres: Sender<TopicUpdate>,
 	topic_v_f_run: Sender<TopicUpdate>,
@@ -249,7 +249,7 @@ impl NileController {
 	pub async fn new(topic_register: TopicRegistry) -> Self {
 		let addr_receiver;
 		let pulse_sender;
-        let command_topic;
+		let command_topic;
 		let command_response_topic;
 		let topic_v_f_pres;
 		let topic_v_f_run;
@@ -273,8 +273,8 @@ impl NileController {
 				TopicOpenMode::ReadWrite,
 			);
 
-			// Seed a safe initial sample so GDT clients that doesn't support 
-			// uninitialized topics can open it with out issue 
+			// Seed a safe initial sample so GDT clients that doesn't support
+			// uninitialized topics can open it with out issue
 			let command_writer = regi
 				.get_topic(topic_def::command::NAME)
 				.expect("Cmd topic just initialized.")
@@ -363,22 +363,19 @@ impl NileController {
 					.subscribe()
 			};
 
-            pulse_sender = if let Some(t) =
-                regi.get_topic(NILE_COMMAND_PULSE_TOPIC)
-            {
-                t.publish()
-            } else {
-                let t = Topic::new(
-                    NILE_COMMAND_PULSE_TOPIC.to_owned(),
-                    TopicOpenMode::ReadWrite,
-                    DefTypes::U32,
-                );
-                let p = t.publish();
-                regi
-                    .init_network_topic(t, TopicOpenMode::Read);
-                p
-            };
-
+			pulse_sender =
+				if let Some(t) = regi.get_topic(NILE_COMMAND_PULSE_TOPIC) {
+					t.publish()
+				} else {
+					let t = Topic::new(
+						NILE_COMMAND_PULSE_TOPIC.to_owned(),
+						TopicOpenMode::ReadWrite,
+						DefTypes::U32,
+					);
+					let p = t.publish();
+					regi.init_network_topic(t, TopicOpenMode::Read);
+					p
+				};
 		}
 
 		let cmd_log = match CommandLog::open() {
@@ -392,7 +389,7 @@ impl NileController {
 		let mut this = Self {
 			client: None,
 			addr_receiver,
-            pulse_sender,
+			pulse_sender,
 			command_topic,
 			command_response_topic,
 			topic_v_f_pres,
@@ -405,10 +402,10 @@ impl NileController {
 			cmd_log,
 		};
 
-        // check if we already have an addr
-        this.check_addr();
+		// check if we already have an addr
+		this.check_addr();
 
-        this
+		this
 	}
 
 	pub fn spawn_cmd_handler(mut self) {
@@ -521,7 +518,10 @@ impl NileController {
 					Some(client)
 				}
 				Err(e) => {
-					error!(LOG_TAG, "Unable to connect to client at {addr}: {e}");
+					error!(
+						LOG_TAG,
+						"Unable to connect to client at {addr}: {e}"
+					);
 					None
 				}
 			};
@@ -530,10 +530,9 @@ impl NileController {
 		}
 
 		let pulse = if self.client.is_some() { 1 } else { 0 };
-		_ = self.pulse_sender.send(TopicUpdate::new(
-			ImplTypes::U32(pulse),
-			SystemTime::now(),
-		));
+		_ = self
+			.pulse_sender
+			.send(TopicUpdate::new(ImplTypes::U32(pulse), SystemTime::now()));
 	}
 
 	#[inline]
@@ -541,7 +540,11 @@ impl NileController {
 		let client = if let Some(c) = &mut self.client {
 			c
 		} else {
-            self.send_command_response(id, 502, "NILE Command client disconnected".into());
+			self.send_command_response(
+				id,
+				502,
+				"NILE Command client disconnected".into(),
+			);
 			return false;
 		};
 
@@ -626,11 +629,7 @@ impl NileController {
 		match adt {
 			ImplTypes::ADT(Some(topic_def::command::IDX_CMD_PING), _) => {
 				if !id.is_empty() {
-					self.send_command_response(
-						id,
-						200,
-						"Ping received".into(),
-					);
+					self.send_command_response(id, 200, "Ping received".into());
 				}
 			}
 			ImplTypes::ADT(Some(topic_def::command::IDX_CMD_SAFE), _) => {

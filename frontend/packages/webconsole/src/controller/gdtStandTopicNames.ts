@@ -33,7 +33,8 @@ export const GDT_VALVE_COMMAND_VARIANT = {
 	OR: 7,
 	OV: 8,
 } as const satisfies Readonly<Record<ValveId_t, number>>;
-export type GdtValveCommandVariant_t = (typeof GDT_VALVE_COMMAND_VARIANT)[keyof typeof GDT_VALVE_COMMAND_VARIANT];
+export type GdtValveCommandVariant_t =
+	(typeof GDT_VALVE_COMMAND_VARIANT)[keyof typeof GDT_VALVE_COMMAND_VARIANT];
 
 /** Numeric enum variants for GDT valve action values. */
 export const GDT_VALVE_TARGET_VARIANT = {

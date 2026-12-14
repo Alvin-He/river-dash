@@ -11,9 +11,10 @@ use futures_util::{Sink, Stream, StreamExt};
 use nile_common::log;
 
 use crate::{
-	LOG_TAG, stream::replication::{
-			ReplicationNode, ReplicationServer, WebsocketReplicationNode,
-		},
+	LOG_TAG,
+	stream::replication::{
+		ReplicationNode, ReplicationServer, WebsocketReplicationNode,
+	},
 };
 
 pub struct StreamProcessor {
@@ -21,9 +22,7 @@ pub struct StreamProcessor {
 }
 
 impl StreamProcessor {
-	pub fn new(
-		rc_server: &ReplicationServer,
-	) -> StreamProcessor {
+	pub fn new(rc_server: &ReplicationServer) -> StreamProcessor {
 		StreamProcessor {
 			rc_server: rc_server.clone(),
 		}
@@ -33,7 +32,11 @@ impl StreamProcessor {
 		let rc_server = self.rc_server.clone();
 		ws.protocols(["RiverDash.pubsub.v1"])
 			.on_failed_upgrade(|e| {
-				log!(log::Severity::Error, LOG_TAG, "WebSocket Failed to upgrade: {e}");
+				log!(
+					log::Severity::Error,
+					LOG_TAG,
+					"WebSocket Failed to upgrade: {e}"
+				);
 			})
 			.on_upgrade(async move |w| {
 				log!(log::Severity::Info, LOG_TAG, "Got new WS Connection");

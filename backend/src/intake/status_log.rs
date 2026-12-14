@@ -1,8 +1,4 @@
-use std::{
-	io,
-	sync::OnceLock,
-	time::SystemTime,
-};
+use std::{io, sync::OnceLock, time::SystemTime};
 
 use tokio::sync::broadcast::Sender;
 

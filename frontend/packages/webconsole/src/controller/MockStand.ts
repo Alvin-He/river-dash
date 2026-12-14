@@ -83,6 +83,7 @@ export class MockStand implements StandSimulator {
 	private autoTimer: ReturnType<typeof setTimeout> | null = null;
 	private disposed = false;
 
+	/** Initializes the instance. */
 	constructor(topics: MockTopics, options: MockStandOptions = {}) {
 		this.topics = topics;
 		this.autoProcessing = options.autoProcess ?? false;
@@ -101,6 +102,7 @@ export class MockStand implements StandSimulator {
 		];
 	}
 
+	/** Checks whether auto processing. */
 	isAutoProcessing(): boolean {
 		return this.autoProcessing;
 	}
@@ -121,31 +123,38 @@ export class MockStand implements StandSimulator {
 		this.topics.publish(TOPICS.reportedMode, mode);
 	}
 
+	/** Clear reported mode. */
 	clearReportedMode(): void {
 		this.topics.clear(TOPICS.reportedMode);
 	}
 
+	/** Report valve. */
 	reportValve(valve: ValveId_t, state: ValveState_t): void {
 		const current = this.topics.read(TOPICS.valveStates) ?? this.emptyValves();
 		this.topics.publish(TOPICS.valveStates, { ...current, [valve]: state });
 	}
 
+	/** Clear valve reports. */
 	clearValveReports(): void {
 		this.topics.clear(TOPICS.valveStates);
 	}
 
+	/** Returns pending requests. */
 	getPendingRequests(): readonly PendingMockRequest[] {
 		return [...this.requests];
 	}
 
+	/** Returns accepted mode reports. */
 	getAcceptedModeReports(): readonly AcceptedMockMode[] {
 		return [...this.acceptedModes];
 	}
 
+	/** Returns accepted valve reports. */
 	getAcceptedValveReports(): readonly AcceptedMockValve[] {
 		return [...this.acceptedValves];
 	}
 
+	/** Subscribes to to queue. */
 	subscribeToQueue(listener: () => void): Unsubscribe {
 		this.queueListeners.add(listener);
 		listener();
@@ -259,7 +268,9 @@ export class MockStand implements StandSimulator {
 			if (this.disposed || !this.autoProcessing) return;
 
 			const safeRequest = this.requests.some(
-				(request) => request.kind === COMMAND_KIND.Mode && request.mode === OPERATING_MODE.Safe,
+				(request) =>
+					request.kind === COMMAND_KIND.Mode &&
+					request.mode === OPERATING_MODE.Safe,
 			);
 			if (safeRequest) {
 				this.respondToPending(true);
@@ -293,6 +304,7 @@ export class MockStand implements StandSimulator {
 		}
 	}
 
+	/** Handles enqueue. */
 	private enqueue(command: PendingMockRequest): void {
 		if (this.seenIds.has(command.id)) return;
 		this.seenIds.add(command.id);
@@ -300,14 +312,18 @@ export class MockStand implements StandSimulator {
 		this.notifyQueue();
 	}
 
+	/** Handles next request index. */
 	private nextRequestIndex(): number {
 		// A SAFE request must not wait behind ordinary mock requests.
 		const safe = this.requests.findIndex(
-			(request) => request.kind === COMMAND_KIND.Mode && request.mode === OPERATING_MODE.Safe,
+			(request) =>
+				request.kind === COMMAND_KIND.Mode &&
+				request.mode === OPERATING_MODE.Safe,
 		);
 		return safe >= 0 ? safe : this.requests.length > 0 ? 0 : -1;
 	}
 
+	/** Handles rejection reason. */
 	private rejectionReason(command: PendingMockRequest): string | null {
 		const mode = this.topics.read(TOPICS.reportedMode) ?? null;
 		if (command.kind === COMMAND_KIND.Mode) {
@@ -330,6 +346,7 @@ export class MockStand implements StandSimulator {
 			: `Valve ${command.valve} is unavailable in reported mode ${mode ?? VALVE_STATE.Unknown}`;
 	}
 
+	/** Handles describe. */
 	private describe(command: PendingMockRequest): string {
 		switch (command.kind) {
 			case COMMAND_KIND.Mode:
@@ -341,12 +358,14 @@ export class MockStand implements StandSimulator {
 		}
 	}
 
+	/** Handles empty valves. */
 	private emptyValves(): ValveStates {
 		return Object.fromEntries(
 			VALVES.map(({ id }) => [id, VALVE_STATE.Unknown]),
 		) as ValveStates;
 	}
 
+	/** Notify queue. */
 	private notifyQueue(): void {
 		for (const listener of [...this.queueListeners]) listener();
 		this.scheduleAutoStep();

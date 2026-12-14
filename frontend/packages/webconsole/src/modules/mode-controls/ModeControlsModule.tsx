@@ -81,6 +81,7 @@ export function ModeControlsModule({ controller, isAffected = false }: Props) {
 		[controller],
 	);
 
+	/** Handles submit request. */
 	function submitRequest(send: () => string): void {
 		try {
 			setLastRequestId(send());
@@ -102,11 +103,16 @@ export function ModeControlsModule({ controller, isAffected = false }: Props) {
 	const hasFireInput = Object.values(fireInputs).some(
 		(value) => value.trim().length > 0,
 	);
-	const pendingFire = activity.some((request) => request.kind === COMMAND_KIND.Fire);
-	const pendingMode = activity.some((request) => request.kind === COMMAND_KIND.Mode);
+	const pendingFire = activity.some(
+		(request) => request.kind === COMMAND_KIND.Fire,
+	);
+	const pendingMode = activity.some(
+		(request) => request.kind === COMMAND_KIND.Mode,
+	);
 	const permittedValves = VALVES.filter(({ id }) => canRequestValve(mode, id));
 	const lastRecord = history.find((record) => record.id === lastRequestId);
 
+	/** Handles feedback. */
 	function feedback(): string {
 		if (requestError) return requestError;
 		if (!lastRequestId) return "No requests yet";
@@ -149,14 +155,12 @@ export function ModeControlsModule({ controller, isAffected = false }: Props) {
 					<span className={styles.legend}>Green: report · Orange: request</span>
 				</div>
 
-				<div
-					className={styles.modeButtons}
-					aria-label="Request stand mode"
-				>
+				<div className={styles.modeButtons} aria-label="Request stand mode">
 					{Object.values(OPERATING_MODE).map((target) => {
 						const assessment = evaluateModeTransition(mode, target, valves);
 						const pending = activity.find(
-							(request) => request.kind === COMMAND_KIND.Mode && request.target === target,
+							(request) =>
+								request.kind === COMMAND_KIND.Mode && request.target === target,
 						);
 						const blocked = target !== OPERATING_MODE.Safe && pendingMode;
 						const available = assessment.eligible && !blocked;
@@ -211,7 +215,10 @@ export function ModeControlsModule({ controller, isAffected = false }: Props) {
 							const pending = activity.find(
 								(
 									request,
-				): request is Extract<CommandActivity, { kind: typeof COMMAND_KIND.Valve }> =>
+								): request is Extract<
+									CommandActivity,
+									{ kind: typeof COMMAND_KIND.Valve }
+								> =>
 									request.kind === COMMAND_KIND.Valve && request.valve === id,
 							);
 							return (
@@ -222,7 +229,11 @@ export function ModeControlsModule({ controller, isAffected = false }: Props) {
 										</span>
 										<span className={styles.valveReport}>
 											Reported: <strong>{reported}</strong>
-											{pending?.status === COMMAND_STATUS.Uncertain ? " · Outcome uncertain" : pending ? " · Pending" : ""}
+											{pending?.status === COMMAND_STATUS.Uncertain
+												? " · Outcome uncertain"
+												: pending
+													? " · Pending"
+													: ""}
 										</span>
 									</div>
 									<div className={styles.valveActions}>

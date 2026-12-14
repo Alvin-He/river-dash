@@ -1,11 +1,25 @@
 import { expect, it } from "vitest";
 import { err, ok, type Result } from "neverthrow";
-import { GlobalDataTable, REMOTE_TOPIC_CHANGED, REMOTE_STREAM_DISCONNECTED } from "@river-dash/global-data-source";
-import { NetworkTopicStream, type Transport } from "@river-dash/global-data-source/network_stream";
-import { NILE_COMMAND_TOPIC, NILE_COMMAND_RESPONSE_TOPIC } from "../../config/nileTopics";
+import {
+	GlobalDataTable,
+	REMOTE_TOPIC_CHANGED,
+	REMOTE_STREAM_DISCONNECTED,
+} from "@river-dash/global-data-source";
+import {
+	NetworkTopicStream,
+	type Transport,
+} from "@river-dash/global-data-source/network_stream";
+import {
+	NILE_COMMAND_TOPIC,
+	NILE_COMMAND_RESPONSE_TOPIC,
+} from "../../config/nileTopics";
 import { createPendingCommandSource } from "../../data/pendingCommandTracker";
 import { createStatusSource } from "../../data/statusSource";
-import { STREAM_ALIVE_TOPIC, COMMAND_ALIVE_TOPIC, LOG_TOPIC } from "../../data/standConnectionTopics";
+import {
+	STREAM_ALIVE_TOPIC,
+	COMMAND_ALIVE_TOPIC,
+	LOG_TOPIC,
+} from "../../data/standConnectionTopics";
 import { standConnection } from "./statusModel";
 
 /** Delivers backend-format frames through the real GDT decoder without hardware. */
@@ -20,7 +34,9 @@ class FixtureTransport implements Transport {
 	receive_data(): Promise<Result<string[], string>> {
 		const next = this.queue.shift();
 		if (next) return Promise.resolve(next);
-		return new Promise((resolve) => { this.receive = resolve; });
+		return new Promise((resolve) => {
+			this.receive = resolve;
+		});
 	}
 	private deliver(result: Result<string[], string>) {
 		if (!this.receive) {
@@ -31,8 +47,12 @@ class FixtureTransport implements Transport {
 		this.receive = undefined;
 		resolve(result);
 	}
-	push(message: object) { this.deliver(ok([JSON.stringify(message)])); }
-	disconnect() { this.deliver(err("WebSocket disconnected")); }
+	push(message: object) {
+		this.deliver(ok([JSON.stringify(message)]));
+	}
+	disconnect() {
+		this.deliver(err("WebSocket disconnected"));
+	}
 }
 
 function fixture() {
@@ -42,19 +62,27 @@ function fixture() {
 	const read = (name: string) => table.get_remote_topic(name);
 	function subscribe(refresh: () => void, disconnect?: () => void) {
 		table.addEventListener(REMOTE_TOPIC_CHANGED, refresh);
-		if (disconnect) table.addEventListener(REMOTE_STREAM_DISCONNECTED, disconnect);
+		if (disconnect)
+			table.addEventListener(REMOTE_STREAM_DISCONNECTED, disconnect);
 		return () => {
 			table.removeEventListener(REMOTE_TOPIC_CHANGED, refresh);
-			if (disconnect) table.removeEventListener(REMOTE_STREAM_DISCONNECTED, disconnect);
+			if (disconnect)
+				table.removeEventListener(REMOTE_STREAM_DISCONNECTED, disconnect);
 		};
 	}
 	const status = createStatusSource({ read, subscribe });
 	const pending = createPendingCommandSource(read, subscribe);
 	let ts = 0n;
 	return {
-		status, pending, transport,
+		status,
+		pending,
+		transport,
 		declare(name: string, type: string, mode = "R", declaration: object = {}) {
-			transport.push({ name, type: "D", data: { name, mode, type, declaration } });
+			transport.push({
+				name,
+				type: "D",
+				data: { name, mode, type, declaration },
+			});
 		},
 		update(name: string, data: object) {
 			transport.push({ name, type: "U", data: { data, ts: String(++ts) } });
@@ -64,7 +92,12 @@ function fixture() {
 			return standConnection(streamConnected, commandConnected);
 		},
 		settle: () => new Promise<void>((resolve) => setTimeout(resolve, 0)),
-		dispose() { status.dispose(); pending.dispose(); stream.stop(); transport.disconnect(); },
+		dispose() {
+			status.dispose();
+			pending.dispose();
+			stream.stop();
+			transport.disconnect();
+		},
 	};
 }
 
@@ -92,7 +125,9 @@ it("uses the backend's two U32 connection reports, not declaration defaults or r
 		await f.settle();
 		expect(f.connected()).toBeUndefined();
 		expect(f.transport.writes).toBe(0);
-	} finally { f.dispose(); }
+	} finally {
+		f.dispose();
+	}
 });
 
 it("clears connection reports on transport loss and preserves the latest qualifying log", async () => {
@@ -123,7 +158,9 @@ it("clears connection reports on transport loss and preserves the latest qualify
 		await f.settle();
 		expect(f.connected()).toBe(true);
 		expect(f.status.getSnapshot().latestLog?.severity).toBe("CRITICAL");
-	} finally { f.dispose(); }
+	} finally {
+		f.dispose();
+	}
 });
 
 it("correlates command and response frames using the existing Group/ADT schema", async () => {
@@ -131,21 +168,34 @@ it("correlates command and response frames using the existing Group/ADT schema",
 	try {
 		f.declare(NILE_COMMAND_TOPIC, "Group", "RW", [
 			{ name: "id", type: "Message", value: {} },
-			{ name: "command", type: "ADT", value: { variants: [
-				[0, { name: "Safe", type: "U32", value: {} }],
-			] } },
+			{
+				name: "command",
+				type: "ADT",
+				value: { variants: [[0, { name: "Safe", type: "U32", value: {} }]] },
+			},
 		]);
 		f.declare(NILE_COMMAND_RESPONSE_TOPIC, "Group", "R", [
 			{ name: "id", type: "Message", value: {} },
 			{ name: "status_code", type: "U32", value: {} },
 			{ name: "message", type: "Message", value: {} },
 		]);
-		f.update(NILE_COMMAND_TOPIC, [{ str: "test-id" }, { variant: 0, value: { int: 0 } }]);
+		f.update(NILE_COMMAND_TOPIC, [
+			{ str: "test-id" },
+			{ variant: 0, value: { int: 0 } },
+		]);
 		await f.settle();
-		expect(f.pending.getSnapshot().commands).toEqual([{ id: "test-id", label: "Safe" }]);
-		f.update(NILE_COMMAND_RESPONSE_TOPIC, [{ str: "test-id" }, { int: 502 }, { str: "Test failure" }]);
+		expect(f.pending.getSnapshot().commands).toEqual([
+			{ id: "test-id", label: "Safe" },
+		]);
+		f.update(NILE_COMMAND_RESPONSE_TOPIC, [
+			{ str: "test-id" },
+			{ int: 502 },
+			{ str: "Test failure" },
+		]);
 		await f.settle();
 		expect(f.pending.getSnapshot().commands).toEqual([]);
 		expect(f.transport.writes).toBe(0);
-	} finally { f.dispose(); }
+	} finally {
+		f.dispose();
+	}
 });

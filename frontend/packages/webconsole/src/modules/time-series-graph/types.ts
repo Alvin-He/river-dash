@@ -11,7 +11,8 @@ export const GRAPH_LINE_STYLE = {
 	Dot: "dot",
 	DashDot: "dash-dot",
 } as const;
-export type GraphLineStyle_t = (typeof GRAPH_LINE_STYLE)[keyof typeof GRAPH_LINE_STYLE];
+export type GraphLineStyle_t =
+	(typeof GRAPH_LINE_STYLE)[keyof typeof GRAPH_LINE_STYLE];
 
 export interface GraphSeries {
 	channel: string;
@@ -22,4 +23,3 @@ export interface GraphSeries {
 	lineStyle?: GraphLineStyle_t;
 	points: readonly GraphPoint[];
 }
-

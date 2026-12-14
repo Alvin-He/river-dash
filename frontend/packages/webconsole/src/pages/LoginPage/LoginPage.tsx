@@ -9,6 +9,7 @@ interface LoginPageProps {
 	notice?: string;
 }
 
+/** Renders the LoginPage component. */
 export function LoginPage({ onSignIn, notice }: LoginPageProps) {
 	const [username, setUsername] = useState("");
 	const [password, setPassword] = useState("");
@@ -16,6 +17,7 @@ export function LoginPage({ onSignIn, notice }: LoginPageProps) {
 	const [pending, setPending] = useState(false);
 	const [error, setError] = useState("");
 
+	/** Handles submit. */
 	async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
 		event.preventDefault();
 		if (pending) return;
@@ -32,7 +34,11 @@ export function LoginPage({ onSignIn, notice }: LoginPageProps) {
 			setPassword("");
 		} catch (error) {
 			// Preserve both inputs after an unsuccessful attempt.
-			setError(error instanceof Error ? error.message : "Sign in failed. Please try again.");
+			setError(
+				error instanceof Error
+					? error.message
+					: "Sign in failed. Please try again.",
+			);
 		} finally {
 			setPending(false);
 		}
@@ -99,8 +105,16 @@ export function LoginPage({ onSignIn, notice }: LoginPageProps) {
 					</div>
 				</div>
 
-				{notice && !error && <p className={styles.notice} role="status">{notice}</p>}
-				{error && <p id="login-error" className={styles.error} role="alert">{error}</p>}
+				{notice && !error && (
+					<p className={styles.notice} role="status">
+						{notice}
+					</p>
+				)}
+				{error && (
+					<p id="login-error" className={styles.error} role="alert">
+						{error}
+					</p>
+				)}
 
 				<button className={styles.submit} type="submit" disabled={pending}>
 					{pending ? "Signing in…" : "Sign in"}

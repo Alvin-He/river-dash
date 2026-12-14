@@ -5,5 +5,5 @@ export type LayoutScope_t = AccessRole_t;
 
 /** Preserve existing operator keys while keeping viewer preferences separate. */
 export function layoutStorageKey(key: string, scope: LayoutScope_t): string {
-    return scope === ACCESS_ROLE.Viewer ? `${key}:viewer` : key;
+	return scope === ACCESS_ROLE.Viewer ? `${key}:viewer` : key;
 }

@@ -34,16 +34,25 @@ export type GdtSchema =
 	| { readonly kind: typeof GDT_SCHEMA_KIND.Message }
 	| {
 			readonly kind: typeof GDT_SCHEMA_KIND.Enum;
-			readonly variants: readonly { readonly name: string; readonly discriminant: number }[];
-		}
+			readonly variants: readonly {
+				readonly name: string;
+				readonly discriminant: number;
+			}[];
+	  }
 	| {
 			readonly kind: typeof GDT_SCHEMA_KIND.Record;
-			readonly fields: readonly { readonly name: string; readonly schema: GdtSchema }[];
-		}
+			readonly fields: readonly {
+				readonly name: string;
+				readonly schema: GdtSchema;
+			}[];
+	  }
 	| {
 			readonly kind: typeof GDT_SCHEMA_KIND.Group;
-			readonly fields: readonly { readonly name: string; readonly schema: GdtSchema }[];
-		}
+			readonly fields: readonly {
+				readonly name: string;
+				readonly schema: GdtSchema;
+			}[];
+	  }
 	| {
 			readonly kind: typeof GDT_SCHEMA_KIND.Adt;
 			readonly variants: readonly {
@@ -51,11 +60,17 @@ export type GdtSchema =
 				readonly discriminant: number;
 				readonly schema: GdtSchema;
 			}[];
-		};
+	  };
 
 export type GdtPathSegment =
-	| { readonly kind: typeof GDT_PATH_SEGMENT_KIND.Field; readonly index: number }
-	| { readonly kind: typeof GDT_PATH_SEGMENT_KIND.Variant; readonly discriminant: number };
+	| {
+			readonly kind: typeof GDT_PATH_SEGMENT_KIND.Field;
+			readonly index: number;
+	  }
+	| {
+			readonly kind: typeof GDT_PATH_SEGMENT_KIND.Variant;
+			readonly discriminant: number;
+	  };
 
 export interface GdtTopicBinding {
 	readonly topicName: string;
@@ -75,30 +90,45 @@ export interface GdtFieldValue extends GdtSelectableField {
 	readonly value: number | string | undefined;
 }
 
+/** Handles gdt path key. */
 export function gdtPathKey(path: readonly GdtPathSegment[]): string {
 	return JSON.stringify(path);
 }
 
+/** Escape gdt name. */
 function escapeGdtName(name: string): string {
 	return name.replace(/~/g, "~0").replace(/\//g, "~1");
 }
 
 /** Resolve a binding to the same stable channel ID used by the GDT flattener. */
-export function gdtChannelIdForBinding(binding: GdtTopicBinding): string | undefined {
+export function gdtChannelIdForBinding(
+	binding: GdtTopicBinding,
+): string | undefined {
 	let schema = binding.manualSchema;
 	let id = `gdt/${escapeGdtName(binding.topicName)}`;
 	for (const segment of binding.fieldPath) {
-		if (segment.kind === GDT_PATH_SEGMENT_KIND.Field && (schema.kind === GDT_SCHEMA_KIND.Group || schema.kind === GDT_SCHEMA_KIND.Record)) {
+		if (
+			segment.kind === GDT_PATH_SEGMENT_KIND.Field &&
+			(schema.kind === GDT_SCHEMA_KIND.Group ||
+				schema.kind === GDT_SCHEMA_KIND.Record)
+		) {
 			const field = schema.fields[segment.index];
 			if (!field) return undefined;
-			const duplicateCount = schema.fields.filter((entry) => entry.name === field.name).length;
+			const duplicateCount = schema.fields.filter(
+				(entry) => entry.name === field.name,
+			).length;
 			const duplicateSuffix = duplicateCount > 1 ? `~2${segment.index}` : "";
 			id += `/${escapeGdtName(field.name)}${duplicateSuffix}`;
 			schema = field.schema;
 			continue;
 		}
-		if (segment.kind === GDT_PATH_SEGMENT_KIND.Variant && schema.kind === GDT_SCHEMA_KIND.Adt) {
-			const variant = schema.variants.find((entry) => entry.discriminant === segment.discriminant);
+		if (
+			segment.kind === GDT_PATH_SEGMENT_KIND.Variant &&
+			schema.kind === GDT_SCHEMA_KIND.Adt
+		) {
+			const variant = schema.variants.find(
+				(entry) => entry.discriminant === segment.discriminant,
+			);
 			if (!variant) return undefined;
 			id += `/${escapeGdtName(variant.name)}~4${variant.discriminant}`;
 			schema = variant.schema;
@@ -109,11 +139,21 @@ export function gdtChannelIdForBinding(binding: GdtTopicBinding): string | undef
 	return id;
 }
 
-function isNumber(value: Any): value is F32 | F64 | I16 | I32 | I64 | U16 | U32 | U64 {
+/** Checks whether a value is numeric. */
+function isNumber(
+	value: Any,
+): value is F32 | F64 | I16 | I32 | I64 | U16 | U32 | U64 {
 	const type = (value.constructor as { readonly TYPE?: string }).TYPE;
-	return type === DataTypes.F32 || type === DataTypes.F64 ||
-		type === DataTypes.I16 || type === DataTypes.I32 || type === DataTypes.I64 ||
-		type === DataTypes.U16 || type === DataTypes.U32 || type === DataTypes.U64;
+	return (
+		type === DataTypes.F32 ||
+		type === DataTypes.F64 ||
+		type === DataTypes.I16 ||
+		type === DataTypes.I32 ||
+		type === DataTypes.I64 ||
+		type === DataTypes.U16 ||
+		type === DataTypes.U32 ||
+		type === DataTypes.U64
+	);
 }
 
 /** Convert a received declaration into its serializable schema counterpart. */
@@ -123,20 +163,27 @@ export function schemaFromDeclaration(declaration: Any): GdtSchema {
 	if (declaration instanceof Enum)
 		return {
 			kind: GDT_SCHEMA_KIND.Enum,
-			variants: declaration.get_variants().map(({ name, discriminant }) => ({ name, discriminant })),
+			variants: declaration
+				.get_variants()
+				.map(({ name, discriminant }) => ({ name, discriminant })),
 		};
 	if (declaration instanceof ADT)
 		return {
 			kind: GDT_SCHEMA_KIND.Adt,
-			variants: declaration.get_variants().map(({ name, discriminant, value }) => ({
-				name,
-				discriminant,
-				schema: schemaFromDeclaration(value),
-			})),
+			variants: declaration
+				.get_variants()
+				.map(({ name, discriminant, value }) => ({
+					name,
+					discriminant,
+					schema: schemaFromDeclaration(value),
+				})),
 		};
 	if (declaration instanceof GdtRecord || declaration instanceof Group)
 		return {
-			kind: declaration instanceof GdtRecord ? GDT_SCHEMA_KIND.Record : GDT_SCHEMA_KIND.Group,
+			kind:
+				declaration instanceof GdtRecord
+					? GDT_SCHEMA_KIND.Record
+					: GDT_SCHEMA_KIND.Group,
 			fields: Array.from(declaration, ({ name, value }) => ({
 				name,
 				schema: schemaFromDeclaration(value),
@@ -146,20 +193,32 @@ export function schemaFromDeclaration(declaration: Any): GdtSchema {
 }
 
 /** List only fields whose declarations have one of the supported numeric GDT TYPEs. */
-export function listNumericGdtFields(declaration: Any): readonly GdtSelectableField[] {
+export function listNumericGdtFields(
+	declaration: Any,
+): readonly GdtSelectableField[] {
 	const fields: GdtSelectableField[] = [];
+	/** Handles visit. */
 	const visit = (
 		value: Any,
 		path: readonly GdtPathSegment[],
 		label: string,
 	): void => {
 		if (isNumber(value)) {
-			fields.push({ path, pathKey: gdtPathKey(path), label: label || "Value", kind: CHANNEL_VALUE_KIND.Number });
+			fields.push({
+				path,
+				pathKey: gdtPathKey(path),
+				label: label || "Value",
+				kind: CHANNEL_VALUE_KIND.Number,
+			});
 			return;
 		}
 		if (value instanceof GdtRecord || value instanceof Group) {
 			Array.from(value, ({ name, value: child }, index) => {
-				visit(child, [...path, { kind: GDT_PATH_SEGMENT_KIND.Field, index }], label ? `${label} / ${name}` : name);
+				visit(
+					child,
+					[...path, { kind: GDT_PATH_SEGMENT_KIND.Field, index }],
+					label ? `${label} / ${name}` : name,
+				);
 			});
 			return;
 		}
@@ -167,7 +226,13 @@ export function listNumericGdtFields(declaration: Any): readonly GdtSelectableFi
 			value.get_variants().forEach((variant) => {
 				visit(
 					variant.value,
-					[...path, { kind: GDT_PATH_SEGMENT_KIND.Variant, discriminant: variant.discriminant }],
+					[
+						...path,
+						{
+							kind: GDT_PATH_SEGMENT_KIND.Variant,
+							discriminant: variant.discriminant,
+						},
+					],
 					label ? `${label} / ${variant.name}` : variant.name,
 				);
 			});
@@ -177,27 +242,44 @@ export function listNumericGdtFields(declaration: Any): readonly GdtSelectableFi
 	return fields;
 }
 
-export function gdtSchemasMatch(expected: GdtSchema, actualDeclaration: Any): boolean {
-	return JSON.stringify(parseGdtSchema(expected)) ===
-		JSON.stringify(schemaFromDeclaration(actualDeclaration));
+/** Handles gdt schemas match. */
+export function gdtSchemasMatch(
+	expected: GdtSchema,
+	actualDeclaration: Any,
+): boolean {
+	return (
+		JSON.stringify(parseGdtSchema(expected)) ===
+		JSON.stringify(schemaFromDeclaration(actualDeclaration))
+	);
 }
 
+/** Append schema fields. */
 function appendSchemaFields(
 	schema: GdtSchema,
 	path: readonly GdtPathSegment[],
 	label: string,
 	fields: GdtSelectableField[],
 ): void {
-	if (schema.kind === GDT_SCHEMA_KIND.NumberSized || schema.kind === GDT_SCHEMA_KIND.Message || schema.kind === GDT_SCHEMA_KIND.Enum) {
+	if (
+		schema.kind === GDT_SCHEMA_KIND.NumberSized ||
+		schema.kind === GDT_SCHEMA_KIND.Message ||
+		schema.kind === GDT_SCHEMA_KIND.Enum
+	) {
 		fields.push({
 			path,
 			pathKey: gdtPathKey(path),
 			label: label || "Value",
-			kind: schema.kind === GDT_SCHEMA_KIND.NumberSized ? CHANNEL_VALUE_KIND.Number : CHANNEL_VALUE_KIND.Text,
+			kind:
+				schema.kind === GDT_SCHEMA_KIND.NumberSized
+					? CHANNEL_VALUE_KIND.Number
+					: CHANNEL_VALUE_KIND.Text,
 		});
 		return;
 	}
-	if (schema.kind === GDT_SCHEMA_KIND.Record || schema.kind === GDT_SCHEMA_KIND.Group) {
+	if (
+		schema.kind === GDT_SCHEMA_KIND.Record ||
+		schema.kind === GDT_SCHEMA_KIND.Group
+	) {
 		schema.fields.forEach((field, index) =>
 			appendSchemaFields(
 				field.schema,
@@ -211,19 +293,29 @@ function appendSchemaFields(
 	schema.variants.forEach((variant) =>
 		appendSchemaFields(
 			variant.schema,
-			[...path, { kind: GDT_PATH_SEGMENT_KIND.Variant, discriminant: variant.discriminant }],
+			[
+				...path,
+				{
+					kind: GDT_PATH_SEGMENT_KIND.Variant,
+					discriminant: variant.discriminant,
+				},
+			],
 			label ? `${label} / ${variant.name}` : variant.name,
 			fields,
 		),
 	);
 }
 
-export function listSchemaFields(schema: GdtSchema): readonly GdtSelectableField[] {
+/** Lists schema fields. */
+export function listSchemaFields(
+	schema: GdtSchema,
+): readonly GdtSelectableField[] {
 	const fields: GdtSelectableField[] = [];
 	appendSchemaFields(schema, [], "", fields);
 	return fields;
 }
 
+/** Handles scalar value. */
 function scalarValue(value: Any | undefined): number | string | undefined {
 	if (value === undefined) return undefined;
 	if (value instanceof NumberDecimal || value instanceof NumberNorInteger) {
@@ -240,6 +332,7 @@ function scalarValue(value: Any | undefined): number | string | undefined {
 	return undefined;
 }
 
+/** Flatten value. */
 function flattenValue(
 	declaration: Any,
 	value: Any | undefined,
@@ -250,11 +343,20 @@ function flattenValue(
 	if (declaration instanceof ADT) {
 		const active = value instanceof ADT ? value.get_active() : undefined;
 		for (const variant of declaration.get_variants()) {
-			const activeValue = active?.discriminant === variant.discriminant ? active.value : undefined;
+			const activeValue =
+				active?.discriminant === variant.discriminant
+					? active.value
+					: undefined;
 			flattenValue(
 				variant.value,
 				activeValue,
-				[...path, { kind: GDT_PATH_SEGMENT_KIND.Variant, discriminant: variant.discriminant }],
+				[
+					...path,
+					{
+						kind: GDT_PATH_SEGMENT_KIND.Variant,
+						discriminant: variant.discriminant,
+					},
+				],
 				label ? `${label} / ${variant.name}` : variant.name,
 				output,
 			);
@@ -275,12 +377,20 @@ function flattenValue(
 		return;
 	}
 	const schema = schemaFromDeclaration(declaration);
-	if (schema.kind !== GDT_SCHEMA_KIND.NumberSized && schema.kind !== GDT_SCHEMA_KIND.Message && schema.kind !== GDT_SCHEMA_KIND.Enum) return;
+	if (
+		schema.kind !== GDT_SCHEMA_KIND.NumberSized &&
+		schema.kind !== GDT_SCHEMA_KIND.Message &&
+		schema.kind !== GDT_SCHEMA_KIND.Enum
+	)
+		return;
 	output.push({
 		path,
 		pathKey: gdtPathKey(path),
 		label: label || "Value",
-		kind: schema.kind === GDT_SCHEMA_KIND.NumberSized ? CHANNEL_VALUE_KIND.Number : CHANNEL_VALUE_KIND.Text,
+		kind:
+			schema.kind === GDT_SCHEMA_KIND.NumberSized
+				? CHANNEL_VALUE_KIND.Number
+				: CHANNEL_VALUE_KIND.Text,
 		value: value ? scalarValue(value) : undefined,
 	});
 }
@@ -295,85 +405,147 @@ export function flattenGdtTopicValue(
 	return fields;
 }
 
+/** Returns gdt field value. */
 export function getGdtFieldValue(
 	info: TopicInfo,
 	value: Any,
 	path: readonly GdtPathSegment[],
 ): GdtFieldValue | undefined {
 	const key = gdtPathKey(path);
-	return flattenGdtTopicValue(info, value).find((field) => field.pathKey === key);
+	return flattenGdtTopicValue(info, value).find(
+		(field) => field.pathKey === key,
+	);
 }
 
 /** Normalize user-edited schemas before saving them as JSON. */
 export function parseGdtSchema(value: unknown, depth = 0): GdtSchema {
-	if (depth > MAX_GDT_SCHEMA_DEPTH || !value || typeof value !== "object" || Array.isArray(value))
+	if (
+		depth > MAX_GDT_SCHEMA_DEPTH ||
+		!value ||
+		typeof value !== "object" ||
+		Array.isArray(value)
+	)
 		return { kind: GDT_SCHEMA_KIND.NumberSized };
 	const record = value as Record<string, unknown>;
-	if (record.kind === GDT_SCHEMA_KIND.Message) return { kind: GDT_SCHEMA_KIND.Message };
+	if (record.kind === GDT_SCHEMA_KIND.Message)
+		return { kind: GDT_SCHEMA_KIND.Message };
 	if (record.kind === GDT_SCHEMA_KIND.Enum) {
 		const variants = Array.isArray(record.variants)
-			? record.variants.flatMap((item, index) => {
-					if (!item || typeof item !== "object") return [];
-					const entry = item as Record<string, unknown>;
-					if (typeof entry.name !== "string" || !entry.name.trim()) return [];
-					return [{ name: entry.name.slice(0, MAX_GDT_SCHEMA_NAME_LENGTH), discriminant: Number.isSafeInteger(entry.discriminant) ? Number(entry.discriminant) : index }];
-				}).slice(0, MAX_GDT_SCHEMA_ITEMS)
+			? record.variants
+					.flatMap((item, index) => {
+						if (!item || typeof item !== "object") return [];
+						const entry = item as Record<string, unknown>;
+						if (typeof entry.name !== "string" || !entry.name.trim()) return [];
+						return [
+							{
+								name: entry.name.slice(0, MAX_GDT_SCHEMA_NAME_LENGTH),
+								discriminant: Number.isSafeInteger(entry.discriminant)
+									? Number(entry.discriminant)
+									: index,
+							},
+						];
+					})
+					.slice(0, MAX_GDT_SCHEMA_ITEMS)
 			: [];
 		return { kind: GDT_SCHEMA_KIND.Enum, variants };
 	}
-	if (record.kind === GDT_SCHEMA_KIND.Record || record.kind === GDT_SCHEMA_KIND.Group) {
+	if (
+		record.kind === GDT_SCHEMA_KIND.Record ||
+		record.kind === GDT_SCHEMA_KIND.Group
+	) {
 		const fields = Array.isArray(record.fields)
-			? record.fields.flatMap((item) => {
-					if (!item || typeof item !== "object") return [];
-					const entry = item as Record<string, unknown>;
-					if (typeof entry.name !== "string" || !entry.name.trim()) return [];
-					return [{ name: entry.name.slice(0, MAX_GDT_SCHEMA_NAME_LENGTH), schema: parseGdtSchema(entry.schema, depth + 1) }];
-				}).slice(0, MAX_GDT_SCHEMA_ITEMS)
+			? record.fields
+					.flatMap((item) => {
+						if (!item || typeof item !== "object") return [];
+						const entry = item as Record<string, unknown>;
+						if (typeof entry.name !== "string" || !entry.name.trim()) return [];
+						return [
+							{
+								name: entry.name.slice(0, MAX_GDT_SCHEMA_NAME_LENGTH),
+								schema: parseGdtSchema(entry.schema, depth + 1),
+							},
+						];
+					})
+					.slice(0, MAX_GDT_SCHEMA_ITEMS)
 			: [];
 		return { kind: record.kind, fields };
 	}
 	if (record.kind === GDT_SCHEMA_KIND.Adt) {
 		const variants = Array.isArray(record.variants)
-			? record.variants.flatMap((item, index) => {
-					if (!item || typeof item !== "object") return [];
-					const entry = item as Record<string, unknown>;
-					if (typeof entry.name !== "string" || !entry.name.trim()) return [];
-					return [{
-						name: entry.name.slice(0, MAX_GDT_SCHEMA_NAME_LENGTH),
-						discriminant: Number.isSafeInteger(entry.discriminant) ? Number(entry.discriminant) : index,
-						schema: parseGdtSchema(entry.schema, depth + 1),
-					}];
-				}).slice(0, MAX_GDT_SCHEMA_ITEMS)
+			? record.variants
+					.flatMap((item, index) => {
+						if (!item || typeof item !== "object") return [];
+						const entry = item as Record<string, unknown>;
+						if (typeof entry.name !== "string" || !entry.name.trim()) return [];
+						return [
+							{
+								name: entry.name.slice(0, MAX_GDT_SCHEMA_NAME_LENGTH),
+								discriminant: Number.isSafeInteger(entry.discriminant)
+									? Number(entry.discriminant)
+									: index,
+								schema: parseGdtSchema(entry.schema, depth + 1),
+							},
+						];
+					})
+					.slice(0, MAX_GDT_SCHEMA_ITEMS)
 			: [];
 		return { kind: GDT_SCHEMA_KIND.Adt, variants };
 	}
 	return { kind: GDT_SCHEMA_KIND.NumberSized };
 }
 
-export function parseGdtTopicBinding(value: unknown): GdtTopicBinding | undefined {
-	if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+/** Renders the parseGdtTopicBinding component. */
+export function parseGdtTopicBinding(
+	value: unknown,
+): GdtTopicBinding | undefined {
+	if (!value || typeof value !== "object" || Array.isArray(value))
+		return undefined;
 	const entry = value as Record<string, unknown>;
 	if (typeof entry.topicName !== "string") return undefined;
 	const topicName = entry.topicName.trim();
-	if (!topicName || topicName.length > MAX_GDT_TOPIC_NAME_LENGTH || [...topicName].some((character) => {
-		const code = character.charCodeAt(0);
-		return code <= 0x1f || code === 0x7f;
-	})) return undefined;
+	if (
+		!topicName ||
+		topicName.length > MAX_GDT_TOPIC_NAME_LENGTH ||
+		[...topicName].some((character) => {
+			const code = character.charCodeAt(0);
+			return code <= 0x1f || code === 0x7f;
+		})
+	)
+		return undefined;
 	const fieldPath = Array.isArray(entry.fieldPath)
-		? entry.fieldPath.flatMap((segment): GdtPathSegment[] => {
-				if (!segment || typeof segment !== "object") return [];
-				const part = segment as Record<string, unknown>;
-				if (part.kind === GDT_PATH_SEGMENT_KIND.Field && Number.isSafeInteger(part.index) && Number(part.index) >= 0)
-					return [{ kind: GDT_PATH_SEGMENT_KIND.Field, index: Number(part.index) }];
-				if (part.kind === GDT_PATH_SEGMENT_KIND.Variant && Number.isSafeInteger(part.discriminant))
-					return [{ kind: GDT_PATH_SEGMENT_KIND.Variant, discriminant: Number(part.discriminant) }];
-				return [];
-			}).slice(0, MAX_GDT_BINDING_UNIT_LENGTH)
+		? entry.fieldPath
+				.flatMap((segment): GdtPathSegment[] => {
+					if (!segment || typeof segment !== "object") return [];
+					const part = segment as Record<string, unknown>;
+					if (
+						part.kind === GDT_PATH_SEGMENT_KIND.Field &&
+						Number.isSafeInteger(part.index) &&
+						Number(part.index) >= 0
+					)
+						return [
+							{ kind: GDT_PATH_SEGMENT_KIND.Field, index: Number(part.index) },
+						];
+					if (
+						part.kind === GDT_PATH_SEGMENT_KIND.Variant &&
+						Number.isSafeInteger(part.discriminant)
+					)
+						return [
+							{
+								kind: GDT_PATH_SEGMENT_KIND.Variant,
+								discriminant: Number(part.discriminant),
+							},
+						];
+					return [];
+				})
+				.slice(0, MAX_GDT_BINDING_UNIT_LENGTH)
 		: [];
 	return {
 		topicName,
 		fieldPath,
 		manualSchema: parseGdtSchema(entry.manualSchema),
-		unit: typeof entry.unit === "string" ? entry.unit.slice(0, MAX_GDT_BINDING_UNIT_LENGTH) : "",
+		unit:
+			typeof entry.unit === "string"
+				? entry.unit.slice(0, MAX_GDT_BINDING_UNIT_LENGTH)
+				: "",
 	};
 }

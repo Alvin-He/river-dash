@@ -21,7 +21,10 @@ import {
 } from "./topics";
 import type { OperatorEventLog } from "./OperatorEventLog";
 import { EVENT_KIND, EVENT_SEVERITY } from "../config/eventEnums";
-import { DASHBOARD_PROVIDER_KIND, type DashboardProviderKind_t } from "../data/providerReload";
+import {
+	DASHBOARD_PROVIDER_KIND,
+	type DashboardProviderKind_t,
+} from "../data/providerReload";
 
 // Retain the existing public export for modules that import from UIController.
 export { canRequestValve } from "./modeRules";
@@ -83,7 +86,9 @@ export type CommandRecord =
 /** UI modules depend on this interface, not the topic store or simulator. */
 export interface UIController {
 	getReportedMode(): OperatingMode_t | null;
-	subscribeToMode(callback: (mode: OperatingMode_t | null) => void): Unsubscribe;
+	subscribeToMode(
+		callback: (mode: OperatingMode_t | null) => void,
+	): Unsubscribe;
 	getValveStates(): ValveStates | null;
 	subscribeToValves(
 		callback: (states: ValveStates | null) => void,
@@ -129,6 +134,7 @@ export class TopicUIController implements UIController {
 	private readonly writer: TopicWriter;
 	private readonly events: OperatorEventLog;
 
+	/** Initializes the instance. */
 	constructor(
 		reader: TopicReader,
 		writer: TopicWriter,
@@ -143,44 +149,53 @@ export class TopicUIController implements UIController {
 		this.provider = provider;
 		this.commandIdFactory = commandIdFactory;
 		this.modeChangesLocal = modeChangesLocal;
-		this.sourceUnsubscribes.push(reader.subscribe(TOPICS.reportedMode, (reported) => {
-			// An observed report can correlate with one accepted request, but does
-			// not establish that the request caused a hardware transition.
-			const matchedId = this.observeMatchingReport(
-				(request) => request.kind === COMMAND_KIND.Mode && request.target === reported,
-			);
-			events.record(
-				EVENT_KIND.Report,
-				`Stand mode report: ${reported ?? "UNAVAILABLE"}`,
-				reported ? EVENT_SEVERITY.Info : EVENT_SEVERITY.Warning,
-				matchedId,
-			);
-		}));
-		this.sourceUnsubscribes.push(reader.subscribe(TOPICS.valveStates, (states) => {
-			if (states) {
+		this.sourceUnsubscribes.push(
+			reader.subscribe(TOPICS.reportedMode, (reported) => {
+				// An observed report can correlate with one accepted request, but does
+				// not establish that the request caused a hardware transition.
 				const matchedId = this.observeMatchingReport(
 					(request) =>
-						request.kind === COMMAND_KIND.Valve &&
-						states[request.valve] === request.target,
+						request.kind === COMMAND_KIND.Mode && request.target === reported,
 				);
-				const earlyMatchedId = matchedId === undefined
-					? this.observeSentValveReport(states)
-					: undefined;
 				events.record(
 					EVENT_KIND.Report,
-					`Valve state report: ${Object.entries(states)
-						.map(([id, value]) => `${id}=${value}`)
-						.join(", ")}`,
-					EVENT_SEVERITY.Info,
-					matchedId ?? earlyMatchedId,
+					`Stand mode report: ${reported ?? "UNAVAILABLE"}`,
+					reported ? EVENT_SEVERITY.Info : EVENT_SEVERITY.Warning,
+					matchedId,
 				);
-			}
-		}));
-		this.sourceUnsubscribes.push(reader.subscribe(TOPICS.commandResponse, (response) => {
-			if (response) this.recordResponse(response);
-		}));
+			}),
+		);
+		this.sourceUnsubscribes.push(
+			reader.subscribe(TOPICS.valveStates, (states) => {
+				if (states) {
+					const matchedId = this.observeMatchingReport(
+						(request) =>
+							request.kind === COMMAND_KIND.Valve &&
+							states[request.valve] === request.target,
+					);
+					const earlyMatchedId =
+						matchedId === undefined
+							? this.observeSentValveReport(states)
+							: undefined;
+					events.record(
+						EVENT_KIND.Report,
+						`Valve state report: ${Object.entries(states)
+							.map(([id, value]) => `${id}=${value}`)
+							.join(", ")}`,
+						EVENT_SEVERITY.Info,
+						matchedId ?? earlyMatchedId,
+					);
+				}
+			}),
+		);
+		this.sourceUnsubscribes.push(
+			reader.subscribe(TOPICS.commandResponse, (response) => {
+				if (response) this.recordResponse(response);
+			}),
+		);
 	}
 
+	/** Releases resources owned by this object. */
 	dispose(): void {
 		this.sourceUnsubscribes.splice(0).forEach((unsubscribe) => unsubscribe());
 	}
@@ -190,23 +205,29 @@ export class TopicUIController implements UIController {
 		this.sourceUnsubscribes.push(unsubscribe);
 	}
 
+	/** Returns reported mode. */
 	getReportedMode(): OperatingMode_t | null {
 		const reported = this.reader.read(TOPICS.reportedMode);
 		return isOperatingMode(reported) ? reported : null;
 	}
 
-	subscribeToMode(callback: (mode: OperatingMode_t | null) => void): Unsubscribe {
+	/** Subscribes to to mode. */
+	subscribeToMode(
+		callback: (mode: OperatingMode_t | null) => void,
+	): Unsubscribe {
 		return this.reader.subscribe(TOPICS.reportedMode, (value) =>
 			callback(isOperatingMode(value) ? value : null),
 		);
 	}
 
+	/** Returns valve states. */
 	getValveStates(): ValveStates | null {
 		const states = this.reader.read(TOPICS.valveStates);
 		// UI consumers must not mutate the shared stand-report snapshot.
 		return states ? { ...states } : null;
 	}
 
+	/** Subscribes to to valves. */
 	subscribeToValves(
 		callback: (states: ValveStates | null) => void,
 	): Unsubscribe {
@@ -215,6 +236,7 @@ export class TopicUIController implements UIController {
 		);
 	}
 
+	/** Returns command activity. */
 	getCommandActivity(): readonly CommandActivity[] {
 		return [...this.pending.values()];
 	}
@@ -224,6 +246,7 @@ export class TopicUIController implements UIController {
 		return [...this.history.values()].reverse();
 	}
 
+	/** Subscribes to to command history. */
 	subscribeToCommandHistory(
 		callback: (history: readonly CommandRecord[]) => void,
 	): Unsubscribe {
@@ -234,6 +257,7 @@ export class TopicUIController implements UIController {
 		};
 	}
 
+	/** Subscribes to to command activity. */
 	subscribeToCommandActivity(
 		callback: (activity: readonly CommandActivity[]) => void,
 	): Unsubscribe {
@@ -244,6 +268,7 @@ export class TopicUIController implements UIController {
 		};
 	}
 
+	/** Request mode. */
 	requestMode(mode: OperatingMode_t): string {
 		if (!isOperatingMode(mode)) throw new Error("Unrecognized stand mode");
 		const assessment = evaluateModeTransition(
@@ -253,7 +278,11 @@ export class TopicUIController implements UIController {
 		);
 		if (!assessment.eligible) {
 			const reason = assessment.reasons.join("; ");
-			this.events.record(EVENT_KIND.System, `Mode request not sent: ${reason}`, EVENT_SEVERITY.Info);
+			this.events.record(
+				EVENT_KIND.System,
+				`Mode request not sent: ${reason}`,
+				EVENT_SEVERITY.Info,
+			);
 			throw new Error(reason);
 		}
 		const id = this.commandId();
@@ -269,15 +298,21 @@ export class TopicUIController implements UIController {
 			target: mode,
 			status: COMMAND_STATUS.Sent,
 		};
+		/** Handles publish. */
 		const publish = () =>
 			this.writer.publish(TOPICS.requestedMode, { id, mode });
-		if (this.modeChangesLocal && mode !== OPERATING_MODE.Safe) this.publishLocally(request, publish);
+		if (this.modeChangesLocal && mode !== OPERATING_MODE.Safe)
+			this.publishLocally(request, publish);
 		else this.sendTracked(request, publish);
 		return id;
 	}
 
+	/** Request valve. */
 	requestValve(valve: ValveId_t, target: ValveTarget_t): string {
-		if (!isValveId(valve) || (target !== VALVE_TARGET.Open && target !== VALVE_TARGET.Closed)) {
+		if (
+			!isValveId(valve) ||
+			(target !== VALVE_TARGET.Open && target !== VALVE_TARGET.Closed)
+		) {
 			throw new Error("Invalid valve request");
 		}
 		if (!canRequestValve(this.getReportedMode(), valve)) {
@@ -290,8 +325,15 @@ export class TopicUIController implements UIController {
 			EVENT_SEVERITY.Info,
 			id,
 		);
-		this.sendTracked({ id, kind: COMMAND_KIND.Valve, valve, target, status: COMMAND_STATUS.Sent }, () =>
-			this.writer.publish(TOPICS.valveRequest, { id, valve, target }),
+		this.sendTracked(
+			{
+				id,
+				kind: COMMAND_KIND.Valve,
+				valve,
+				target,
+				status: COMMAND_STATUS.Sent,
+			},
+			() => this.writer.publish(TOPICS.valveRequest, { id, valve, target }),
 		);
 		return id;
 	}
@@ -318,30 +360,49 @@ export class TopicUIController implements UIController {
 			id,
 		);
 		this.sendTracked(
-			{ id, kind: COMMAND_KIND.Fire, timing: { ...timing }, status: COMMAND_STATUS.Sent },
+			{
+				id,
+				kind: COMMAND_KIND.Fire,
+				timing: { ...timing },
+				status: COMMAND_STATUS.Sent,
+			},
 			() => this.writer.publish(TOPICS.fireRequest, { id, ...timing }),
 		);
 		return id;
 	}
 
+	/** Handles command id. */
 	private commandId(): string {
-		return this.commandIdFactory?.() ?? `${this.provider}-${this.nextCommandId++}`;
+		return (
+			this.commandIdFactory?.() ?? `${this.provider}-${this.nextCommandId++}`
+		);
 	}
 
 	/** Register an individual request before publishing it. */
-	private sendTracked(request: CommandActivity, publish: () => void | Promise<void>): void {
+	private sendTracked(
+		request: CommandActivity,
+		publish: () => void | Promise<void>,
+	): void {
 		this.pending.set(request.id, request);
-		this.updateHistory(request, COMMAND_STATUS.Sent, `Request submitted to ${this.provider} transport`);
+		this.updateHistory(
+			request,
+			COMMAND_STATUS.Sent,
+			`Request submitted to ${this.provider} transport`,
+		);
 		this.notifyActivity();
 		try {
 			const result = publish();
-			if (result) void result.catch((error: unknown) => this.recordSendFailure(request, error));
+			if (result)
+				void result.catch((error: unknown) =>
+					this.recordSendFailure(request, error),
+				);
 		} catch (error) {
 			this.recordSendFailure(request, error);
 			throw error;
 		}
 	}
 
+	/** Handles record send failure. */
 	private recordSendFailure(request: CommandActivity, error: unknown): void {
 		const current = this.pending.get(request.id);
 		if (!current || current.status === COMMAND_STATUS.Accepted) return;
@@ -349,7 +410,12 @@ export class TopicUIController implements UIController {
 		this.valveReportsObservedBeforeResponse.delete(request.id);
 		const reason = error instanceof Error ? error.message : String(error);
 		this.updateHistory(request, COMMAND_STATUS.SendFailed, reason);
-		this.events.record(EVENT_KIND.System, `Request could not be published: ${reason}`, EVENT_SEVERITY.Error, request.id);
+		this.events.record(
+			EVENT_KIND.System,
+			`Request could not be published: ${reason}`,
+			EVENT_SEVERITY.Error,
+			request.id,
+		);
 		this.notifyActivity();
 	}
 
@@ -359,27 +425,53 @@ export class TopicUIController implements UIController {
 			if (request.status === COMMAND_STATUS.Uncertain) continue;
 			const acknowledged = request.status === COMMAND_STATUS.Accepted;
 			if (acknowledged) this.pending.delete(request.id);
-			else this.pending.set(request.id, { ...request, status: COMMAND_STATUS.Uncertain });
+			else
+				this.pending.set(request.id, {
+					...request,
+					status: COMMAND_STATUS.Uncertain,
+				});
 			this.valveReportsObservedBeforeResponse.delete(request.id);
 			const detail = acknowledged
 				? "Response received; connection lost before a matching state report"
 				: "Connection lost before a response; not retried";
 			this.updateHistory(request, COMMAND_STATUS.Uncertain, detail);
-			this.events.record(EVENT_KIND.System, detail, EVENT_SEVERITY.Warning, request.id);
+			this.events.record(
+				EVENT_KIND.System,
+				detail,
+				EVENT_SEVERITY.Warning,
+				request.id,
+			);
 		}
 		this.notifyActivity();
 	}
 
 	/** Complete frontend-enforced mode selection without awaiting a backend response. */
-	private publishLocally(request: CommandActivity, publish: () => void | Promise<void>): void {
+	private publishLocally(
+		request: CommandActivity,
+		publish: () => void | Promise<void>,
+	): void {
 		try {
 			const result = publish();
 			if (result) {
-				void result.then(() => this.updateHistory(request, COMMAND_STATUS.Applied, "Operator mode updated locally"), (error: unknown) => {
-					const detail = error instanceof Error ? error.message : String(error);
-					this.updateHistory(request, COMMAND_STATUS.SendFailed, detail);
-					this.events.record(EVENT_KIND.System, detail, EVENT_SEVERITY.Error, request.id);
-				});
+				void result.then(
+					() =>
+						this.updateHistory(
+							request,
+							COMMAND_STATUS.Applied,
+							"Operator mode updated locally",
+						),
+					(error: unknown) => {
+						const detail =
+							error instanceof Error ? error.message : String(error);
+						this.updateHistory(request, COMMAND_STATUS.SendFailed, detail);
+						this.events.record(
+							EVENT_KIND.System,
+							detail,
+							EVENT_SEVERITY.Error,
+							request.id,
+						);
+					},
+				);
 				return;
 			}
 			this.updateHistory(
@@ -400,19 +492,28 @@ export class TopicUIController implements UIController {
 		}
 	}
 
+	/** Handles record response. */
 	private recordResponse(response: MockCommandResponse): void {
 		const activity = this.pending.get(response.id);
 		if (activity) {
 			if (response.accepted) {
 				// FIRE has no reported-state topic in this mock. A response is its
 				// terminal simulator outcome, not confirmation of a real firing.
-				if (activity.kind === COMMAND_KIND.Fire || (activity.kind === COMMAND_KIND.Mode && this.modeChangesLocal)) {
+				if (
+					activity.kind === COMMAND_KIND.Fire ||
+					(activity.kind === COMMAND_KIND.Mode && this.modeChangesLocal)
+				) {
 					this.pending.delete(response.id);
-					this.updateHistory(activity, COMMAND_STATUS.Accepted, response.message);
+					this.updateHistory(
+						activity,
+						COMMAND_STATUS.Accepted,
+						response.message,
+					);
 				} else if (
 					activity.kind === COMMAND_KIND.Valve &&
 					this.valveReportsObservedBeforeResponse.delete(response.id) &&
-					this.reader.read(TOPICS.valveStates)?.[activity.valve] === activity.target
+					this.reader.read(TOPICS.valveStates)?.[activity.valve] ===
+						activity.target
 				) {
 					this.pending.delete(response.id);
 					this.updateHistory(
@@ -421,8 +522,15 @@ export class TopicUIController implements UIController {
 						`Matching ${this.provider} valve report arrived before the accepted response`,
 					);
 				} else {
-					this.pending.set(response.id, { ...activity, status: COMMAND_STATUS.Accepted });
-					this.updateHistory(activity, COMMAND_STATUS.Accepted, response.message);
+					this.pending.set(response.id, {
+						...activity,
+						status: COMMAND_STATUS.Accepted,
+					});
+					this.updateHistory(
+						activity,
+						COMMAND_STATUS.Accepted,
+						response.message,
+					);
 				}
 			} else {
 				this.pending.delete(response.id);
@@ -462,7 +570,8 @@ export class TopicUIController implements UIController {
 		matches: (request: CommandActivity) => boolean,
 	): string | undefined {
 		for (const request of this.pending.values()) {
-			if (request.status !== COMMAND_STATUS.Accepted || !matches(request)) continue;
+			if (request.status !== COMMAND_STATUS.Accepted || !matches(request))
+				continue;
 			this.pending.delete(request.id);
 			this.updateHistory(
 				request,
@@ -497,6 +606,7 @@ export class TopicUIController implements UIController {
 		for (const listener of [...this.historyListeners]) listener(snapshot);
 	}
 
+	/** Notify activity. */
 	private notifyActivity(): void {
 		const snapshot = this.getCommandActivity();
 		for (const listener of [...this.activityListeners]) listener(snapshot);

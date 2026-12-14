@@ -12,13 +12,22 @@ interface EntryScreenProps {
 }
 
 /** Shared visual shell for operator entry and remote viewer sign-in. */
-export function EntryScreen({ context, eyebrow, title, description, footer, children }: EntryScreenProps) {
+export function EntryScreen({
+	context,
+	eyebrow,
+	title,
+	description,
+	footer,
+	children,
+}: EntryScreenProps) {
 	const titleId = useId();
 	return (
 		<main className={`entry-screen ${styles.page}`}>
 			<div className={styles.center}>
 				<div className={styles.brand}>
-					<span className={styles.brandMark} aria-hidden="true"><BrandMark /></span>
+					<span className={styles.brandMark} aria-hidden="true">
+						<BrandMark />
+					</span>
 					<div className={styles.brandText}>
 						<strong>NILE CONSOLE</strong>
 						<span>{context}</span>

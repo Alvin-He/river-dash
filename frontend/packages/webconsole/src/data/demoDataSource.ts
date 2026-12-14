@@ -21,6 +21,7 @@ const definitions = [
 	{ id: "vent_line_pressure", unit: "psi", baseline: 14.7, variation: 0.6 },
 ] as const;
 
+/** Creates history. */
 function createHistory(
 	baseline: number,
 	variation: number,
@@ -40,6 +41,7 @@ export function createDemoDataSource(): DashboardDataSource {
 	}
 	let snapshot: DemoSnapshot | undefined;
 
+	/** Returns snapshot. */
 	function getSnapshot(): DemoSnapshot {
 		if (!snapshot) {
 			// Initialize on first use (not on the login page). All channels share
@@ -73,6 +75,7 @@ export function createDemoDataSource(): DashboardDataSource {
 	const listeners = new Set<() => void>();
 	let timer: ReturnType<typeof setInterval> | undefined;
 
+	/** Publish next sample. */
 	function publishNextSample() {
 		const timestamp = Date.now();
 		const current = getSnapshot();
@@ -111,9 +114,11 @@ export function createDemoDataSource(): DashboardDataSource {
 
 	return {
 		getSnapshot,
+		/** Handles subscribe. */
 		subscribe(onChange) {
 			// Wrap callbacks so two subscriptions to the same callback are independent.
 			getSnapshot();
+			/** Handles listener. */
 			const listener = () => onChange();
 			listeners.add(listener);
 			if (timer === undefined)

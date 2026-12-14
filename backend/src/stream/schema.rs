@@ -89,8 +89,11 @@ pub mod timestamp_string {
 		let seconds = u64::try_from(nanos / 1_000_000_000)
 			.map_err(serde::de::Error::custom)?;
 		let duration = Duration::new(seconds, (nanos % 1_000_000_000) as u32);
-		UNIX_EPOCH.checked_add(duration).ok_or_else(||
-			serde::de::Error::custom("Unable to convert from epoch nanoseconds: Too big"))
+		UNIX_EPOCH.checked_add(duration).ok_or_else(|| {
+			serde::de::Error::custom(
+				"Unable to convert from epoch nanoseconds: Too big",
+			)
+		})
 	}
 }
 

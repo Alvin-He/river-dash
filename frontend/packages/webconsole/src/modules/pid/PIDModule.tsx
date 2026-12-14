@@ -5,6 +5,7 @@ import { DiagramPanel } from "./DiagramPanel";
 import styles from "./PIDModule.module.css";
 import { PID_THEME, type PidTheme_t } from "./pidTheme";
 
+/** Renders the PIDModule component. */
 export function PIDModule({
 	title = "P&ID",
 	isAffected = false,

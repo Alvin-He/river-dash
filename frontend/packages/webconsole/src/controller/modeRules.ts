@@ -1,4 +1,12 @@
-import { OPERATING_MODE, VALVE_STATE, VALVE_TARGET, type OperatingMode_t, type ValveId_t, type ValveStates, type ValveTarget_t } from "./topics";
+import {
+	OPERATING_MODE,
+	VALVE_STATE,
+	VALVE_TARGET,
+	type OperatingMode_t,
+	type ValveId_t,
+	type ValveStates,
+	type ValveTarget_t,
+} from "./topics";
 import { VALVES } from "./valves";
 
 /**
@@ -67,10 +75,18 @@ function requireValveStates(
 }
 
 /** Rules for leaving the *reported* current mode during a normal transition. */
-function exitRequirements(mode: OperatingMode_t, reports: ValveReport): string[] {
+function exitRequirements(
+	mode: OperatingMode_t,
+	reports: ValveReport,
+): string[] {
 	switch (mode) {
 		case OPERATING_MODE.OxFill:
-			return requireValveStates(reports, ALL_VALVES, VALVE_TARGET.Closed, "OX_FILL exit");
+			return requireValveStates(
+				reports,
+				ALL_VALVES,
+				VALVE_TARGET.Closed,
+				"OX_FILL exit",
+			);
 		case OPERATING_MODE.PressurizationFire:
 			return requireValveStates(
 				reports,
@@ -92,7 +108,12 @@ function entryRequirements(
 ): string[] {
 	switch (mode) {
 		case OPERATING_MODE.OxFill:
-			return requireValveStates(reports, ALL_VALVES, VALVE_TARGET.Closed, "OX_FILL entry");
+			return requireValveStates(
+				reports,
+				ALL_VALVES,
+				VALVE_TARGET.Closed,
+				"OX_FILL entry",
+			);
 		case OPERATING_MODE.PressurizationFire:
 			return [
 				...requireValveStates(
@@ -149,7 +170,8 @@ export function evaluateModeTransition(
 	requestedMode: OperatingMode_t,
 	valveReports: ValveReport,
 ): ModeTransitionAssessment {
-	if (requestedMode === OPERATING_MODE.Safe) return { eligible: true, reasons: [] };
+	if (requestedMode === OPERATING_MODE.Safe)
+		return { eligible: true, reasons: [] };
 
 	if (reportedMode === null) {
 		return {

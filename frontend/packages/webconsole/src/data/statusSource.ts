@@ -5,9 +5,24 @@ import {
 	type RemoteTopicSample,
 	type RemoteTopicState,
 } from "@river-dash/global-data-source";
-import { DataTypes, TopicOpenMode } from "@river-dash/global-data-source/literals";
-import { messageString, parseBackendLog, type BackendLog } from "./nileMessages";
-import { STREAM_ALIVE_TOPIC, COMMAND_ALIVE_TOPIC, STREAM_ADDRESS_TOPIC, COMMAND_ADDRESS_TOPIC, LOG_TOPIC, connectionReportSample, parseConnectionReport } from "./standConnectionTopics";
+import {
+	DataTypes,
+	TopicOpenMode,
+} from "@river-dash/global-data-source/literals";
+import {
+	messageString,
+	parseBackendLog,
+	type BackendLog,
+} from "./nileMessages";
+import {
+	STREAM_ALIVE_TOPIC,
+	COMMAND_ALIVE_TOPIC,
+	STREAM_ADDRESS_TOPIC,
+	COMMAND_ADDRESS_TOPIC,
+	LOG_TOPIC,
+	connectionReportSample,
+	parseConnectionReport,
+} from "./standConnectionTopics";
 
 export interface StatusSnapshot {
 	readonly streamAddress?: string;
@@ -22,6 +37,7 @@ interface StatusTopicReader {
 	subscribe(refresh: () => void, disconnect: () => void): () => void;
 }
 
+/** Creates status source. */
 export function createStatusSource(reader: StatusTopicReader) {
 	let snapshot: StatusSnapshot = {};
 	let logSample: RemoteTopicSample | undefined;
@@ -31,30 +47,42 @@ export function createStatusSource(reader: StatusTopicReader) {
 	let commandSample: RemoteTopicSample | undefined;
 	const listeners = new Set<() => void>();
 
+	/** Handles publish. */
 	function publish(next: StatusSnapshot) {
-		if (next.streamConnected === snapshot.streamConnected &&
+		if (
+			next.streamConnected === snapshot.streamConnected &&
 			next.commandConnected === snapshot.commandConnected &&
 			next.streamAddress === snapshot.streamAddress &&
 			next.commandAddress === snapshot.commandAddress &&
-			next.latestLog === snapshot.latestLog) return;
+			next.latestLog === snapshot.latestLog
+		)
+			return;
 		snapshot = next;
 		for (const listener of listeners) listener();
 	}
 
+	/** Handles connection sample. */
 	function connectionSample(name: string): RemoteTopicSample | undefined {
 		return connectionReportSample(reader.read(name));
 	}
 
+	/** Handles address sample. */
 	function addressSample(name: string): RemoteTopicSample | undefined {
 		const topic = reader.read(name);
-		return topic?.info.mode === TopicOpenMode.ReadWriteMany && topic.info.type === DataTypes.Message
-			? topic.sample : undefined;
+		return topic?.info.mode === TopicOpenMode.ReadWriteMany &&
+			topic.info.type === DataTypes.Message
+			? topic.sample
+			: undefined;
 	}
 
+	/** Refreshes the current data. */
 	function refresh() {
 		const log = reader.read(LOG_TOPIC);
-		const nextLog = log?.info.type === DataTypes.Message && log.info.mode === TopicOpenMode.ReadWriteMany
-			? log.sample : undefined;
+		const nextLog =
+			log?.info.type === DataTypes.Message &&
+			log.info.mode === TopicOpenMode.ReadWriteMany
+				? log.sample
+				: undefined;
 		const nextStreamAddress = addressSample(STREAM_ADDRESS_TOPIC);
 		const nextCommandAddress = addressSample(COMMAND_ADDRESS_TOPIC);
 		const nextStream = connectionSample(STREAM_ALIVE_TOPIC);
@@ -69,23 +97,36 @@ export function createStatusSource(reader: StatusTopicReader) {
 		}
 		if (nextStreamAddress !== streamAddressSample) {
 			streamAddressSample = nextStreamAddress;
-			next = { ...next, streamAddress: messageString(streamAddressSample?.data) || undefined };
+			next = {
+				...next,
+				streamAddress: messageString(streamAddressSample?.data) || undefined,
+			};
 		}
 		if (nextCommandAddress !== commandAddressSample) {
 			commandAddressSample = nextCommandAddress;
-			next = { ...next, commandAddress: messageString(commandAddressSample?.data) || undefined };
+			next = {
+				...next,
+				commandAddress: messageString(commandAddressSample?.data) || undefined,
+			};
 		}
 		if (nextStream !== streamSample) {
 			streamSample = nextStream;
-			next = { ...next, streamConnected: parseConnectionReport(streamSample?.data) };
+			next = {
+				...next,
+				streamConnected: parseConnectionReport(streamSample?.data),
+			};
 		}
 		if (nextCommand !== commandSample) {
 			commandSample = nextCommand;
-			next = { ...next, commandConnected: parseConnectionReport(commandSample?.data) };
+			next = {
+				...next,
+				commandConnected: parseConnectionReport(commandSample?.data),
+			};
 		}
 		publish(next);
 	}
 
+	/** Handles disconnect. */
 	function disconnect() {
 		// Keep sample identities so cached reports cannot restore connectivity.
 		// Retain the last received error even after the stream disconnects.
@@ -95,10 +136,14 @@ export function createStatusSource(reader: StatusTopicReader) {
 	const dispose = reader.subscribe(refresh, disconnect);
 	refresh();
 	return {
+		/** Returns snapshot. */
 		getSnapshot: () => snapshot,
+		/** Handles subscribe. */
 		subscribe(listener: () => void) {
 			listeners.add(listener);
-			return () => { listeners.delete(listener); };
+			return () => {
+				listeners.delete(listener);
+			};
 		},
 		dispose,
 	};
@@ -106,7 +151,9 @@ export function createStatusSource(reader: StatusTopicReader) {
 
 // The source remains subscribed while the status bar is hidden.
 export const statusSource = createStatusSource({
+	/** Handles read. */
 	read: (name) => GDT.get_remote_topic(name),
+	/** Handles subscribe. */
 	subscribe(refresh, disconnect) {
 		GDT.addEventListener(REMOTE_TOPIC_CHANGED, refresh);
 		GDT.addEventListener(REMOTE_STREAM_DISCONNECTED, disconnect);

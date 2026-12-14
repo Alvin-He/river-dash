@@ -1,8 +1,16 @@
-import { CHANNEL_VALUE_KIND, DATA_ORIGIN, channelDisplayName, type DataSnapshot } from "../../data/types";
+import {
+	CHANNEL_VALUE_KIND,
+	DATA_ORIGIN,
+	channelDisplayName,
+	type DataSnapshot,
+} from "../../data/types";
 import type { TelemetryReading } from "./types";
 
 /** Age of the last accepted receipt, without freshness thresholds or colors. */
-export function formatReceiptAge(receivedAtMs: number | undefined, now: number): string {
+export function formatReceiptAge(
+	receivedAtMs: number | undefined,
+	now: number,
+): string {
 	if (receivedAtMs === undefined || !Number.isFinite(receivedAtMs)) return "—";
 	const seconds = Math.max(0, Math.floor((now - receivedAtMs) / 1000));
 	return `${seconds}s`;
@@ -27,7 +35,9 @@ export function toTelemetryReadings(
 				: typeof value === "number" && snapshot.origin === DATA_ORIGIN.Demo
 					? value.toFixed(1)
 					: String(value);
-		const receivedAtMs = sample?.receivedAtMs ?? (snapshot.origin === DATA_ORIGIN.Demo ? sample?.timestamp : undefined);
+		const receivedAtMs =
+			sample?.receivedAtMs ??
+			(snapshot.origin === DATA_ORIGIN.Demo ? sample?.timestamp : undefined);
 		return {
 			name: channelDisplayName(channel.id),
 			value: channel.unit ? `${text} ${channel.unit}` : text,

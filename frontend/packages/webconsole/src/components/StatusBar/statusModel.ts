@@ -13,12 +13,17 @@ export function standConnection(
 	return undefined;
 }
 
+/** Handles pending summary. */
 export function pendingSummary(
 	pending: PendingSnapshot,
 	provider: DashboardProviderKind_t,
 ): string {
-	const origin = provider === DASHBOARD_PROVIDER_KIND.Demo ? "Simulation" : "Live";
-	if (pending.commands.length === 0) return pending.available ? "None observed" : `Unavailable (${origin.toLowerCase()})`;
+	const origin =
+		provider === DASHBOARD_PROVIDER_KIND.Demo ? "Simulation" : "Live";
+	if (pending.commands.length === 0)
+		return pending.available
+			? "None observed"
+			: `Unavailable (${origin.toLowerCase()})`;
 	const summary = `${pending.commands.length} · ${pending.commands.map((command) => command.label).join(", ")}`;
 	return !pending.available
 		? `${summary} · ${origin} updates unavailable`
