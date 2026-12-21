@@ -1,3 +1,4 @@
+import "temporal-polyfill/global";
 import { err, ok, Result } from "neverthrow";
 import "./topic.ts";
 import { TopicRead, TopicRW, type TopicAny } from "./topic.ts";
@@ -8,13 +9,14 @@ import {
 	TransportWebsocket,
 	type Transport,
 } from "./network_stream.ts";
-import type {
-	NetworkDeDeclare,
-	NetworkDeUpdate,
-	NetworkSerDeclare,
-	NetworkSerUpdate,
+import {
+	network_deserialize_any_declare,
+	type NetworkDeDeclare,
+	type NetworkDeUpdate,
+	type NetworkSerDeclare,
+	type NetworkSerUpdate,
 } from "./network_serialize.ts";
-import { network_deserialize_any_declare, type Any } from "./types/types.ts";
+import { type Any } from "./types/typed_data.ts";
 import {
 	Topic_ds,
 	Topic_us,
@@ -25,6 +27,7 @@ import {
 } from "./network_schema.ts";
 import type { TopicOpenMode_t, DataTypes_t } from "./literals.ts";
 import { NetworkStreamMessageType, TopicOpenMode } from "./literals.ts";
+import { Temporal } from "temporal-polyfill";
 
 /**
  * Information describing a topic.

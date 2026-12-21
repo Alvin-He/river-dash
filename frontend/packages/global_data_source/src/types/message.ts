@@ -1,14 +1,16 @@
-import { Result, ok } from "neverthrow";
+import { Result, err, ok } from "neverthrow";
 import { type DataTypes_t, DataTypes } from "../literals.ts";
 import { zod_parse, Message_us, type Message_dt } from "../network_schema.ts";
-import type {
-	NetworkSerUpdate,
-	NetworkDeUpdate,
-	NetworkSerDeclare,
-	NetworkDeDeclare,
+import {
+	type NetworkSerUpdate,
+	type NetworkDeUpdate,
+	type NetworkSerDeclare,
+	type NetworkDeDeclare,
+	RegisterDeclareDeserializer,
 } from "../network_serialize.ts";
-import type { TypedData } from "./typed_data.ts";
 import type { NumberSized } from "./numerics.ts";
+import type { AliasLevel } from "../alias/alias.ts";
+import type { Any, TypedData } from "./typed_data.ts";
 
 /**
  * A String Message. This can be used to represent any textual data or JSON.
@@ -26,6 +28,7 @@ import type { NumberSized } from "./numerics.ts";
  * let empty_msg = new Message();
  * ```
  */
+@RegisterDeclareDeserializer(DataTypes.Message)
 export class Message
 	implements TypedData, NetworkSerUpdate, NetworkDeUpdate, NetworkSerDeclare
 {
@@ -93,6 +96,10 @@ export class Message
 
 	public into_string(): string | undefined {
 		return this.get();
+	}
+
+	resolve(_level: AliasLevel): Result<Any, string> {
+		return err("Primitive, unable to resolve further");
 	}
 }
 Message satisfies NetworkDeDeclare<Message>;

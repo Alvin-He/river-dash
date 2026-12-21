@@ -8,9 +8,9 @@
 		// Environment Settings
 		// See also https://aka.ms/tsconfig/module
 		"module": "nodenext",
-		"target": "esnext",
+		"target": "es2023",
 
-		"lib": ["DOM", "esnext"],
+		"lib": ["DOM", "es2023"],
 
 		// Other Outputs
 		"sourceMap": true,
@@ -37,6 +37,16 @@
 		"noUncheckedSideEffectImports": true,
 		"moduleDetection": "force",
 		"skipLibCheck": true,
-		"rewriteRelativeImportExtensions": true
-	}
+		"rewriteRelativeImportExtensions": true,
+		
+		"experimentalDecorators": false,
+
+	},
+	"include": ["src"],
+	"exclude": [
+		"src/**/*.test.ts",
+		"src/**/*.test.tsx",
+		"src/**/*.spec.ts",
+		"src/**/*.spec.tsx"
+	]
 }

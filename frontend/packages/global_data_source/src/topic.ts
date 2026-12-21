@@ -1,5 +1,6 @@
 import "temporal-polyfill/global";
-import type { Any } from "./types/types.ts";
+import type { Any } from "./types/typed_data.ts";
+import { Temporal } from "temporal-polyfill";
 
 //
 // Interface Declarations

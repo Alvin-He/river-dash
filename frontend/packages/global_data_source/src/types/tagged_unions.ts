@@ -1,20 +1,41 @@
 import { err, ok, type Result } from "neverthrow";
 import { type DataTypes_t, DataTypes } from "../literals.js";
-import { type TaggedUnion_ut, zod_parse, TaggedUnion_us, type Enum_dt, Enum_ds, type ADT_dt, ADT_ds, type ADT_ut, ADT_us } from "../network_schema.ts";
-import type { NetworkSerUpdate, NetworkDeUpdate, NetworkSerDeclare, NetworkDeDeclare } from "../network_serialize.ts";
-import { type Any, network_deserialize_any_declare, NumberSized } from "./types.ts";
-import type { TypedData } from "./typed_data.ts";
-
+import {
+	type TaggedUnion_ut,
+	zod_parse,
+	TaggedUnion_us,
+	type Enum_dt,
+	Enum_ds,
+	type ADT_dt,
+	ADT_ds,
+	type ADT_ut,
+	ADT_us,
+} from "../network_schema.ts";
+import {
+	type NetworkSerUpdate,
+	type NetworkDeUpdate,
+	type NetworkSerDeclare,
+	type NetworkDeDeclare,
+	network_deserialize_any_declare,
+	RegisterDeclareDeserializer,
+} from "../network_serialize.ts";
+import { Message } from "./message.ts";
+import { NumberSized } from "./numerics.ts";
+import { type TypedData, type Any } from "./typed_data.ts";
+import { IdentType, type AliasLevel } from "../alias/alias.ts";
 
 /**
  * An TaggedUnion. (aka ADT)
  */
 export abstract class TaggedUnion<T, TIdent>
-	implements TypedData, NetworkSerUpdate, NetworkDeUpdate
+	implements TypedData, NetworkSerUpdate, NetworkDeUpdate, NetworkSerDeclare
 {
 	declare protected m_variants: Map<number, TUVariant<T, TIdent>>;
 	declare protected m_active: TUVariant<T, TIdent> | undefined;
 	declare public abstract TYPE: DataTypes_t;
+
+	public abstract resolve(level: AliasLevel): Result<Any, string>;
+	public abstract network_serialize_declare(): object;
 
 	/**
 	 * Create a new tagged union
@@ -166,6 +187,7 @@ export interface TUVariant<T, TIdent> {
  *  enum.set_active(1);
  * ```
  */
+@RegisterDeclareDeserializer(DataTypes.Enum)
 export class Enum extends TaggedUnion<void, void> implements NetworkSerDeclare {
 	public static readonly TYPE: DataTypes_t = DataTypes.Enum;
 	public readonly TYPE: DataTypes_t = Enum.TYPE;
@@ -194,6 +216,24 @@ export class Enum extends TaggedUnion<void, void> implements NetworkSerDeclare {
 			return new_e;
 		});
 	}
+
+	resolve(level: AliasLevel): Result<Any, string> {
+		let value = undefined;
+		if (level.ident_type == IdentType.index) {
+			value = this.get_variant(level.ident as number);
+		} else {
+			const name = level.ident as string;
+			for (const v of this.get_variants()) {
+				if (v.name === name) {
+					value = v;
+					break;
+				}
+			}
+		}
+
+		if (!value) return err("Not Found");
+		else return ok(new Message(value.name));
+	}
 }
 Enum satisfies NetworkDeDeclare<Enum>;
 
@@ -213,6 +253,7 @@ Enum satisfies NetworkDeDeclare<Enum>;
  *	adt.set_active(1);
  * ```
  */
+@RegisterDeclareDeserializer(DataTypes.ADT)
 export class ADT
 	extends TaggedUnion<Any, DataTypes_t>
 	implements NetworkSerDeclare
@@ -276,6 +317,24 @@ export class ADT
 					return this.m_active.value.network_deserialize_update(t.value);
 				else return ok();
 			});
+	}
+
+	resolve(level: AliasLevel): Result<Any, string> {
+		let value = undefined;
+		if (level.ident_type == IdentType.index) {
+			value = this.get_variant(level.ident as number);
+		} else {
+			const name = level.ident as string;
+			for (const v of this.get_variants()) {
+				if (v.name === name) {
+					value = v;
+					break;
+				}
+			}
+		}
+
+		if (!value) return err("Not Found");
+		else return ok(value.value);
 	}
 }
 ADT satisfies NetworkDeDeclare<ADT>;

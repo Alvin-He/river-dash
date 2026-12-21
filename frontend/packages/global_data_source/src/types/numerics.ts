@@ -11,13 +11,15 @@ import {
 	NumberDecimal_us,
 	type NumberDecimal_ut,
 } from "../network_schema.ts";
-import type {
-	NetworkSerDeclare,
-	NetworkDeUpdate,
-	NetworkSerUpdate,
-	NetworkDeDeclare,
+import {
+	type NetworkSerDeclare,
+	type NetworkDeUpdate,
+	type NetworkSerUpdate,
+	type NetworkDeDeclare,
+	RegisterDeclareDeserializer,
 } from "../network_serialize.ts";
-import type { TypedData } from "./typed_data.ts";
+import type { AliasLevel } from "../alias/alias.ts";
+import type { Any, TypedData  } from "./typed_data.ts";
 
 /**
  * Errors thrown by numeric types
@@ -35,7 +37,7 @@ export type NumericError_t = (typeof NumericError)[keyof typeof NumericError];
  */
 export type NumberInteger = NumberNorInteger | NumberBigInteger;
 
-export class NumberNumeric {}
+export type NumberNumeric = NumberDecimal | NumberInteger;
 
 /**
  * A number with an upper and lower bound
@@ -43,7 +45,7 @@ export class NumberNumeric {}
  * `Repr` can be either number or bigint
  */
 export abstract class NumberSized<Repr extends number | bigint>
-	implements TypedData, NetworkSerDeclare
+	implements TypedData, NetworkSerDeclare, NetworkSerUpdate
 {
 	declare private m_n: Repr;
 	declare protected readonly m_max: Repr;
@@ -56,13 +58,6 @@ export abstract class NumberSized<Repr extends number | bigint>
 		this.m_n = init;
 		this.m_max = max;
 		this.m_min = min;
-	}
-
-	into_numeric(): NumberSized<number | bigint> | undefined {
-		return this;
-	}
-	into_string(): string | undefined {
-		return this.get().toString();
 	}
 
 	/**
@@ -90,6 +85,22 @@ export abstract class NumberSized<Repr extends number | bigint>
 	/** Handles network serialize declare. */
 	public network_serialize_declare(): object {
 		return {} satisfies Message_dt;
+	}
+
+	public abstract network_deserialize_update(
+		data: object,
+	): Result<void, string>;
+	public abstract network_serialize_update(): object;
+
+	into_numeric(): NumberSized<number | bigint> | undefined {
+		return this;
+	}
+	into_string(): string | undefined {
+		return this.get().toString();
+	}
+
+	resolve(_level: AliasLevel): Result<Any, string> {
+		return err("Primitive, unable to resolve further");
 	}
 }
 
@@ -190,6 +201,7 @@ export class NumberDecimal
  * let i32 = I32.from(number);
  * ```
  */
+@RegisterDeclareDeserializer(DataTypes.I32)
 export class I32 extends NumberNorInteger {
 	public static readonly TYPE: DataTypes_t = DataTypes.I32;
 	public static readonly MAX: number = 2 ** 31 - 1;
@@ -223,6 +235,7 @@ I32 satisfies From<number, I32>;
  * let i16 = I16.from(number);
  * ```
  */
+@RegisterDeclareDeserializer(DataTypes.I16)
 export class I16 extends NumberNorInteger {
 	public static readonly TYPE: DataTypes_t = DataTypes.I16;
 	public static readonly MAX: number = 2 ** 15 - 1;
@@ -256,6 +269,7 @@ I16 satisfies From<number, I16>;
  * let i64 = I64.from(bigint);
  * ```
  */
+@RegisterDeclareDeserializer(DataTypes.I64)
 export class I64 extends NumberBigInteger {
 	public static readonly TYPE: DataTypes_t = DataTypes.I64;
 	public static readonly MAX: bigint = 2n ** 63n - 1n;
@@ -289,6 +303,7 @@ I64 satisfies From<bigint, I64>;
  * let u16 = U16.from(number);
  * ```
  */
+@RegisterDeclareDeserializer(DataTypes.U16)
 export class U16 extends NumberNorInteger {
 	public static readonly TYPE: DataTypes_t = DataTypes.U16;
 	public static readonly MAX: number = 2 ** 16 - 1;
@@ -322,6 +337,7 @@ U16 satisfies From<number, U16>;
  * let u32 = U32.from(number);
  * ```
  */
+@RegisterDeclareDeserializer(DataTypes.U32)
 export class U32 extends NumberNorInteger {
 	public static readonly TYPE: DataTypes_t = DataTypes.U32;
 	public static readonly MAX: number = 2 ** 32 - 1;
@@ -355,6 +371,7 @@ U32 satisfies From<number, U32>;
  * let u64 = U64.from(bigint);
  * ```
  */
+@RegisterDeclareDeserializer(DataTypes.U64)
 export class U64 extends NumberBigInteger {
 	public static readonly TYPE: DataTypes_t = DataTypes.U64;
 	public static readonly MAX: bigint = 2n ** 64n - 1n;
@@ -388,6 +405,7 @@ U64 satisfies From<bigint, U64>;
  * let f32 = F32.from(number);
  * ```
  */
+@RegisterDeclareDeserializer(DataTypes.F32)
 export class F32 extends NumberDecimal {
 	public static readonly TYPE: DataTypes_t = DataTypes.F32;
 	public static readonly MAX: number = Math.fround((2 - 2 ** -23) * 2 ** 127);
@@ -428,6 +446,7 @@ F32 satisfies From<number, F32>;
  * let f64 = F64.from(number);
  * ```
  */
+@RegisterDeclareDeserializer(DataTypes.F64)
 export class F64 extends NumberDecimal {
 	public static readonly TYPE: DataTypes_t = DataTypes.F64;
 	// JS number is IEEE 754 binary64

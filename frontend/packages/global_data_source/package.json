@@ -7,7 +7,7 @@
 	"exports": {
 		".": "./dist/global_data_table.js",
 		"./global_data_table": "./dist/global_data_table.js",
-		"./types": "./dist/types.js",
+		"./types": "./dist/types/types.js",
 		"./topic": "./dist/topic.js",
 		"./topic_subscription": "./dist/topic_subscription.js",
 		"./literals": "./dist/literals.js",
@@ -28,7 +28,9 @@
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {
+		"@babel/plugin-proposal-decorators": "^8.1.7",
 		"@eslint/js": "^10.0.1",
+		"@rolldown/plugin-babel": "^0.3.2",
 		"dotenv": "^18.0.5",
 		"eslint": "^10.10.0",
 		"globals": "^17.12.0",

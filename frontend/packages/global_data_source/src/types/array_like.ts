@@ -1,9 +1,26 @@
 import { err, type Result, ok } from "neverthrow";
 import { type DataTypes_t, DataTypes } from "../literals.js";
-import { type Group_d, zod_parse, Group_ds, type Group_ut, Group_us } from "../network_schema.ts";
-import type { NetworkSerDeclare, NetworkSerUpdate, NetworkDeUpdate, NetworkDeDeclare } from "../network_serialize.ts";
-import { type Any, network_deserialize_any_declare, NumberSized } from "./types.ts";
-import type { TypedData } from "./typed_data.ts";
+import {
+	type Group_d,
+	zod_parse,
+	Group_ds,
+	type Group_ut,
+	Group_us,
+} from "../network_schema.ts";
+import {
+	type NetworkSerDeclare,
+	type NetworkSerUpdate,
+	type NetworkDeUpdate,
+	type NetworkDeDeclare,
+	network_deserialize_any_declare,
+	RegisterDeclareDeserializer,
+} from "../network_serialize.ts";
+import { NumberSized } from "./numerics.ts";
+import {
+	type TypedData,
+	type Any,
+} from "./typed_data.ts";
+import { IdentType, type AliasLevel } from "../alias/alias.ts";
 
 /**
  * A group of data types. This is a list of data types that is grouped together.
@@ -20,6 +37,7 @@ import type { TypedData } from "./typed_data.ts";
  * ;
  * ```
  */
+@RegisterDeclareDeserializer(DataTypes.Group)
 export class Group
 	extends Array<ValueNamed<Any>>
 	implements TypedData, NetworkSerDeclare, NetworkSerUpdate, NetworkDeUpdate
@@ -117,12 +135,29 @@ export class Group
 		});
 	}
 
-	
 	into_numeric(): NumberSized<number | bigint> | undefined {
 		return undefined;
 	}
 	into_string(): string | undefined {
 		return undefined;
+	}
+
+	resolve(level: AliasLevel): Result<Any, string> {
+		let value = undefined;
+		if (level.ident_type == IdentType.index)
+			value = this[level.ident as number];
+		else {
+			const name = level.ident as string;
+			for (const i of this) {
+				if (i.name === name) {
+					value = i;
+					break;
+				}
+			}
+		}
+
+		if (!value) return err("Not Found");
+		else return ok(value.value);
 	}
 }
 Group satisfies NetworkDeDeclare<Group>;
@@ -151,6 +186,7 @@ export interface ValueNamed<Data extends Any> {
  * ;
  * ```
  */
+@RegisterDeclareDeserializer(DataTypes.Record)
 export class Record extends Group {
 	public static override readonly TYPE: DataTypes_t = DataTypes.Record;
 }
