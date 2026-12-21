@@ -17,7 +17,7 @@ import type {
 	NetworkSerUpdate,
 	NetworkDeDeclare,
 } from "../network_serialize.ts";
-import { TypedData } from "./typed_data.ts";
+import type { TypedData } from "./typed_data.ts";
 
 /**
  * Errors thrown by numeric types
@@ -43,15 +43,16 @@ export class NumberNumeric {}
  * `Repr` can be either number or bigint
  */
 export abstract class NumberSized<Repr extends number | bigint>
-	extends TypedData
-	implements NetworkSerDeclare
+	implements TypedData, NetworkSerDeclare
 {
 	declare private m_n: Repr;
 	declare protected readonly m_max: Repr;
 	declare protected readonly m_min: Repr;
+	public TYPE: DataTypes_t;
+
 	/** Initializes the instance. */
 	protected constructor(type: DataTypes_t, init: Repr, max: Repr, min: Repr) {
-		super(type);
+		this.TYPE = type;
 		this.m_n = init;
 		this.m_max = max;
 		this.m_min = min;

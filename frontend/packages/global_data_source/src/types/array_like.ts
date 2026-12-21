@@ -2,7 +2,8 @@ import { err, type Result, ok } from "neverthrow";
 import { type DataTypes_t, DataTypes } from "../literals.js";
 import { type Group_d, zod_parse, Group_ds, type Group_ut, Group_us } from "../network_schema.ts";
 import type { NetworkSerDeclare, NetworkSerUpdate, NetworkDeUpdate, NetworkDeDeclare } from "../network_serialize.ts";
-import { type Any, network_deserialize_any_declare } from "./types.ts";
+import { type Any, network_deserialize_any_declare, NumberSized } from "./types.ts";
+import type { TypedData } from "./typed_data.ts";
 
 /**
  * A group of data types. This is a list of data types that is grouped together.
@@ -21,9 +22,10 @@ import { type Any, network_deserialize_any_declare } from "./types.ts";
  */
 export class Group
 	extends Array<ValueNamed<Any>>
-	implements NetworkSerDeclare, NetworkSerUpdate, NetworkDeUpdate
+	implements TypedData, NetworkSerDeclare, NetworkSerUpdate, NetworkDeUpdate
 {
 	public static readonly TYPE: DataTypes_t = DataTypes.Group;
+	public TYPE: DataTypes_t = Group.TYPE;
 
 	/**
 	 * Create a new Group
@@ -113,6 +115,14 @@ export class Group
 
 			return ok();
 		});
+	}
+
+	
+	into_numeric(): NumberSized<number | bigint> | undefined {
+		return undefined;
+	}
+	into_string(): string | undefined {
+		return undefined;
 	}
 }
 Group satisfies NetworkDeDeclare<Group>;

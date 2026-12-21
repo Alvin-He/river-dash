@@ -1,7 +1,14 @@
 import { Result, ok } from "neverthrow";
 import { type DataTypes_t, DataTypes } from "../literals.ts";
 import { zod_parse, Message_us, type Message_dt } from "../network_schema.ts";
-import type { NetworkSerUpdate, NetworkDeUpdate, NetworkSerDeclare, NetworkDeDeclare } from "../network_serialize.ts";
+import type {
+	NetworkSerUpdate,
+	NetworkDeUpdate,
+	NetworkSerDeclare,
+	NetworkDeDeclare,
+} from "../network_serialize.ts";
+import type { TypedData } from "./typed_data.ts";
+import type { NumberSized } from "./numerics.ts";
 
 /**
  * A String Message. This can be used to represent any textual data or JSON.
@@ -20,10 +27,10 @@ import type { NetworkSerUpdate, NetworkDeUpdate, NetworkSerDeclare, NetworkDeDec
  * ```
  */
 export class Message
-	implements NetworkSerUpdate, NetworkDeUpdate, NetworkSerDeclare
+	implements TypedData, NetworkSerUpdate, NetworkDeUpdate, NetworkSerDeclare
 {
 	public static readonly TYPE: DataTypes_t = DataTypes.Message;
-
+	public TYPE = Message.TYPE;
 	declare private m_value: string;
 
 	/**
@@ -78,6 +85,14 @@ export class Message
 		_data: object,
 	): Result<Message, string> {
 		return ok(new Message());
+	}
+
+	public into_numeric(): NumberSized<number | bigint> | undefined {
+		return undefined;
+	}
+
+	public into_string(): string | undefined {
+		return this.get();
 	}
 }
 Message satisfies NetworkDeDeclare<Message>;

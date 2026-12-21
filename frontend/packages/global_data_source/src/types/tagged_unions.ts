@@ -2,17 +2,19 @@ import { err, ok, type Result } from "neverthrow";
 import { type DataTypes_t, DataTypes } from "../literals.js";
 import { type TaggedUnion_ut, zod_parse, TaggedUnion_us, type Enum_dt, Enum_ds, type ADT_dt, ADT_ds, type ADT_ut, ADT_us } from "../network_schema.ts";
 import type { NetworkSerUpdate, NetworkDeUpdate, NetworkSerDeclare, NetworkDeDeclare } from "../network_serialize.ts";
-import { type Any, network_deserialize_any_declare } from "./types.ts";
+import { type Any, network_deserialize_any_declare, NumberSized } from "./types.ts";
+import type { TypedData } from "./typed_data.ts";
 
 
 /**
  * An TaggedUnion. (aka ADT)
  */
-export class TaggedUnion<T, TIdent>
-	implements NetworkSerUpdate, NetworkDeUpdate
+export abstract class TaggedUnion<T, TIdent>
+	implements TypedData, NetworkSerUpdate, NetworkDeUpdate
 {
 	declare protected m_variants: Map<number, TUVariant<T, TIdent>>;
 	declare protected m_active: TUVariant<T, TIdent> | undefined;
+	declare public abstract TYPE: DataTypes_t;
 
 	/**
 	 * Create a new tagged union
@@ -126,6 +128,13 @@ export class TaggedUnion<T, TIdent>
 			}
 		});
 	}
+
+	into_numeric(): NumberSized<number | bigint> | undefined {
+		return undefined;
+	}
+	into_string(): string | undefined {
+		return this.get_active()?.name ?? "";
+	}
 }
 
 /**
@@ -159,6 +168,7 @@ export interface TUVariant<T, TIdent> {
  */
 export class Enum extends TaggedUnion<void, void> implements NetworkSerDeclare {
 	public static readonly TYPE: DataTypes_t = DataTypes.Enum;
+	public readonly TYPE: DataTypes_t = Enum.TYPE;
 	/** Handles network serialize declare. */
 	public network_serialize_declare(): object {
 		const enum_dec: Enum_dt = { variants: [] };
@@ -208,6 +218,7 @@ export class ADT
 	implements NetworkSerDeclare
 {
 	public static readonly TYPE: DataTypes_t = DataTypes.ADT;
+	public readonly TYPE: DataTypes_t = ADT.TYPE;
 
 	/** Handles network serialize declare. */
 	public network_serialize_declare(): object {
