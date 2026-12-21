@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { EventTopicUpdate, TopicRead, TopicRW, TopicWrite } from "../topic.ts";
-import { F32 } from "../types.ts";
+import { F32 } from "../types/types.ts";
 
 describe(TopicRW, () => {
 	let t1 = Temporal.Now.instant();

@@ -13,7 +13,7 @@ import {
 	U16,
 	U32,
 	U64,
-} from "../types.ts";
+} from "../types/types.ts";
 
 describe.for([
 	{ name: DataTypes.I16, type: I16, min: -32768, max: 32767 },

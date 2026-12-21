@@ -1,7 +1,7 @@
 import "./topic.ts";
 import "./global_data_table.ts";
 import { GDT } from "./global_data_table.ts";
-import * as RiverDashTypes from "./types.ts";
+import * as RiverDashTypes from "./types/types.ts";
 import { TopicOpenMode } from "./literals.ts";
 
 /** Exercises reading and writing GDT values during local development. */

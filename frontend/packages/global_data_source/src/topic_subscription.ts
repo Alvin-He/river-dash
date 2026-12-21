@@ -9,7 +9,7 @@ import {
 } from "./global_data_table.ts";
 import { EventTopicUpdate, type TopicRead } from "./topic.ts";
 import { TopicOpenMode } from "./literals.ts";
-import type { Any } from "./types.ts";
+import type { Any } from "./types/types.ts";
 import type { Transport } from "./network_stream.ts";
 
 /** State of a named topic while it is being discovered and subscribed to. */

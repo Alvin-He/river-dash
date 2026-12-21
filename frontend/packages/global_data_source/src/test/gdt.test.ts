@@ -9,7 +9,7 @@ import { NetworkTopicStream, TransportNothing } from "../network_stream.ts";
 import { err } from "neverthrow";
 import { TopicOpenMode, DataTypes } from "../literals.ts";
 import type { TopicRW } from "../topic.ts";
-import { I32, U32 } from "../types.ts";
+import { I32, U32 } from "../types/types.ts";
 
 describe(GlobalDataTable, () => {
 	const gdt = new GlobalDataTable(

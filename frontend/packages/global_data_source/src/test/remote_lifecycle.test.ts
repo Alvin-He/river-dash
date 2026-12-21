@@ -3,7 +3,7 @@ import { err, ok, type Result } from "neverthrow";
 import { GlobalDataTable, Errors } from "../global_data_table.ts";
 import { NetworkTopicStream, type Transport } from "../network_stream.ts";
 import { TopicOpenMode, DataTypes } from "../literals.ts";
-import { F32 } from "../types.ts";
+import { F32 } from "../types/types.ts";
 import {
 	subscribeToGdtTopic,
 	subscribeToGdtTopicCatalog,

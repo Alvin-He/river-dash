@@ -13,7 +13,7 @@ import {
 	U16,
 	U32,
 	U64,
-} from "../types.ts";
+} from "../types/types.ts";
 import {
 	EventTopicDeclared,
 	EventTopicInitialized,

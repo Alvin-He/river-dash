@@ -14,7 +14,7 @@ import type {
 	NetworkSerDeclare,
 	NetworkSerUpdate,
 } from "./network_serialize.ts";
-import { network_deserialize_any_declare, type Any } from "./types.ts";
+import { network_deserialize_any_declare, type Any } from "./types/types.ts";
 import {
 	Topic_ds,
 	Topic_us,

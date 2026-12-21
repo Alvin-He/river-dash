@@ -9,7 +9,7 @@ import {
 	type Transport,
 } from "../network_stream.ts";
 import { TopicOpenMode, DataTypes } from "../literals.ts";
-import { F32 } from "../types.ts";
+import { F32 } from "../types/types.ts";
 import {
 	getGdtTopicCatalog,
 	subscribeToGdtTopic,
