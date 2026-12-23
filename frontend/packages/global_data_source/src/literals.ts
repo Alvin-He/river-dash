@@ -1,15 +1,4 @@
 /**
- * Modes a topic can be opened under
- */
-export const TopicOpenMode = {
-	Read: "R",
-	ReadWrite: "RW",
-	ReadWriteMany: "RWM",
-} as const;
-export type TopicOpenMode_t =
-	(typeof TopicOpenMode)[keyof typeof TopicOpenMode];
-
-/**
  * Available underlying data types;
  */
 export const DataTypes = {

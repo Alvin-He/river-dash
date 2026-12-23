@@ -7,9 +7,15 @@ import { importX, createNodeResolver } from "eslint-plugin-import-x";
 import { createTypeScriptImportResolver } from "eslint-import-resolver-typescript";
 
 export default defineConfig([
-	globalIgnores(["dist"]),
+	globalIgnores([
+		"dist",
+		"src/**/*.test.ts",
+		"src/**/*.test.tsx",
+		"src/**/*.spec.ts",
+		"src/**/*.spec.tsx",
+	]),
 	{
-		files: ["**/*.{ts,tsx}"],
+		files: ["src/**/*.{ts,tsx}"],
 		extends: [
 			js.configs.recommended,
 			tseslint.configs.recommendedTypeChecked,

@@ -20,21 +20,27 @@ import {
 	RegisterDeclareDeserializer,
 } from "../network_serialize.ts";
 import { Message } from "./message.ts";
-import { NumberSized } from "./numerics.ts";
+import { F64, NumberSized } from "./numerics.ts";
 import { type TypedData, type Any } from "./typed_data.ts";
-import { IdentType, type AliasLevel } from "../alias/alias.ts";
+import {
+	IdentActiveValue,
+	IdentType,
+	type AliasLevel,
+} from "../topic/alias.ts";
+import type { Topic } from "../topic/topic.ts";
 
 /**
  * An TaggedUnion. (aka ADT)
  */
-export abstract class TaggedUnion<T, TIdent>
+export abstract class TaggedUnion<T>
 	implements TypedData, NetworkSerUpdate, NetworkDeUpdate, NetworkSerDeclare
 {
-	declare protected m_variants: Map<number, TUVariant<T, TIdent>>;
-	declare protected m_active: TUVariant<T, TIdent> | undefined;
-	declare public abstract TYPE: DataTypes_t;
+	protected m_variants: Map<number, TUVariant<T>>;
+	protected m_lookup: Map<string, TUVariant<T>>;
+	protected m_active: TUVariant<T> | undefined;
+	public abstract TYPE: DataTypes_t;
 
-	public abstract resolve(level: AliasLevel): Result<Any, string>;
+	public abstract resolve(topic: Topic, level: AliasLevel): Result<Any, string>;
 	public abstract network_serialize_declare(): object;
 
 	/**
@@ -42,6 +48,7 @@ export abstract class TaggedUnion<T, TIdent>
 	 */
 	public constructor() {
 		this.m_variants = new Map();
+		this.m_lookup = new Map();
 		this.m_active = undefined;
 	}
 
@@ -57,17 +64,38 @@ export abstract class TaggedUnion<T, TIdent>
 		discriminant: number,
 		name: string,
 		value: T,
-		type: TIdent,
-	): TaggedUnion<T, TIdent> {
-		const variant: TUVariant<T, TIdent> = {
-			parent: this,
-			name,
-			discriminant,
-			type,
-			value,
-		};
+	): TaggedUnion<T> {
+		const variant_name = this.m_lookup.get(name);
+		const variant_disc = this.m_variants.get(discriminant);
+		if (variant_name != undefined || variant_disc != undefined) {
+			if (variant_name == variant_disc) {
+				variant_name!.value = value;
+				return this;
+			}
 
+			console.warn(`ADT mismatched variants for ${name} : ${discriminant}`);
+
+			if (variant_name) {
+				this.m_lookup.delete(variant_name.name);
+				this.m_variants.delete(variant_name.discriminant);
+
+				console.warn(
+					`Old ADT variant ${variant_name.name} : ${variant_name.discriminant} removed`,
+				);
+			}
+			if (variant_disc) {
+				this.m_lookup.delete(variant_disc.name);
+				this.m_variants.delete(variant_disc.discriminant);
+
+				console.warn(
+					`Old ADT variant ${variant_disc.name} : ${variant_disc.discriminant} removed`,
+				);
+			}
+		}
+
+		const variant = new TUVariant(this, discriminant, name, value);
 		this.m_variants.set(discriminant, variant);
+		this.m_lookup.set(name, variant);
 
 		return this;
 	}
@@ -85,15 +113,21 @@ export abstract class TaggedUnion<T, TIdent>
 	 * @param variant the active variant
 	 * @returns Ok(void) if nothing, Err if variant do not exist
 	 */
-	public set_active(variant: TUVariant<T, TIdent>): Result<null, string>;
-	public set_active(ident: number | TUVariant<T, TIdent>): Result<null, string>;
+	public set_active(variant: string | TUVariant<T>): Result<null, string>;
+	public set_active(
+		ident: number | string | TUVariant<T>,
+	): Result<null, string>;
 	/** Set active. */
 	public set_active(
-		ident: number | TUVariant<T, TIdent>,
+		ident: number | string | TUVariant<T>,
 	): Result<null, string> {
-		let variant: TUVariant<T, TIdent>;
+		let variant: TUVariant<T>;
 		if (typeof ident === "number") {
 			const r = this.get_variant(ident);
+			if (r == undefined) return err("ASSERT: Bad Variant!\n");
+			variant = r;
+		} else if (typeof ident === "string") {
+			const r = this.m_lookup.get(ident);
 			if (r == undefined) return err("ASSERT: Bad Variant!\n");
 			variant = r;
 		} else {
@@ -110,12 +144,12 @@ export abstract class TaggedUnion<T, TIdent>
 	 *
 	 * @returns the active variant
 	 */
-	public get_active(): TUVariant<T, TIdent> | undefined {
+	public get_active(): TUVariant<T> | undefined {
 		return this.m_active;
 	}
 
 	/** Enumerate declared variants without selecting an active value. */
-	public get_variants(): readonly TUVariant<T, TIdent>[] {
+	public get_variants(): readonly TUVariant<T>[] {
 		return Array.from(this.m_variants.values());
 	}
 
@@ -125,7 +159,7 @@ export abstract class TaggedUnion<T, TIdent>
 	 * @param discriminant the discriminant to look up
 	 * @returns the variant or undefined if not found
 	 */
-	public get_variant(discriminant: number): TUVariant<T, TIdent> | undefined {
+	public get_variant(discriminant: number): TUVariant<T> | undefined {
 		return this.m_variants.get(discriminant);
 	}
 
@@ -150,28 +184,66 @@ export abstract class TaggedUnion<T, TIdent>
 		});
 	}
 
-	into_numeric(): NumberSized<number | bigint> | undefined {
-		return undefined;
+	public into_numeric(): Result<NumberSized<number | bigint>, string> {
+		if (this.m_active == undefined) return err("No active variant");
+		else
+			return F64.from(this.m_active.discriminant).match(
+				(v) => ok(v),
+				// this should never happen since disc are just a full F64
+				(_) => err("Discriminant can not fit into a `number`"),
+			);
 	}
-	into_string(): string | undefined {
-		return this.get_active()?.name ?? "";
+
+	public into_string(): Result<string, string> {
+		if (this.m_active == undefined) return err("No active variant");
+		else return ok(this.m_active.name);
+	}
+
+	public set_numeric(data: number | bigint): Result<void, string> {
+		return this.set_active(Number(data)) as Result<unknown, string> as Result<
+			void,
+			string
+		>;
+	}
+	public set_string(data: string): Result<void, string> {
+		return this.set_active(data) as Result<unknown, string> as Result<
+			void,
+			string
+		>;
 	}
 }
 
 /**
  * A TaggedUnion Variant
  */
-export interface TUVariant<T, TIdent> {
+export class TUVariant<T> {
 	/** The TaggedUnion this Variant is under */
-	parent: TaggedUnion<T, TIdent>;
+	public readonly parent: TaggedUnion<T>;
 	/** This variant's discriminant */
-	discriminant: number;
+	public readonly discriminant: number;
 	/** This variant's name */
-	name: string;
-	/** This variant's type. If used as an enum, this'll be the same for all Variants */
-	type: TIdent;
+	public readonly name: string;
+
+	declare private m_value: T;
 	/** The value of this variant */
-	value: T;
+	public set value(val: T) {
+		this.m_value = val;
+	}
+	public get value(): T {
+		return this.m_value;
+	}
+
+	public constructor(
+		parent: TaggedUnion<T>,
+		disc: number,
+		name: string,
+		value: T,
+	) {
+		this.parent = parent;
+		this.discriminant = disc;
+		this.name = name;
+		this.value = value;
+	}
 }
 
 /**
@@ -188,7 +260,7 @@ export interface TUVariant<T, TIdent> {
  * ```
  */
 @RegisterDeclareDeserializer(DataTypes.Enum)
-export class Enum extends TaggedUnion<void, void> implements NetworkSerDeclare {
+export class Enum extends TaggedUnion<void> implements NetworkSerDeclare {
 	public static readonly TYPE: DataTypes_t = DataTypes.Enum;
 	public readonly TYPE: DataTypes_t = Enum.TYPE;
 	/** Handles network serialize declare. */
@@ -217,18 +289,16 @@ export class Enum extends TaggedUnion<void, void> implements NetworkSerDeclare {
 		});
 	}
 
-	resolve(level: AliasLevel): Result<Any, string> {
-		let value = undefined;
+	resolve(_t: Topic, level: AliasLevel): Result<Any, string> {
+		let value;
 		if (level.ident_type == IdentType.index) {
-			value = this.get_variant(level.ident as number);
-		} else {
-			const name = level.ident as string;
-			for (const v of this.get_variants()) {
-				if (v.name === name) {
-					value = v;
-					break;
-				}
+			if (level.ident == IdentActiveValue) {
+				value = this.get_active();
+			} else {
+				value = this.get_variant(level.ident as number);
 			}
+		} else {
+			value = this.m_lookup.get(level.ident as string);
 		}
 
 		if (!value) return err("Not Found");
@@ -254,10 +324,7 @@ Enum satisfies NetworkDeDeclare<Enum>;
  * ```
  */
 @RegisterDeclareDeserializer(DataTypes.ADT)
-export class ADT
-	extends TaggedUnion<Any, DataTypes_t>
-	implements NetworkSerDeclare
-{
+export class ADT extends TaggedUnion<Any> implements NetworkSerDeclare {
 	public static readonly TYPE: DataTypes_t = DataTypes.ADT;
 	public readonly TYPE: DataTypes_t = ADT.TYPE;
 
@@ -270,7 +337,7 @@ export class ADT
 				v.discriminant,
 				{
 					name: v.name,
-					type: v.type,
+					type: v.value.TYPE,
 					value: v.value.network_serialize_declare(),
 				},
 			]);
@@ -291,7 +358,7 @@ export class ADT
 				);
 				if (inner_raw.isErr()) return err(inner_raw._unsafeUnwrapErr());
 
-				new_adt.associate(d, e.name, inner_raw._unsafeUnwrap(), e.type);
+				new_adt.associate(d, e.name, inner_raw._unsafeUnwrap());
 			}
 
 			return ok(new_adt);
@@ -319,22 +386,81 @@ export class ADT
 			});
 	}
 
-	resolve(level: AliasLevel): Result<Any, string> {
-		let value = undefined;
+	resolve(topic: Topic, level: AliasLevel): Result<Any, string> {
+		let value;
 		if (level.ident_type == IdentType.index) {
-			value = this.get_variant(level.ident as number);
-		} else {
-			const name = level.ident as string;
-			for (const v of this.get_variants()) {
-				if (v.name === name) {
-					value = v;
-					break;
-				}
+			if (level.ident == IdentActiveValue) {
+				return ok(new ADTActiveVariant(this));
+			} else {
+				value = this.get_variant(level.ident as number);
 			}
+		} else {
+			value = this.m_lookup.get(level.ident as string);
 		}
-
 		if (!value) return err("Not Found");
-		else return ok(value.value);
+
+		// hook topic update so if an inactive variant gets updated
+		//	that update does not get propagated
+		topic.add_update_interceptor((_topic, _ts) => {
+			if (this.get_active()?.discriminant !== value.discriminant) {
+				return err("In-active variant updated");
+			}
+
+			return ok();
+		});
+
+		return ok(value.value);
 	}
 }
 ADT satisfies NetworkDeDeclare<ADT>;
+
+export class ADTActiveVariant implements TypedData {
+	public constructor(public adt: ADT) {}
+
+	get TYPE(): DataTypes_t {
+		return this.adt.get_active()?.value.TYPE ?? DataTypes.ADT;
+	}
+
+	set_numeric?(data: number | bigint): Result<void, string> {
+		return (
+			this.adt.get_active()?.value.set_numeric?.(data) ??
+			err("Active type does not support set_numeric")
+		);
+	}
+	set_string?(data: string): Result<void, string> {
+		return (
+			this.adt.get_active()?.value.set_string?.(data) ??
+			err("Active type does not support set_string")
+		);
+	}
+	into_numeric?(): Result<NumberSized<number | bigint> | undefined, string> {
+		return (
+			this.adt.get_active()?.value.into_numeric?.() ??
+			err("Active type does not support int_numeric")
+		);
+	}
+	into_string?(): Result<string | undefined, string> {
+		return (
+			this.adt.get_active()?.value.into_string?.() ??
+			err("Active type does not support into_string")
+		);
+	}
+	resolve(topic: Topic, level: AliasLevel): Result<Any, string> {
+		return (
+			this.adt.get_active()?.value.resolve(topic, level) ??
+			err("No active type to resolve")
+		);
+	}
+	network_deserialize_update(data: object): Result<void, string> {
+		return (
+			this.adt.get_active()?.value.network_deserialize_update(data) ??
+			err("No active type to deserialize update")
+		);
+	}
+	network_serialize_update(): object {
+		return this.adt.get_active()?.value.network_serialize_update() ?? {};
+	}
+	network_serialize_declare(): object {
+		return this.adt.get_active()?.value.network_serialize_declare() ?? {};
+	}
+}

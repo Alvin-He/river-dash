@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { Alias, AliasLevel, IdentType } from "../alias/alias.ts";
+import { Alias, AliasLevel, IdentType } from "../topic/alias.ts";
 import { DataTypes } from "../literals.ts";
 
 describe(AliasLevel, () => {
@@ -44,6 +44,9 @@ describe(AliasLevel, () => {
 		expect(
 			AliasLevel.from_component(IdentType.index, "1")._unsafeUnwrap(),
 		).toStrictEqual(new AliasLevel(IdentType.index, 1, false));
+		expect(
+			AliasLevel.from_component(IdentType.index, "active")._unsafeUnwrap(),
+		).toStrictEqual(new AliasLevel(IdentType.index, "active", false));
 		expect(
 			AliasLevel.from_component(IdentType.name, "1")._unsafeUnwrap(),
 		).toStrictEqual(new AliasLevel(IdentType.name, "1", false));

@@ -18,8 +18,9 @@ import {
 	type NetworkDeDeclare,
 	RegisterDeclareDeserializer,
 } from "../network_serialize.ts";
-import type { AliasLevel } from "../alias/alias.ts";
-import type { Any, TypedData  } from "./typed_data.ts";
+import type { AliasLevel } from "../topic/alias.ts";
+import type { Any, TypedData } from "./typed_data.ts";
+import type { Topic } from "../topic/topic.ts";
 
 /**
  * Errors thrown by numeric types
@@ -92,14 +93,24 @@ export abstract class NumberSized<Repr extends number | bigint>
 	): Result<void, string>;
 	public abstract network_serialize_update(): object;
 
-	into_numeric(): NumberSized<number | bigint> | undefined {
-		return this;
-	}
-	into_string(): string | undefined {
-		return this.get().toString();
+	set_numeric(data: number | bigint): Result<void, string> {
+		if (typeof data != typeof this.m_n)
+			return err("Numeric: Data Type Mismatch");
+		else
+			return this.checked_set(data as Repr) as Result<
+				unknown,
+				string
+			> as Result<void, string>;
 	}
 
-	resolve(_level: AliasLevel): Result<Any, string> {
+	into_numeric(): Result<NumberSized<number | bigint>, string> {
+		return ok(this);
+	}
+	into_string(): Result<string, string> {
+		return ok(this.get().toString());
+	}
+
+	resolve(_t: Topic, _level: AliasLevel): Result<Any, string> {
 		return err("Primitive, unable to resolve further");
 	}
 }

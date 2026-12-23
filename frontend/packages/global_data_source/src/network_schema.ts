@@ -4,11 +4,10 @@ import { Temporal } from "temporal-polyfill";
 import * as zod from "zod";
 import {
 	DataTypes,
-	TopicOpenMode,
 	NetworkStreamMessageType,
 } from "./literals.ts";
 
-export const SCHEMA_PROTO = "RiverDash.pubsub.v1";
+export const SCHEMA_PROTO = "RiverDash.pubsub.v2";
 
 /** Handles zod parse. */
 export function zod_parse<S extends zod.ZodType>(
@@ -146,7 +145,6 @@ export type Topic_ut = zod.infer<typeof Topic_us>;
 
 export const Topic_ds = zod.object({
 	name: zod.string(),
-	mode: zod.enum(TopicOpenMode),
 	type: zod.enum(DataTypes),
 	declaration: zod.unknown(),
 });

@@ -15,12 +15,13 @@ import {
 	network_deserialize_any_declare,
 	RegisterDeclareDeserializer,
 } from "../network_serialize.ts";
-import { NumberSized } from "./numerics.ts";
+import { type TypedData, type Any } from "./typed_data.ts";
 import {
-	type TypedData,
-	type Any,
-} from "./typed_data.ts";
-import { IdentType, type AliasLevel } from "../alias/alias.ts";
+	IdentActiveValue,
+	IdentType,
+	type AliasLevel,
+} from "../topic/alias.ts";
+import type { Topic } from "../topic/topic.ts";
 
 /**
  * A group of data types. This is a list of data types that is grouped together.
@@ -39,17 +40,20 @@ import { IdentType, type AliasLevel } from "../alias/alias.ts";
  */
 @RegisterDeclareDeserializer(DataTypes.Group)
 export class Group
-	extends Array<ValueNamed<Any>>
 	implements TypedData, NetworkSerDeclare, NetworkSerUpdate, NetworkDeUpdate
 {
 	public static readonly TYPE: DataTypes_t = DataTypes.Group;
 	public TYPE: DataTypes_t = Group.TYPE;
 
+	private m_backing: ValueNamed<Any>[];
+	private m_lookup: Map<string, ValueNamed<Any>>;
+
 	/**
 	 * Create a new Group
 	 */
 	public constructor() {
-		super();
+		this.m_backing = [];
+		this.m_lookup = new Map();
 	}
 
 	/**
@@ -60,19 +64,57 @@ export class Group
 	 * @param type the type of value
 	 * @returns `this` for method chaining
 	 */
-	public add_value(value: Any, name: string, type: DataTypes_t): Group {
-		this.push({ value, name, type });
+	public add_value(value: Any, name: string): Group {
+		const val = this.m_lookup.get(name);
+		if (val) {
+			val.value = value;
+			return this;
+		} else {
+			const new_val = new ValueNamed(name, value);
+			this.m_backing.push(new_val);
+			this.m_lookup.set(name, new_val);
+		}
+
 		return this;
+	}
+
+	/**
+	 * Gets a value from the group
+	 *
+	 * @param name the name
+	 * @returns value if it exists, undefined if not
+	 */
+	public get_value_name(name: string): ValueNamed<Any> | undefined {
+		return this.m_lookup.get(name);
+	}
+
+	/**
+	 * Gets a value from the group
+	 *
+	 * @param index the index
+	 * @returns value if it exists, undefined if not
+	 */
+	public get_value_idx(index: number): ValueNamed<Any> | undefined {
+		return this.m_backing[index];
+	}
+
+	/**
+	 * Gets Iterator over all values
+	 *
+	 * @returns a readonly iterable array of {@link ValueNamed}
+	 */
+	public iter(): readonly ValueNamed<Any>[] {
+		return this.m_backing;
 	}
 
 	/** Handles network serialize declare. */
 	public network_serialize_declare(): object {
 		const group_d: Group_d = [];
 
-		for (const i of this) {
+		for (const i of this.m_backing) {
 			group_d.push({
 				name: i.name,
-				type: i.type,
+				type: i.value.TYPE,
 				value: i.value.network_serialize_declare(),
 			});
 		}
@@ -91,7 +133,7 @@ export class Group
 				const r = network_deserialize_any_declare(
 					i.type,
 					i.value as object,
-				).andTee((v) => new_group.add_value(v, i.name, i.type));
+				).andTee((v) => new_group.add_value(v, i.name));
 
 				if (r.isErr()) return r as Result<Group, string>;
 			}
@@ -104,7 +146,7 @@ export class Group
 	public network_serialize_update(): object {
 		const update_obj: Group_ut = [];
 
-		for (const i of this) {
+		for (const i of this.m_backing) {
 			update_obj.push(i.value.network_serialize_update());
 		}
 
@@ -114,13 +156,13 @@ export class Group
 	/** Handles network deserialize update. */
 	public network_deserialize_update(data: object): Result<void, string> {
 		return zod_parse(Group_us, data).andThen((v) => {
-			if (this.length !== v.length)
+			if (this.m_backing.length !== v.length)
 				return err(
-					`PARSE: Group Update Arr length mismatch: ${this.length}, ${v.length}`,
+					`PARSE: Group Update Arr length mismatch: ${this.m_backing.length}, ${v.length}`,
 				);
 
-			for (let i = 0; i < this.length; i++) {
-				const r = this[i]?.value.network_deserialize_update(
+			for (let i = 0; i < v.length; i++) {
+				const r = this.m_backing[i]?.value.network_deserialize_update(
 					(v[i] as object) ?? new Object(), // new object should be unreachable
 				);
 
@@ -135,25 +177,14 @@ export class Group
 		});
 	}
 
-	into_numeric(): NumberSized<number | bigint> | undefined {
-		return undefined;
-	}
-	into_string(): string | undefined {
-		return undefined;
-	}
-
-	resolve(level: AliasLevel): Result<Any, string> {
-		let value = undefined;
-		if (level.ident_type == IdentType.index)
-			value = this[level.ident as number];
-		else {
-			const name = level.ident as string;
-			for (const i of this) {
-				if (i.name === name) {
-					value = i;
-					break;
-				}
-			}
+	resolve(_t: Topic, level: AliasLevel): Result<Any, string> {
+		let value;
+		if (level.ident_type == IdentType.index) {
+			if (level.ident == IdentActiveValue)
+				return err("Active value not supported");
+			value = this.m_backing[level.ident as number];
+		} else {
+			value = this.m_lookup.get(level.ident as string);
 		}
 
 		if (!value) return err("Not Found");
@@ -165,13 +196,25 @@ Group satisfies NetworkDeDeclare<Group>;
 /**
  * A Value that exists in a {@link Group}
  */
-export interface ValueNamed<Data extends Any> {
-	/** The value */
-	value: Data;
+export class ValueNamed<Data extends Any> {
 	/** The name of this value */
-	name: string;
-	/** the type of this value */
-	type: DataTypes_t;
+	declare public readonly name: string;
+
+	declare private m_value: Data;
+
+	/** Create a new ValueNamed */
+	public constructor(name: string, value: Data) {
+		this.name = name;
+		this.value = value;
+	}
+
+	/** The value */
+	public set value(val: Data) {
+		this.m_value = val;
+	}
+	public get value() {
+		return this.m_value;
+	}
 }
 
 /**

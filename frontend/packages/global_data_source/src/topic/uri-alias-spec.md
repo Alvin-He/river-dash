@@ -52,7 +52,7 @@ alias = [sep-hierarchy-named] level-named *(level-named / level-indexed) [level-
 
 ; Levels
 level-named = sep-hierarchy-named [sep-optional] string [type-specifier];
-level-indexed = sep-hierarchy-indexed [sep-optional] integer [type-specifier];
+level-indexed = sep-hierarchy-indexed [sep-optional] (integer / "active") [type-specifier];
 
 ; Type
 type-specifier = sep-type type;
@@ -66,7 +66,7 @@ sep-optional = "?";
 sep-url-encode = "%";
 
 ; Text
-integer = [-] *(%x30-39);
+integer = ["-"] *(%x30-39);
 string = 1*(utf8-no-sep-chars / url-encoded-utf8);
 
 ; URL Encoded UTF-8

@@ -8,9 +8,9 @@ import {
 	type NetworkDeDeclare,
 	RegisterDeclareDeserializer,
 } from "../network_serialize.ts";
-import type { NumberSized } from "./numerics.ts";
-import type { AliasLevel } from "../alias/alias.ts";
+import type { AliasLevel } from "../topic/alias.ts";
 import type { Any, TypedData } from "./typed_data.ts";
+import type { Topic } from "../topic/topic.ts";
 
 /**
  * A String Message. This can be used to represent any textual data or JSON.
@@ -90,15 +90,16 @@ export class Message
 		return ok(new Message());
 	}
 
-	public into_numeric(): NumberSized<number | bigint> | undefined {
-		return undefined;
+	public set_string(data: string): Result<void, string> {
+		this.set(data);
+		return ok();
 	}
 
-	public into_string(): string | undefined {
-		return this.get();
+	public into_string(): Result<string | undefined, string> {
+		return ok(this.get());
 	}
 
-	resolve(_level: AliasLevel): Result<Any, string> {
+	resolve(_t: Topic, _level: AliasLevel): Result<Any, string> {
 		return err("Primitive, unable to resolve further");
 	}
 }

@@ -1,6 +1,7 @@
 import { err, ok, type Result } from "neverthrow";
 import { DataTypes, type DataTypes_t } from "../literals.ts";
 
+export const IdentActiveValue = "active";
 export const IdentType = {
 	name: "string",
 	index: "number",
@@ -86,11 +87,15 @@ export class AliasLevel {
 
 		let ident;
 		if (ident_type == IdentType.index) {
-			ident = Number(split[idx]);
-			if (!Number.isInteger(ident))
-				return err(
-					`Component ${comp} uses a non integer index identifier: ${split[idx]}.`,
-				);
+			if (ident == IdentActiveValue) {
+				ident = IdentActiveValue;
+			} else {
+				ident = Number(split[idx]);
+				if (!Number.isInteger(ident))
+					return err(
+						`Component ${comp} uses a non integer index identifier: ${split[idx]}.`,
+					);
+			}
 		} else {
 			ident = decodeURIComponent(split[idx]!);
 		}
@@ -137,22 +142,22 @@ export class Alias extends Array<AliasLevel> {
 
 		// skip ending slash
 		const end =
-			comps[comps.length - 1] == "" && comps[comps.length - 2] == '/'
+			comps[comps.length - 1] == "" && comps[comps.length - 2] == "/"
 				? comps.length - 2
 				: comps.length;
 
 		if (idx >= end) return err("Alias Syntax Error: Empty Alias");
 
 		const alias = new Alias();
-        let separator: string | undefined = '/';
-        let component: string | undefined;
-        // add the beginning slash if it's missing
-        if (comps[idx] != '/') {
-            component = comps[idx]!; 
-            idx -= 1;
-        } else {
-            component = comps[idx + 1]!;
-        }
+		let separator: string | undefined = "/";
+		let component: string | undefined;
+		// add the beginning slash if it's missing
+		if (comps[idx] != "/") {
+			component = comps[idx]!;
+			idx -= 1;
+		} else {
+			component = comps[idx + 1]!;
+		}
 
 		while (idx < end) {
 			if (separator == undefined || component == undefined)
@@ -169,11 +174,11 @@ export class Alias extends Array<AliasLevel> {
 			);
 
 			if (error !== undefined) return err(error);
-		
-            idx += 2;
-            separator = comps[idx];
-            component = comps[idx + 1];
-        }
+
+			idx += 2;
+			separator = comps[idx];
+			component = comps[idx + 1];
+		}
 
 		return ok(alias);
 	}

@@ -53,12 +53,27 @@ export class NetworkStreamMessage implements NetworkSerDeclare {
 }
 NetworkStreamMessage satisfies NetworkDeDeclare<NetworkStreamMessage>;
 
+/**
+ * Defines the network interfaces for GDT and it's compatible remote endpoints 
+ */
 export interface Transport {
+	/**
+	 * Sends some data over the network
+	 * 
+	 * @param data some data
+	 */
 	send_data(data: string): Promise<Result<void, string>>;
+	/**
+	 * Receives some data over the network
+	 */
 	receive_data(): Promise<Result<string[], string>>;
+	/**
+	 * Close the connection and clean up the network transport
+	 */
 	dispose?(): void;
 }
 
+/** A transport that does nothing to the data is received and sends */
 export class TransportNothing implements Transport {
 	/** Send data. */
 	public send_data(_data: string): Promise<Result<void, string>> {
@@ -78,7 +93,7 @@ export class TransportNothing implements Transport {
 	}
 }
 
-/** A reconnection-capable transport for the local Rust pub/sub endpoint. */
+/** A reconnection-capable transport messages exchanged over a websocket */
 export class TransportWebsocket implements Transport {
 	public static readonly PROTOS = [SCHEMA_PROTO];
 	private socket: WebSocket | undefined;
@@ -92,12 +107,13 @@ export class TransportWebsocket implements Transport {
 		this.connect();
 	}
 
-	/** Handles connect. */
+	/** Attempt to connect to websocket. */
 	private connect(): void {
 		if (this.reconnectTimer !== undefined) {
 			clearTimeout(this.reconnectTimer);
 			this.reconnectTimer = undefined;
 		}
+		
 		let socket: WebSocket;
 		try {
 			socket = new WebSocket(this.endpoint, TransportWebsocket.PROTOS);
@@ -106,17 +122,21 @@ export class TransportWebsocket implements Transport {
 			this.scheduleReconnect();
 			return;
 		}
+		
 		this.socket = socket;
+		
 		socket.onmessage = (event) => {
 			if (this.socket !== socket || typeof event.data !== "string") return;
 			const next = this.pending.shift();
 			if (next) next(ok([event.data]));
 			else this.queued.push(event.data);
 		};
+
 		socket.onerror = () => {
 			// The close event is the single reconnection trigger.
 			socket.close();
 		};
+		
 		socket.onclose = () => {
 			if (this.socket !== socket) return;
 			this.socket = undefined;
@@ -167,8 +187,11 @@ export class TransportWebsocket implements Transport {
 		this.reconnectTimer = undefined;
 		this.disconnected = true;
 		this.queued = [];
-		for (const resolve of this.pending.splice(0))
+
+		for (const resolve of this.pending)
 			resolve(err("WebSocket disposed"));
+		this.pending = [];
+
 		this.socket?.close();
 		this.socket = undefined;
 	}
@@ -191,7 +214,7 @@ export class NetworkTopicStream<T extends Transport> {
 	/** Handles stream send message. */
 	public stream_send_message(
 		msg: NetworkStreamMessage,
-	): Result<null, Error | string> {
+	): Result<void, Error | string> {
 		let serialized: string;
 		try {
 			serialized = JSON.stringify(msg.network_serialize_declare());
@@ -214,14 +237,7 @@ export class NetworkTopicStream<T extends Transport> {
 			},
 		);
 
-		return ok(null);
-	}
-
-	/** Resolve when the transport accepts the message, not when the peer acknowledges it. */
-	public async send_message_checked(msg: NetworkStreamMessage): Promise<void> {
-		const serialized = JSON.stringify(msg.network_serialize_declare());
-		const result = await this.m_transport.send_data(serialized);
-		if (result.isErr()) throw new globalThis.Error(result.error);
+		return ok();
 	}
 
 	/** Set on msg. */
@@ -252,7 +268,7 @@ export class NetworkTopicStream<T extends Transport> {
 		this.m_transport.dispose?.();
 	}
 
-	/** Change the transport without replacing this stream or its owning GDT. */
+	/** Change the transport without replacing this stream */
 	public replace_transport(transport: T): void {
 		this.stop();
 		this.m_transport.dispose?.();
