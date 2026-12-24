@@ -112,11 +112,13 @@ There is **no dedicated layout context or resize API** exposed by `ModuleFrame` 
 Feature modules can use normal React props/hooks and feature-specific data
 logic. `TelemetryModule`, `TimeSeriesGraphModule`, and the P&ID path receive the
 selected provider's GDT `table` from `DashboardCanvas`; Live uses the shared GDT
-singleton and Demo uses its own local table. Telemetry and graph hooks subscribe
-to configured fields through the webconsole's shared v2 binding hub; modules do
-not receive `readings` or `series` props. `DashboardCanvas` does not subscribe
-to telemetry updates. `ModuleFrame` does not supply data. See [Data source
-integration](DATA_SOURCES.md) for v2 topic behavior and provider selection.
+singleton and Demo uses its own local table. Data consumers resolve and
+subscribe directly to whole topic handles, using `data/gdt/topicSubscription.ts`
+for the shared native-event and saved-alias helper. There is no application
+binding hub and no late-topic discovery. Modules do not receive `readings` or
+`series` props. `DashboardCanvas` does not subscribe to telemetry updates.
+`ModuleFrame` does not supply data. See [Data source integration](DATA_SOURCES.md)
+for v2 topic behavior and provider selection.
 
 ### Where constraints actually live
 

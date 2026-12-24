@@ -26,7 +26,12 @@ full log message.
 | Live updates unavailable         | Live declarations are absent or invalid; previously observed outstanding requests are retained. |
 | No error/critical log received   | No qualifying log has been received during this browser session.                                |
 
-The pending list reflects the selected provider. Live declaration availability is not a transport liveness check or proof of stand connectivity.
+The exported observed pending-command source is attached to the global Live
+`GDT` (the `createGdtPendingCommandSource(table)` factory supports other
+tables). In Live mode its results merge with local unacknowledged controller
+activity. The Demo simulator owns its own manual response queue in the Demo
+panel; the global status-bar source is not that queue. Live declaration
+availability is not a transport liveness check or proof of stand connectivity.
 The warning tint indicates a reported disconnection. The error tint indicates
 that an error or critical log has been received; it does not establish an
 active alarm. A hidden bar cannot display critical alerts. A persistent alarm
@@ -46,8 +51,9 @@ surface is not yet implemented.
 The live sources use v2 topic handles and publisher timestamps. A timestamp
 change identifies a new update; the frontend does not maintain a separate
 remote-sample or read/write-mode model. The status and pending sources remain
-active while the bar is hidden. Known-topic polling picks up declarations that
-arrive after startup, while native topic events propagate value changes.
+active while the bar is hidden. They subscribe directly to topics that exist
+when their source starts; a topic declared later is not discovered until the
+source is recreated. Native topic events propagate value changes.
 
 ### Stand connection contract
 

@@ -8,7 +8,7 @@ import {
 	createPendingCommandSource,
 	type PendingCommandTopicState,
 } from "./pendingCommandTracker";
-import { getGdtBindingHub, type GdtBindingHub } from "../gdt/gdtBindingHub";
+import { subscribeTopic } from "../gdt/topicSubscription";
 
 /** Serializes a GDT update into the wire-compatible shape used by decoders. */
 function serializeUpdate(data: unknown): unknown {
@@ -21,29 +21,32 @@ function serializeUpdate(data: unknown): unknown {
 /** Observe pending requests from the shared GDT topics in either provider. */
 export function createGdtPendingCommandSource(
 	table: GlobalDataTable<Transport> = GDT,
-	hub: GdtBindingHub = getGdtBindingHub(table),
-) {
+): ReturnType<typeof createPendingCommandSource> {
 	const states = new Map<string, PendingCommandTopicState>();
 	return createPendingCommandSource(
 		(name) => states.get(name),
 		(refresh) => {
-			const unsubscribers = [
-				NILE_COMMAND_TOPIC,
-				NILE_COMMAND_RESPONSE_TOPIC,
-			].map((name) =>
-				hub.subscribeTopic(name, (state) => {
-					if (state.status === "unavailable") {
-						states.delete(name);
-					} else {
-						states.set(name, {
-							declaration: state.data,
-							data: serializeUpdate(state.data),
-							timestamp: state.timestamp.toString(),
-						});
-					}
-					refresh();
-				}),
-			);
+			const unsubscribers = [NILE_COMMAND_TOPIC, NILE_COMMAND_RESPONSE_TOPIC]
+				.flatMap((name) => {
+					const result = table.get_topic(name);
+					if (result.isErr()) return [];
+					const topic = result.value;
+					const update = () => {
+						const timestamp = topic.get_last_update_time();
+						if (timestamp) {
+							const data = topic.get_data_reference();
+							states.set(name, {
+								declaration: data,
+								data: serializeUpdate(data),
+								timestamp: timestamp.toString(),
+							});
+						} else states.delete(name);
+						refresh();
+					};
+					const unsubscribe = subscribeTopic(topic, update);
+					update();
+					return [unsubscribe];
+				});
 			return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
 		},
 	);

@@ -52,10 +52,10 @@ require a connected stand or stand simulator.
 
 ## Coverage notes
 
-- GDT binding and hub tests cover v2 timestamped updates, nested/variant values,
-  schema mismatches, known-topic availability polling, shared native listeners,
-  and subscription cleanup. They do not test catalog discovery or remote
-  disconnection states because those are not part of the v2 frontend model.
+- Direct-topic data tests cover v2 timestamped command updates, persisted
+  whole-topic binding validation, telemetry/graph settings, and subscription
+  consumers. There is no application binding-hub suite. Late topic discovery
+  and remote disconnection states are not implemented in the frontend v2 model.
 - Controller tests cover valid/invalid commands, report subscriptions, mode
   rules, independent valve-state copies, fire timing validation, and event-log
   behavior. System tests use a local GDT table and `GdtDemoStand` to verify that

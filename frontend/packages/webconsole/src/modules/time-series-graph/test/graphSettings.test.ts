@@ -77,13 +77,9 @@ describe("time-series graph preference storage", () => {
 				{
 					id: "line-1",
 					binding: {
-						topicName: "nile.telemetry",
-						fieldPath: [{ kind: "field", index: 0 }],
-						manualSchema: {
-							kind: "record",
-							fields: [{ name: "pressure", schema: { kind: "number-sized" } }],
-						},
+						topic_alias: "nile.telemetry",
 						unit: "psi",
+						topic: undefined,
 					},
 				},
 			],
@@ -99,22 +95,19 @@ describe("time-series graph preference storage", () => {
 				{
 					id: "valid",
 					binding: {
-						topicName: "pressure",
-						fieldPath: [],
-						manualSchema: { kind: "number-sized" },
+						topic_alias: "pressure",
+						unit: "",
 					},
 				},
 				{
 					id: "invalid",
 					binding: {
-						topicName: "",
-						fieldPath: [],
-						manualSchema: { kind: "number-sized" },
+						topic_alias: "",
 					},
 				},
 			],
 		});
-		expect(settings.gdtLines.map((line) => line.binding?.topicName)).toEqual([
+		expect(settings.gdtLines.map((line) => line.binding?.topic_alias)).toEqual([
 			"pressure",
 			undefined,
 		]);

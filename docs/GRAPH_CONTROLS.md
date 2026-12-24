@@ -1,6 +1,6 @@
 # Time-series graph controls
 
-Graphs and telemetry tables bind directly to GDT topic fields. See [Dashboard data inputs](DATA_SOURCES.md) for Live/Demo source behavior and retention limits.
+Graphs and telemetry tables bind to whole GDT topics. See [Dashboard data inputs](DATA_SOURCES.md) for Live/Demo source behavior and retention limits.
 
 ## Configure graph axes
 
@@ -35,7 +35,7 @@ Scroll behavior only captures gestures over the **plot surface**. The module rem
 
 ## Measurements and trace appearance
 
-Graph lines are configured as GDT topic/field bindings in **Measurements & traces**. Use **Add GDT topic** to enter an exact topic name, then load its current declaration or configure a schema manually; choose a numeric field. There is no topic catalog or auto-discovery. Toggle visibility, choose a color, and select **Solid**, **Dashed**, **Dotted**, or **Dash-dot**. The legend displays each line's topic/field name and configured unit, with a matching colored and styled swatch. Dragging a numeric telemetry row onto the graph adds that binding.
+Graph lines are configured as whole-topic bindings in **Measurements & traces**. Use **Add GDT topic** to enter an alias/name that resolves in the selected provider table. The topic must exist when the graph subscribes; there is no catalog or late-topic discovery. Numeric scalar topics are plotted; structured values and text/enum values are not. Toggle visibility, choose a color, and select **Solid**, **Dashed**, **Dotted**, or **Dash-dot**. The legend displays the topic alias and configured unit with a matching colored and styled swatch. Dragging a numeric telemetry row onto the graph adds that topic binding.
 
 Selected channels currently share a **single Y-axis**. A `MIXED UNITS` warning appears when the selection spans incompatible measurement units, such as psi and kg. Hide unwanted units to get a meaningful shared scale; independent multi-unit axes are not implemented.
 
@@ -53,8 +53,8 @@ Selected channels currently share a **single Y-axis**. A `MIXED UNITS` warning a
 - `GraphPlot.tsx` — responsive SVG graph, wheel/drag/keyboard handlers.
 - `graphMath.ts` — viewport filtering, axis ticks, zoom, pan, line types.
 - `graphSettings.ts` — persistence, input validation and channel defaults.
-- `src/data/gdt/gdtBindingHub.ts` — shared topic subscriptions and batched field resolution.
-- `src/data/gdt/gdtBinding.ts` — configured binding schema checks and stable field paths.
+- `src/data/gdt/topicSubscription.ts` — direct topic update subscriptions and alias resolution.
+- `src/data/gdt/gdtBinding.ts` — whole-topic binding type and persisted-binding validation.
 - `useGdtGraphLines.ts` — graph-owned bounded history, timestamp ordering, and gap handling. See [data source integration](DATA_SOURCES.md).
 - `frontend/packages/webconsole/src/layout/layoutConfigurations.ts` — optional graph settings in portable named layouts.
 

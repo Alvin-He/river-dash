@@ -126,7 +126,7 @@ function readTopic(
 		: undefined;
 }
 
-/** A global status observer backed by v2 update events plus known-topic timestamp polling. */
+/** A global status observer backed by v2 events from topics present at startup. */
 export const statusSource = createStatusSource({
 	read: (name) => readTopic(GDT, name),
 	subscribe(refresh) {

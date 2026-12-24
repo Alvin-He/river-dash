@@ -34,7 +34,7 @@ use `cargo --locked` for backend builds and `npm ci` for frontend installs.
 | [`components/DashboardCanvas/`](../frontend/packages/webconsole/src/components/DashboardCanvas/)                                                                                                                                                                           | Creates dashboard modules and coordinates layout                    |
 | [`components/ModuleFrame/`](../frontend/packages/webconsole/src/components/ModuleFrame/), [`ModuleWindow/`](../frontend/packages/webconsole/src/components/ModuleWindow/), [`FloatingModule/`](../frontend/packages/webconsole/src/components/FloatingModule/)             | Shared panel frame, pop-out, and positioning behavior               |
 | [`components/ConsoleHeader/`](../frontend/packages/webconsole/src/components/ConsoleHeader/), [`ConsoleMenu.tsx`](../frontend/packages/webconsole/src/components/ConsoleHeader/ConsoleMenu.tsx), [`StatusBar/`](../frontend/packages/webconsole/src/components/StatusBar/) | Global controls, layout/menu actions, and connection/command status |
-| [`components/GdtTopicBinding/`](../frontend/packages/webconsole/src/components/GdtTopicBinding/)                                                                                                                                                                           | Exact-name topic/field binding UI for data-bound modules             |
+| [`components/GdtTopicBinding/`](../frontend/packages/webconsole/src/components/GdtTopicBinding/)                                                                                                                                                                           | Topic-alias and optional-unit binding UI for data-bound modules       |
 | [`components/BrandMark/`](../frontend/packages/webconsole/src/components/BrandMark/), [`branding.ts`](../frontend/packages/webconsole/src/config/branding.ts)                                                                                                              | Shared logo and its URL setting                                     |
 
 ### Dashboard modules
@@ -43,14 +43,14 @@ use `cargo --locked` for backend builds and `npm ci` for frontend installs.
 
 | Module                                                                                                         | What it displays or does                                                           |
 | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| [`telemetry/`](../frontend/packages/webconsole/src/modules/telemetry/) — Telemetry overview                    | Selects and displays stand channels; numeric channels can be dragged into a graph. |
-| [`time-series-graph/`](../frontend/packages/webconsole/src/modules/time-series-graph/) — Time-series graph     | Plots channels with trace, range, and saved-view controls.                         |
-| [`pid/`](../frontend/packages/webconsole/src/modules/pid/) — P&ID                                              | Shows the stand piping and instrumentation diagram with data bindings.             |
+| [`telemetry/`](../frontend/packages/webconsole/src/modules/telemetry/) — Telemetry overview                    | Selects whole topics and displays supported scalar values; numeric rows can be dragged into a graph. |
+| [`time-series-graph/`](../frontend/packages/webconsole/src/modules/time-series-graph/) — Time-series graph     | Plots numeric whole-topic values with trace, range, and saved-view controls.       |
+| [`pid/`](../frontend/packages/webconsole/src/modules/pid/) — P&ID                                              | Shows the P&ID viewer with direct GDT topic subscriptions.                           |
 | [`mode-controls/`](../frontend/packages/webconsole/src/modules/mode-controls/) — Stand controls / monitoring  | Displays reported state and sends operator requests through the controller.        |
 | [`demo-stand/`](../frontend/packages/webconsole/src/modules/demo-stand/) — Stand simulator                    | Injects simulated reports and command outcomes in Demo mode.                       |
 | [`operator-events/`](../frontend/packages/webconsole/src/modules/operator-events/) — Communication log         | Shows searchable, filterable session events.                                       |
 
-Telemetry and graph panels can have up to eight independent instances each; the other catalog panels have one instance each. Every catalog panel can be added or removed while layout editing is unlocked. The placeholder component is a renderer fallback, not a catalog entry. Modules use shared components for panel framing and layout; telemetry features use the shared GDT binding hub, while operator actions use controller interfaces.
+Telemetry and graph panels can have up to eight independent instances each; the other catalog panels have one instance each. Every catalog panel can be added or removed while layout editing is unlocked. The placeholder component is a renderer fallback, not a catalog entry. Modules use shared components for panel framing and layout; data modules subscribe directly to resolved GDT topics, while operator actions use controller interfaces.
 
 ### Frontend source map
 
@@ -66,7 +66,7 @@ src/
 ├── controller/                   # Operator actions, simulators, and stand state
 ├── contracts/                    # Provider and operator-event interfaces shared by layers
 ├── protocol/                     # Shared GDT topic contracts and wire decoders
-├── data/                         # GDT bindings, command tracking, and status domains
+├── data/                         # Direct GDT topic access, command tracking, and status domains
 ├── layout/                       # Module geometry and saved layouts
 └── modules/                      # Dashboard feature panels
 ```
@@ -96,7 +96,7 @@ controller/
 
 ```text
 data/
-├── gdt/                       # Binding validation, shared topic hub, and Demo provider
+├── gdt/                       # Whole-topic binding validation, direct subscription helpers, Demo provider
 ├── commands/                  # Command declarations and lifecycle tracking
 ├── telemetry/                 # Provider origin labels and receipt-age formatting
 ├── connections/               # Stand connection topics and requests
@@ -105,12 +105,14 @@ data/
 └── */test/                    # Tests grouped with each data domain
 ```
 
-Telemetry, graph, and P&ID panels subscribe through the shared GDT binding hub. The hub batches configured field resolution per topic update and preserves provider origin as separate metadata; it does not build dashboard-wide channel snapshots.
+Telemetry, graph, P&ID, status, and pending-command consumers subscribe directly to resolved topic handles. `GdtTopicBinding` stores a topic alias, optional unit, and runtime Topic handle; there is no binding hub or field-resolution batch.
 
 Live modules receive the package singleton `GDT`. Demo modules receive a new,
 local `GlobalDataTable` with `TransportNothing`; the two providers do not share
-same-named topic values. Binding forms use explicit topic names and current or
-manual schema descriptions. There is no GDT catalog or auto-discovery flow.
+same-named topic values. Binding forms resolve an explicit alias/name against
+the selected table. Topics must exist when a consumer subscribes; the frontend
+does not provide late-topic discovery or a GDT catalog. Telemetry and graph
+consume scalar whole-topic values rather than nested fields.
 
 #### [`src/layout/`](../frontend/packages/webconsole/src/layout/)
 
@@ -150,7 +152,7 @@ modules/
 │   ├── GraphPlot.tsx                          # Plot renderer
 │   ├── graphMath.ts                           # Range and coordinate calculations
 │   ├── graphSettings.ts                       # Saved graph settings
-│   ├── useGdtGraphLines.ts                    # Shared GDT binding-hub graph hook
+│   ├── useGdtGraphLines.ts                    # Direct numeric-topic graph hook
 │   ├── types.ts, index.ts                     # Types and exports
 │   └── *.test.ts                              # Math, settings, drag/drop, GDT tests
 ├── CONTROL_PANELS.md                          # Control-panel behavior
@@ -175,11 +177,9 @@ global_data_source/src/
 └── network_stream.ts         # WebSocket transport and lifecycle
 ```
 
-The webconsole's application-level binding hub is in
-[`data/gdt/gdtBindingHub.ts`](../frontend/packages/webconsole/src/data/gdt/gdtBindingHub.ts).
-It listens to `Topic` update events, batches selected field reads, and retries
-only specifically requested topic names that have not appeared yet. GDT v2
-does not expose topic catalog, read/write-mode, remote-sample, or transport
+The webconsole uses [`data/gdt/topicSubscription.ts`](../frontend/packages/webconsole/src/data/gdt/topicSubscription.ts)
+for direct native update-event subscriptions and saved-alias resolution. GDT
+v2 does not expose topic catalog, read/write-mode, remote-sample, or transport
 disconnect metadata. The frontend reads typed values and compares publisher
 timestamps; writes update the existing typed root value and call `notify_ts()`.
 
@@ -211,7 +211,7 @@ The backend exposes login/setup/logout routes and protected config and WebSocket
 1. Backend startup opens [`backend/database/data.db`](../backend/database/data.db), initializes tables, and starts stand intake and command tasks.
 2. Intake publishes telemetry to `TopicRegistry`; `ReplicationServer` sends topic declarations and timestamped updates to the Live browser GDT.
 3. `StandProvider` supplies either the shared Live GDT or an isolated local Demo GDT to `DashboardCanvas` and its data modules.
-4. The webconsole binding hub fans native topic update events out to telemetry, graph, P&ID, and pending-command consumers; known missing names are polled individually because v2 has no catalog-change event.
+4. Data consumers resolve and subscribe to their specific topics directly. A topic missing at subscription time is not discovered later unless its source is recreated.
 5. Controllers mutate typed topic data and notify it. Remote-owned topics propagate through the configured transport; Demo topics remain local. Frontend GDT has no read/write-mode authorization model.
 6. Active layout geometry, named layout presets, and per-module display settings are stored in browser `localStorage`; they are not synchronized to backend accounts. Layouts can be imported/exported. The backend `configs` routes are a separate API and are not used by this layout flow.
 

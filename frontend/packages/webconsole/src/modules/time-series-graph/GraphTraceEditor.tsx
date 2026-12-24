@@ -119,13 +119,11 @@ export function GraphTraceEditor({
 								/>
 							</label>
 							<div className={styles.gdtTopicCell}>
-								<GdtTopicBinding
-									table={table}
-									label="GDT field"
-									binding={line.binding}
-									numericOnly
-									onChange={(binding) => onSetLineBinding(line.id, binding)}
-								/>
+							<GdtTopicBinding
+								table={table}
+								binding={line.binding}
+								setBinding={(binding) => onSetLineBinding(line.id, binding)}
+							/>
 							</div>
 							<label className={styles.inlineField}>
 								Color

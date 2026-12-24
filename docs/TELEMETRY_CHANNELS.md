@@ -1,36 +1,36 @@
 # Configuring telemetry displays
 
-Each telemetry display has its own list of selected GDT fields. In **Channels**,
-enter an exact topic name, then load its current declaration if it is already
-available or edit a schema manually. There is no topic catalog or automatic
-topic discovery. A manually entered topic can be saved before it appears; the
-row reports unavailable until GDT has a timestamped value for that topic.
+Each telemetry display has its own list of whole GDT topics. In **Channels**,
+enter a topic alias/name that resolves in the selected provider's table and
+optionally configure a unit. A topic must already exist when the telemetry
+subscription starts; a saved binding does not wait for a later declaration.
 
-Adding a topic creates rows for its scalar fields, initially visible. The list
-supports up to 512 rows. You can hide a row without removing its configuration,
-or remove it from the list. Numeric fields can be dragged to a graph.
+Each selected topic creates one row. Rows can be hidden, removed, or cleared.
+Scalar numeric/integer, message, and enum topic values are displayed. A
+structured Group, Record, or ADT is not expanded into nested fields. Numeric
+rows can be dragged to a graph.
 
-Selections and visibility are saved as JSON in browser-local storage per
-telemetry module instance. Named dashboard layouts
-also capture and restore these settings. If browser storage is unavailable,
-changes remain usable for the current session.
+Bindings and visibility are saved as JSON per module instance in browser-local
+storage and can be captured in named dashboard layouts. The persisted binding
+contains the alias and unit; the runtime Topic handle is resolved again from
+the active provider table. If storage is unavailable, changes remain usable
+for the current session.
 
-The table shows the configured topic/field, its latest typed value, and elapsed
-browser-observed time since the topic timestamp last changed. AGE is not sensor
-age, network latency, or a health indicator. GDT v2 does not expose a separate
-disconnected-topic state; unavailable or schema-mismatched values are not
-current measurements.
+The table shows the topic alias, latest supported scalar value, and elapsed
+browser-observed time since the update. AGE is not sensor age, network latency,
+or a health indicator. A topic missing at subscription time or without a
+timestamped value displays as unavailable.
 
 ## Source files
 
 - `frontend/packages/webconsole/src/modules/telemetry/TelemetryModule.tsx`:
-  telemetry table, field selection and visibility controls.
+  telemetry table and topic selection/visibility controls.
 - `frontend/packages/webconsole/src/modules/telemetry/telemetrySettings.ts`:
-  JSON validation, per-display persistence, and the 512-row limit.
+  JSON validation, per-display persistence, and row limit.
 - `frontend/packages/webconsole/src/modules/telemetry/useGdtTelemetryRows.ts`:
-  GDT field subscriptions and value extraction.
+  direct topic subscriptions, scalar value conversion, and receipt times.
 - `frontend/packages/webconsole/src/components/GdtTopicBinding/GdtTopicBinding.tsx`:
-  exact-name binding form, current-schema loader, and manual schema editor.
+  topic alias resolution and optional unit editor.
 - `frontend/packages/webconsole/src/components/DashboardCanvas/DashboardCanvas.tsx`:
   per-module settings save and restore.
 - `frontend/packages/webconsole/src/layout/layoutConfigurations.ts`:

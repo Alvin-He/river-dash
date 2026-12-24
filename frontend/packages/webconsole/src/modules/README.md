@@ -14,10 +14,10 @@ implementing drag/resize behavior or duplicating the standard visual shell.
   memory for the current session.
 - `pid/` — P&ID viewer and GDT-backed telemetry adapter. Its checked-in diagram
   currently contains explicitly marked demo bindings.
-- `telemetry/` — manually configured GDT topic-field table,
+- `telemetry/` — manually configured whole-GDT-topic table,
   per-instance settings, and numeric drag-to-graph. See
   [Telemetry controls](../../../../../docs/TELEMETRY_CHANNELS.md).
-- `time-series-graph/` — GDT-backed numeric traces with range, pan/zoom,
+- `time-series-graph/` — numeric whole-topic traces with range, pan/zoom,
   styling, and per-instance saved settings. See
   [Graph controls](../../../../../docs/GRAPH_CONTROLS.md).
 - `placeholder/` — generic temporary/fallback content, not a registered

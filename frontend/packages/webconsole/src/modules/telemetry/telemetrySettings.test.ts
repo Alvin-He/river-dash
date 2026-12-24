@@ -9,63 +9,52 @@ import {
 	writeTelemetrySettings,
 } from "./telemetrySettings";
 
-function topicBinding(fieldCount: number, topicName = "stand/telemetry") {
+function topicBinding(topic_alias = "stand/telemetry") {
 	return {
-		topicName,
-		fieldPath: [],
-		manualSchema: {
-			kind: "group" as const,
-			fields: Array.from({ length: fieldCount }, (_, index) => ({
-				name: `Field ${index + 1}`,
-				schema: { kind: "number-sized" as const },
-			})),
-		},
+		topic_alias,
 		unit: "kPa",
+		topic: undefined,
 	};
 }
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Telemetry display topic selections", () => {
-	it("shows every scalar field by default", () => {
+	it("adds one whole topic by default", () => {
 		const settings = addTelemetryTopic(
 			{ rows: [] },
-			topicBinding(7),
+			topicBinding(),
 			(() => {
 				let nextId = 0;
 				return () => `row-${++nextId}`;
 			})(),
 		);
-		expect(settings.rows).toHaveLength(7);
-		expect(settings.rows.map(({ visible }) => visible)).toEqual(
-			Array(7).fill(true),
-		);
+		expect(settings.rows).toHaveLength(1);
+		expect(settings.rows[0]?.visible).toBe(true);
 	});
 
-	it("shows every field across multiple topics by default", () => {
+	it("adds multiple topics as independent rows", () => {
 		const createId = (() => {
 			let nextId = 0;
 			return () => `row-${++nextId}`;
 		})();
 		const firstTopic = addTelemetryTopic(
 			{ rows: [] },
-			topicBinding(4, "topic-a"),
+			topicBinding("topic-a"),
 			createId,
 		);
 		const secondTopic = addTelemetryTopic(
 			firstTopic,
-			topicBinding(3, "topic-b"),
+			topicBinding("topic-b"),
 			createId,
 		);
-		expect(secondTopic.rows.map(({ visible }) => visible)).toEqual(
-			Array(7).fill(true),
-		);
+		expect(secondTopic.rows.map(({ binding }) => binding.topic_alias)).toEqual(["topic-a", "topic-b"]);
 	});
 
 	it("keeps explicitly hidden rows hidden and can show them without re-adding", () => {
 		const original = addTelemetryTopic(
 			{ rows: [] },
-			topicBinding(2),
+			topicBinding(),
 			() => "row",
 		);
 		const hidden = setTelemetryRowVisibility(original, "row", false);
@@ -76,10 +65,10 @@ describe("Telemetry display topic selections", () => {
 		expect(original.rows[0]?.visible).toBe(true);
 	});
 
-	it("avoids duplicate fields when the same topic is added again", () => {
+	it("avoids duplicate rows when the same topic is added again", () => {
 		const first = addTelemetryTopic(
 			{ rows: [] },
-			topicBinding(2),
+			topicBinding(),
 			(() => {
 				let nextId = 0;
 				return () => `row-${++nextId}`;
@@ -87,31 +76,29 @@ describe("Telemetry display topic selections", () => {
 		);
 		const second = addTelemetryTopic(
 			first,
-			topicBinding(2),
+			topicBinding(),
 			() => "unexpected",
 		);
-		expect(second.rows).toHaveLength(2);
+		expect(second.rows).toHaveLength(1);
 	});
 
-	it("removes an individual field", () => {
+	it("removes an individual topic", () => {
 		const settings = addTelemetryTopic(
 			{ rows: [] },
-			topicBinding(2),
+			topicBinding(),
 			(() => {
 				let nextId = 0;
 				return () => `row-${++nextId}`;
 			})(),
 		);
-		expect(
-			removeTelemetryRow(settings, "row-1").rows.map(({ id }) => id),
-		).toEqual(["row-2"]);
+		expect(removeTelemetryRow(settings, "row-1").rows).toEqual([]);
 	});
 
 	it("sanitizes stored rows and defaults missing visibility to shown", () => {
 		const parsed = parseTelemetrySettings({
 			rows: [
-				{ id: "valid", binding: topicBinding(1) },
-				{ id: "bad", visible: false, binding: { topicName: "" } },
+				{ id: "valid", binding: topicBinding() },
+				{ id: "bad", visible: false, binding: { topic_alias: "" } },
 			],
 		});
 		expect(parsed.rows).toHaveLength(1);
@@ -129,7 +116,7 @@ describe("Telemetry display topic selections", () => {
 		});
 		const settings = addTelemetryTopic(
 			{ rows: [] },
-			topicBinding(2),
+			topicBinding(),
 			(() => {
 				let nextId = 0;
 				return () => `row-${++nextId}`;

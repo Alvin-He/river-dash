@@ -8,7 +8,6 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { ModuleFrame, MODULE_STATUS } from "../../components/ModuleFrame";
-import { GDT_FIELD_KIND } from "../../data/gdt/gdtFieldTypes";
 import { originLabel } from "../../data/telemetry/originLabel";
 import { GraphSettingsPanel } from "./GraphSettingsPanel";
 import { GraphTraceEditor } from "./GraphTraceEditor";
@@ -45,9 +44,7 @@ import { TELEMETRY_GDT_FIELD_MIME } from "../telemetry/channelDrag";
 import { GDT_VALUE_STATUS } from "../../config/gdtEnums";
 import type { GdtTopicBinding as GdtTopicBindingConfig } from "../../data/gdt/gdtBinding";
 import {
-	gdtPathKey,
 	gdtChannelIdForBinding,
-	listSchemaFields,
 	parseGdtTopicBinding,
 } from "../../data/gdt/gdtBinding";
 import { useGdtGraphLines } from "./useGdtGraphLines";
@@ -247,11 +244,6 @@ export const TimeSeriesGraphModule = forwardRef<
 	).length;
 	const acceptsDraggedGdtBinding =
 		!!draggedGdtBinding &&
-		listSchemaFields(draggedGdtBinding.manualSchema).some(
-			(field) =>
-				field.kind === GDT_FIELD_KIND.Number &&
-				field.pathKey === gdtPathKey(draggedGdtBinding.fieldPath),
-		) &&
 		settings.gdtLines.length < MAX_SAVED_CHANNELS;
 	const showDropGlow = dragHover && acceptsDraggedGdtBinding;
 

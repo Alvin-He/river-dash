@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { GDT, type GlobalDataTable } from "@river-dash/global-data-source";
 import type { Transport } from "@river-dash/global-data-source/network_stream";
-import { gdtPathKey, listSchemaFields } from "../../data/gdt/gdtBinding";
-import { getGdtBindingHub } from "../../data/gdt/gdtBindingHub";
-import { GDT_FIELD_KIND } from "../../data/gdt/gdtFieldTypes";
+import { EventTopicUpdate } from "@river-dash/global-data-source/topic/topic";
+import { NumberDecimal, NumberNorInteger } from "@river-dash/global-data-source/types/types";
+import { resolveBoundTopic } from "../../data/gdt/topicSubscription";
 import type { GraphPoint, GraphSeries } from "./types";
 import { GRAPH_PALETTE, type GdtGraphLine } from "./graphSettings";
 import { GDT_VALUE_STATUS } from "../../config/gdtEnums";
@@ -49,7 +49,6 @@ export function useGdtGraphLines(
 	statuses: Readonly<Record<string, string>>;
 } {
 	const configKey = JSON.stringify(lines);
-	const hub = getGdtBindingHub(table);
 	const [liveState, setLiveState] = useState<LiveGraphState>({
 		configKey: "",
 		series: {},
@@ -65,20 +64,19 @@ export function useGdtGraphLines(
 		const unsubscribers = configuredLines.flatMap((line) => {
 			const binding = line.binding;
 			if (!binding) return [];
-			return [
-				hub.subscribeBinding(binding, (state, result) => {
-					let status: string = state.status;
+			const topic = resolveBoundTopic(table, binding);
+			if (!topic) return [];
+			const update = () => {
+				const timestamp = topic.get_last_update_time();
+				let status: string = timestamp ? GDT_VALUE_STATUS.Ready : GDT_VALUE_STATUS.Unavailable;
 					let points: GraphPoint[] | undefined;
-					if (state.status === GDT_VALUE_STATUS.Ready) {
-						if (result?.status !== GDT_VALUE_STATUS.Ready) {
-							status = result?.status ?? GDT_VALUE_STATUS.Unavailable;
-						} else if (
-							result.field.kind === GDT_FIELD_KIND.Number &&
-							typeof result.field.value === "number"
-						) {
+					if (timestamp) {
+						const raw = topic.get_data_reference();
+						const number = raw instanceof NumberDecimal || raw instanceof NumberNorInteger ? raw.get() : undefined;
+						if (typeof number === "number" && Number.isFinite(number)) {
 							const point = {
-								timestamp: state.timestamp.epochMilliseconds,
-								value: result.field.value,
+								timestamp: timestamp.epochMilliseconds,
+								value: number,
 							};
 							points = appendPoint(
 								histories.get(line.id) ?? [],
@@ -103,23 +101,21 @@ export function useGdtGraphLines(
 								: base.series,
 						};
 					});
-				}),
-			];
+			};
+			topic.addEventListener(EventTopicUpdate.TYPE, update);
+			update();
+			return [() => topic.removeEventListener(EventTopicUpdate.TYPE, update)];
 		});
 		return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
-	}, [configKey, hub]);
+	}, [configKey, table]);
 
 	const series = lines.flatMap((line, index) => {
 		const binding = line.binding;
 		if (!binding) return [];
-		const fieldLabel =
-			listSchemaFields(binding.manualSchema).find(
-				(field) => field.pathKey === gdtPathKey(binding.fieldPath),
-			)?.label ?? "Value";
 		return [
 			{
 				channel: `gdt-line:${line.id}`,
-				displayName: `${binding.topicName} · ${fieldLabel}`,
+				displayName: binding.topic_alias,
 				unit: binding.unit,
 				color: GRAPH_PALETTE[index % GRAPH_PALETTE.length],
 				points: [...(currentState?.series[line.id] ?? [])],

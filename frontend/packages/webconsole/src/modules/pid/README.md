@@ -8,12 +8,14 @@ panel size.
 `team-diagram.json` is the current sample diagram. Its telemetry bindings use
 `demo.*` topic names and are explicitly demo data; it is not an authoritative
 stand process schematic or live NILE topic map. Replace and validate those
-bindings against an approved diagram and actual telemetry schemas before using
+bindings against an approved diagram and actual topic aliases before using
 them to present operational data.
 
-`diagramDataSource.ts` subscribes through the selected provider's GDT topic lifecycle,
-decodes River Dash values for the viewer, and reports unavailable or invalid
-topic states. It marks freshness as unconfirmed: a displayed value is not a
-sensor-health or physical-state guarantee. `PIDModule.module.css` styles the
+`diagramDataSource.ts` resolves and subscribes directly to each selected
+provider topic, decodes River Dash values for the viewer, and reports
+unavailable or invalid topic states. Topics must exist when the viewer
+subscribes; later declarations are not discovered automatically. It marks
+freshness as unconfirmed: a displayed value is not a sensor-health or
+physical-state guarantee. `PIDModule.module.css` styles the
 toolbar and panel. The viewer package is pinned as a local tarball dependency
 in the webconsole package manifest.

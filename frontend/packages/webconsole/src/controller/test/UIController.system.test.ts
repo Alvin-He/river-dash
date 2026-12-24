@@ -142,11 +142,9 @@ describe("GDT Demo simulator lifecycle (local table only)", () => {
 		}
 	});
 
-	it("keeps the reserved Replay and Boolean variants unchanged", async () => {
+	it("keeps the reserved Replay provider origin unchanged", async () => {
 		const { DASHBOARD_ORIGIN } =
 			await import("../../contracts/dashboardProvider");
-		const { GDT_FIELD_KIND } = await import("../../data/gdt/gdtFieldTypes");
 		expect(DASHBOARD_ORIGIN.Replay).toBe("replay");
-		expect(GDT_FIELD_KIND.Boolean).toBe("boolean");
 	});
 });

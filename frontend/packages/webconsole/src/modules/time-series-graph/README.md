@@ -1,11 +1,12 @@
 # Time-series graph
 
-`TimeSeriesGraphModule.tsx` plots configured numeric GDT topic fields. The
+`TimeSeriesGraphModule.tsx` plots configured numeric scalar GDT topics. The
 Settings panel supports a 5–3600 second window, end offset, tick interval,
 manual Y limits, auto-fit, and reset. The plot supports axis panning and zoom,
 pause/resume of its time anchor, line visibility, colors, and four line styles.
-Telemetry rows can be dragged into a graph. Topics and fields are added
-explicitly; graphs do not scan a topic catalog or auto-discover traces.
+Numeric telemetry rows can be dragged into a graph. A topic must resolve when
+the graph subscribes; graph lines do not discover later declarations. Text,
+enum, and structured topic values are not plotted.
 
 Settings are validated and stored independently per graph instance and are
 included in named layout configurations. Numeric sample history is bounded by
@@ -17,18 +18,16 @@ unhelpful scale. The module is a visualization, not an alarm or control loop.
 
 - `GraphPlot.tsx` renders the responsive SVG plot and handles pointer, wheel,
   keyboard, and plot-level interactions.
-- `GraphSettingsPanel.tsx` renders controlled time and axis settings; it owns
-  only the draft text for bounded numeric fields.
-- `GraphTraceEditor.tsx` renders controlled GDT trace selection and styling
-  controls without owning graph settings persistence or data subscriptions.
+- `GraphSettingsPanel.tsx` renders controlled time and axis settings.
+- `GraphTraceEditor.tsx` renders whole-topic trace selection and styling.
 - `graphMath.ts` implements time filtering, axis scales, pan, and zoom math.
 - `graphSettings.ts` defines settings, validation, channel styling, and
   persistence.
-- `useGdtGraphLines.ts` consumes shared topic/binding updates and manages
-  bounded graph samples; `types.ts` defines graph-specific types.
+- `useGdtGraphLines.ts` subscribes directly to resolved numeric topics and
+  manages bounded graph samples; `types.ts` defines graph-specific types.
 - `index.ts` exposes the module API.
 - `TimeSeriesGraphModule.module.css` styles the plot and settings panel.
-- `*.test.ts` covers graph math, settings, drag/drop, and GDT line behavior.
+- `*.test.ts` covers graph math, settings, drag/drop, and graph history.
 
 See [Graph controls](../../../../../../docs/GRAPH_CONTROLS.md) for operator
 instructions and [Dashboard data inputs](../../../../../../docs/DATA_SOURCES.md)

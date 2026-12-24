@@ -1,9 +1,4 @@
-import {
-	gdtPathKey,
-	listSchemaFields,
-	parseGdtTopicBinding,
-	type GdtTopicBinding,
-} from "../../data/gdt/gdtBinding";
+import { parseGdtTopicBinding, type GdtTopicBinding } from "../../data/gdt/gdtBinding";
 
 /** Per-display GDT field selection and visibility, saved as JSON. */
 export const TELEMETRY_SETTINGS_KEY = "river-dash-telemetry-overview-v2";
@@ -66,31 +61,14 @@ export function setTelemetryRowVisibility(
 	};
 }
 
-/** Expand one selected topic into its scalar fields, showing at most five by default. */
+/** Add one selected GDT topic. */
 export function addTelemetryTopic(
 	settings: TelemetrySettings,
 	binding: GdtTopicBinding,
 	createId: () => string,
 ): TelemetrySettings {
-	const existing = new Set(
-		settings.rows.map(
-			(row) => `${row.binding.topicName}:${gdtPathKey(row.binding.fieldPath)}`,
-		),
-	);
-	const additions = listSchemaFields(binding.manualSchema).flatMap(
-		(field): TelemetryDisplayRow[] => {
-			const key = `${binding.topicName}:${gdtPathKey(field.path)}`;
-			if (existing.has(key)) return [];
-			existing.add(key);
-			return [
-				{
-					id: createId(),
-					binding: { ...binding, fieldPath: field.path },
-					visible: true,
-				},
-			];
-		},
-	);
+	if (settings.rows.some((row) => row.binding.topic_alias === binding.topic_alias)) return settings;
+	const additions = [{ id: createId(), binding, visible: true }];
 	return {
 		...settings,
 		rows: [...settings.rows, ...additions].slice(0, MAX_SAVED_ROWS),

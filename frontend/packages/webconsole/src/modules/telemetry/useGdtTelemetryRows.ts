@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { GDT, type GlobalDataTable } from "@river-dash/global-data-source";
 import type { Transport } from "@river-dash/global-data-source/network_stream";
-import type { NumericTextKind_t } from "../../data/gdt/gdtFieldTypes";
-import { getGdtBindingHub } from "../../data/gdt/gdtBindingHub";
+import { Enum, Message, NumberBigInteger, NumberDecimal, NumberNorInteger } from "@river-dash/global-data-source/types/types";
+import { resolveBoundTopic, subscribeTopic } from "../../data/gdt/topicSubscription";
 import type { TelemetryDisplayRow } from "./telemetrySettings";
 import { GDT_VALUE_STATUS } from "../../config/gdtEnums";
 
@@ -10,53 +10,53 @@ export interface GdtTelemetryRowValue {
 	readonly status: string;
 	readonly value?: number | string;
 	readonly receivedAtMs?: number;
-	readonly kind?: NumericTextKind_t;
 }
 
-interface GdtTelemetrySnapshot {
-	readonly configKey: string;
-	readonly values: Readonly<Record<string, GdtTelemetryRowValue>>;
+function scalar(value: unknown): number | string | undefined {
+	if (value instanceof NumberDecimal || value instanceof NumberNorInteger) {
+		const number = value.get();
+		return Number.isFinite(number) ? number : undefined;
+	}
+	if (value instanceof NumberBigInteger) {
+		const big = value.get();
+		const number = Number(big);
+		return Number.isSafeInteger(number) ? number : big.toString();
+	}
+	if (value instanceof Message) return value.get();
+	if (value instanceof Enum) return value.get_active()?.name;
+	return undefined;
 }
 
-/** Subscribe to each configured field, including topics declared later. */
+/** Subscribe directly to each configured topic and display scalar topic values. */
 export function useGdtTelemetryRows(
 	rows: readonly TelemetryDisplayRow[],
 	table: GlobalDataTable<Transport> = GDT,
 ) {
-	const configKey = JSON.stringify(rows);
-	const hub = getGdtBindingHub(table);
-	const [snapshot, setSnapshot] = useState<GdtTelemetrySnapshot>({
-		configKey: "",
-		values: {},
-	});
-	const values = snapshot.configKey === configKey ? snapshot.values : {};
-
+	const configKey = JSON.stringify(rows.map(({ id, binding }) => ({ id, topic_alias: binding.topic_alias, unit: binding.unit })));
+	const [values, setValues] = useState<Readonly<Record<string, GdtTelemetryRowValue>>>({});
 	useEffect(() => {
-		const configuredRows = JSON.parse(configKey) as TelemetryDisplayRow[];
-		const unsubscribers = configuredRows.map((row) =>
-			hub.subscribeBinding(row.binding, (state, result, receivedAtMs) => {
-				let next: GdtTelemetryRowValue = { status: state.status };
-				if (state.status === GDT_VALUE_STATUS.Ready) {
-					if (result?.status === GDT_VALUE_STATUS.Ready)
-						next = {
-							status: GDT_VALUE_STATUS.Ready,
-							value: result.field.value,
-							kind: result.field.kind,
-							receivedAtMs: receivedAtMs ?? Date.now(),
-						};
-					else
-						next = {
-							status: result?.status ?? GDT_VALUE_STATUS.Unavailable,
-						};
-				}
-				setSnapshot((current) => {
-					const base = current.configKey === configKey ? current.values : {};
-					return { configKey, values: { ...base, [row.id]: next } };
-				});
-			}),
-		);
+		const configuredRows = JSON.parse(configKey) as Array<{id: string; topic_alias: string; unit: string}>;
+		const unsubscribers = configuredRows.flatMap((row) => {
+			const topic = resolveBoundTopic(table, { ...row, topic: undefined });
+			if (!topic) {
+				setValues((current) => ({ ...current, [row.id]: { status: GDT_VALUE_STATUS.Unavailable } }));
+				return [];
+			}
+			const update = () => {
+				const timestamp = topic.get_last_update_time();
+				const value = timestamp ? scalar(topic.get_data_reference()) : undefined;
+				setValues((current) => ({
+					...current,
+					[row.id]: value === undefined
+						? { status: GDT_VALUE_STATUS.Unavailable }
+						: { status: GDT_VALUE_STATUS.Ready, value, receivedAtMs: Date.now() },
+				}));
+			};
+			const unsubscribe = subscribeTopic(topic, update);
+			update();
+			return [unsubscribe];
+		});
 		return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
-	}, [configKey, hub]);
-
+	}, [configKey, table]);
 	return values;
 }

@@ -3,12 +3,11 @@
 This folder adapts GDT and demo data for dashboard features and projects
 observed command and connection state into UI-facing contracts.
 
-- [`gdt/`](./gdt/) contains GDT binding validation, the shared topic/binding
-  registry, schema/field helpers, timestamped topic writes, and the provider-
-  scoped local Demo topic provider.
+- [`gdt/`](./gdt/) contains whole-topic binding validation, direct GDT topic
+  subscriptions, timestamped topic writes, and the provider-scoped local Demo
+  topic provider.
 - [`commands/`](./commands/) contains pending-command tracking. The GDT-backed
-  observer uses `GdtBindingHub.subscribeTopic`, sharing lifecycle ownership
-  with other consumers of the same table/topic.
+  observer subscribes directly to the request and response topics.
 - [`../protocol/nileTopics.ts`](../protocol/nileTopics.ts) is the canonical
   source for NILE/GDT wire topic names; status decoders remain in focused
   protocol modules.
@@ -23,7 +22,9 @@ observed command and connection state into UI-facing contracts.
   for the status bar and communication history. These are session
   observations, not durable backend histories or proof of physical execution.
 
-Telemetry, graph, and P&ID features read topic updates through the shared GDT
-binding hub. Provider origin is passed separately as immutable metadata. See
+Telemetry, graph, and P&ID features subscribe directly to resolved GDT topics.
+Bindings represent whole topics (not schema-selected fields), and a topic must
+already exist when a consumer subscribes. Provider origin is passed separately
+as immutable metadata. See
 [`docs/DATA_SOURCES.md`](../../../../../docs/DATA_SOURCES.md) and the status
 bar guide in `../components/StatusBar/README.md`.

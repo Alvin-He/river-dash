@@ -11,10 +11,10 @@ import { createPortal } from "react-dom";
 import { GdtTopicBinding } from "../../components/GdtTopicBinding/GdtTopicBinding";
 import { ModuleFrame, MODULE_STATUS } from "../../components/ModuleFrame";
 import { originLabel } from "../../data/telemetry/originLabel";
-import { GDT_FIELD_KIND } from "../../data/gdt/gdtFieldTypes";
-import { gdtPathKey, listSchemaFields } from "../../data/gdt/gdtBinding";
-import type { GdtTopicBinding as GdtTopicBindingConfig } from "../../data/gdt/gdtBinding";
 import { formatReceiptAge } from "./formatReceiptAge";
+import { useGdtTelemetryRows } from "./useGdtTelemetryRows";
+import { TELEMETRY_GDT_FIELD_MIME } from "./channelDrag";
+import type { GdtTopicBinding as GdtTopicBindingConfig } from "../../data/gdt/gdtBinding";
 import {
 	addTelemetryTopic,
 	parseTelemetrySettings,
@@ -24,13 +24,11 @@ import {
 	writeTelemetrySettings,
 	type TelemetrySettings,
 } from "./telemetrySettings";
-import { useGdtTelemetryRows } from "./useGdtTelemetryRows";
 import styles from "./TelemetryModule.module.css";
-import { TELEMETRY_GDT_FIELD_MIME } from "./channelDrag";
 import type { StandProvider } from "../../controller/standProvider";
 
 interface TelemetryModuleProps {
-	provider: StandProvider
+	provider: StandProvider;
 	isAffected?: boolean;
 	storageKey?: string;
 	title?: string;
@@ -142,52 +140,35 @@ export const TelemetryModule = forwardRef<
 							AGE
 						</span>
 					</div>
-					{visibleRows.map((row) => {
+				{visibleRows.map((row) => {
 						const field = values[row.id];
-						const selectedField = listSchemaFields(
-							row.binding.manualSchema,
-						).find(
-							(candidate) =>
-								candidate.pathKey === gdtPathKey(row.binding.fieldPath),
-						);
-						const fieldLabel = selectedField?.label ?? "Value";
-						const value =
-							field?.status !== "schema-mismatch" && field?.value !== undefined
-								? `${field.value}${row.binding.unit ? ` ${row.binding.unit}` : ""}`
-								: field?.status === "schema-mismatch"
-									? "Schema mismatch"
-									: "—";
+						const value = field?.value !== undefined
+							? `${field.value}${row.binding.unit ? ` ${row.binding.unit}` : ""}`
+							: "—";
 						return (
 							<div
-								className={`${styles.row} ${selectedField?.kind === GDT_FIELD_KIND.Number ? styles.draggableRow : ""}`}
+							className={`${styles.row} ${typeof field?.value === "number" ? styles.draggableRow : ""}`}
 								role="row"
 								key={row.id}
-								title={
-									selectedField?.kind === GDT_FIELD_KIND.Number
-										? `Drag ${row.binding.topicName} · ${fieldLabel} to a graph`
-										: `${row.binding.topicName} · ${fieldLabel}`
-								}
+							title={typeof field?.value === "number" ? `Drag ${row.binding.topic_alias} to a graph` : row.binding.topic_alias}
 								data-no-drag
-								draggable={selectedField?.kind === GDT_FIELD_KIND.Number}
-								onDragStart={(event) => {
-									if (selectedField?.kind !== GDT_FIELD_KIND.Number) return;
-									event.dataTransfer.setData(
-										TELEMETRY_GDT_FIELD_MIME,
-										JSON.stringify(row.binding),
-									);
-									event.dataTransfer.effectAllowed = "copy";
-									onBindingDragStart?.(row.binding);
-								}}
-								onDragEnd={onBindingDragEnd}
+							draggable={typeof field?.value === "number"}
+							onDragStart={(event) => {
+								if (typeof field?.value !== "number") return;
+								event.dataTransfer.setData(TELEMETRY_GDT_FIELD_MIME, JSON.stringify(row.binding));
+								event.dataTransfer.effectAllowed = "copy";
+								onBindingDragStart?.(row.binding);
+							}}
+							onDragEnd={onBindingDragEnd}
 							>
 								<span className={styles.channel} role="cell">
-									{row.binding.topicName} · {fieldLabel}
+									{row.binding.topic_alias}
 								</span>
 								<span className={styles.value} role="cell">
 									{value}
 								</span>
 								<span role="cell">
-									{field?.receivedAtMs !== undefined
+								{field?.receivedAtMs !== undefined
 										? formatReceiptAge(field.receivedAtMs, now)
 										: "—"}
 								</span>
@@ -232,8 +213,8 @@ export const TelemetryModule = forwardRef<
 							<div className={styles.channelsActions}>
 								<GdtTopicBinding
 									table={provider.table}
-									label="Add topic"
-									onChange={(binding) => {
+									binding={undefined}
+									setBinding={(binding) => {
 										if (binding)
 											setSettings((current) =>
 												addTelemetryTopic(current, binding, createId),
@@ -253,8 +234,8 @@ export const TelemetryModule = forwardRef<
 							<div className={styles.channelsList}>
 								{settings.rows.length === 0 ? (
 									<p className={styles.channelsHint}>
-										Choose a declared topic or enter a manual schema. Its scalar
-										fields will be added here.
+										Choose a topic already present in the selected provider. Its
+										whole-topic value will be displayed here.
 									</p>
 								) : (
 									settings.rows.map((row) => (
@@ -279,9 +260,8 @@ export const TelemetryModule = forwardRef<
 											/>
 											<GdtTopicBinding
 												table={provider.table}
-												label="GDT field"
 												binding={row.binding}
-												onChange={(binding) => {
+												setBinding={(binding) => {
 													if (!binding) return;
 													setSettings((current) => ({
 														...current,
@@ -293,7 +273,7 @@ export const TelemetryModule = forwardRef<
 											/>
 											<button
 												type="button"
-												aria-label={`Remove ${row.binding.topicName} field`}
+												aria-label={`Remove ${row.binding.topic_alias} field`}
 												onClick={(event) => {
 													event.preventDefault();
 													setSettings((current) =>

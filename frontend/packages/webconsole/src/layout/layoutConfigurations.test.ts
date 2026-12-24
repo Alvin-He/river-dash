@@ -184,10 +184,9 @@ describe("layout configurations", () => {
 						id: "pressure-row",
 						visible: true,
 						binding: {
-							topicName: "stand/pressure",
-							fieldPath: [],
-							manualSchema: { kind: "number-sized" },
+							topic_alias: "stand/pressure",
 							unit: "kPa",
+							topic: undefined,
 						},
 					},
 				],
@@ -211,7 +210,7 @@ describe("layout configurations", () => {
 			parseLayoutSnapshot({
 				...older,
 				telemetrySettings: {
-					rows: [{ id: "bad", binding: { topicName: "" } }],
+					rows: [{ id: "bad", binding: { topic_alias: "" } }],
 				},
 			})?.telemetrySettings,
 		).toEqual({ rows: [] });

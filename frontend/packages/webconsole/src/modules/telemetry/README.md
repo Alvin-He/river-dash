@@ -1,24 +1,24 @@
 # Telemetry overview
 
-`TelemetryModule.tsx` displays configured GDT topic fields in a compact table.
-Its Channels panel can add a topic by exact name, load its current declaration
-or enter a manual schema, toggle fields, remove rows, and clear the list.
-Adding a topic expands its scalar fields, subject
-to the 512-row settings limit. Numeric rows can be dragged to a graph.
+`TelemetryModule.tsx` displays configured whole GDT topics in a compact table.
+Its Channels panel lets the user resolve a topic alias/name, configure an
+optional unit, toggle the row, remove it, or clear the list. Each topic maps
+to one row. Scalar numeric/integer, message, and enum values are displayed;
+structured values are not expanded into selectable fields. Numeric rows can
+be dragged into a graph.
 
-Each instance reads and writes its own validated settings through the storage
-key supplied by `DashboardCanvas`. The same settings can be captured in named
-layout configurations. The AGE column measures time since browser receipt; it is
-not sensor age, network latency, or a health indicator. Schema mismatch and
-unavailable topic states should not be read as current measurements.
+The module subscribes directly to each resolved topic. A topic must exist when
+the subscription starts; it does not wait for later declarations. The AGE
+column measures time since this browser observed an update, not sensor age,
+network latency, or health. Bindings persist their alias and unit; Topic
+handles are resolved at runtime from the selected provider table.
 
 ## Implementation files
 
-- `telemetrySettings.ts` validates, defaults, and persists row selection.
-- `useGdtTelemetryRows.ts` subscribes to topic fields and maps current values
-  and receipt times into table rows.
-- `formatReceiptAge.ts` formats age using the time this browser observed a v2
-  topic timestamp change.
+- `telemetrySettings.ts` validates and persists topic-row selections.
+- `useGdtTelemetryRows.ts` subscribes directly to topics and converts supported
+  scalar values into table rows with receipt times.
+- `formatReceiptAge.ts` formats age from the browser-observed update time.
 - `channelDrag.ts` defines the drag payload consumed by the graph module.
 - `types.ts` and `index.ts` expose module types and exports.
 - `TelemetryModule.module.css` owns table and Channels-panel styling.
