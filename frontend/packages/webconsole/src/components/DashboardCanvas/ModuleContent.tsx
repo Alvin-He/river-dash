@@ -1,14 +1,7 @@
 import type { GdtTopicBinding as GdtTopicBindingConfig } from "../../data/gdt/gdtBinding";
-import type { GlobalDataTable } from "@river-dash/global-data-source";
-import type { Transport } from "@river-dash/global-data-source/network_stream";
 import { MODULE_KIND, type ModuleKind_t } from "../../layout/dashboardLayout";
-import type { DemoStandSimulator } from "../../controller/simulators/standSimulator";
-import type { OperatorEventReader } from "../../contracts/operatorEvents";
-import type { UIController } from "../../controller/UIController";
 import {
-	DASHBOARD_PROVIDER_KIND,
-	type DashboardProviderKind_t,
-	type DashboardOrigin_t,
+	DASHBOARD_PROVIDER_KIND
 } from "../../contracts/dashboardProvider";
 import { DemoStandModule } from "../../modules/demo-stand/DemoStandModule";
 import { ModeControlsModule } from "../../modules/mode-controls/ModeControlsModule";
@@ -23,18 +16,14 @@ import {
 	TimeSeriesGraphModule,
 	type TimeSeriesGraphHandle,
 } from "../../modules/time-series-graph";
+import type { StandProvider } from "../../controller/standProvider";
 
 interface ModuleContentProps {
-	table: GlobalDataTable<Transport>;
 	id: string;
 	kind: ModuleKind_t;
 	label: string;
 	settingsStorageKey?: string;
-	origin: DashboardOrigin_t;
-	provider: DashboardProviderKind_t;
-	controller?: UIController;
-	simulator?: DemoStandSimulator;
-	eventLog: OperatorEventReader;
+	provider: StandProvider;
 	isAffected: boolean;
 	draggedBinding: GdtTopicBindingConfig | null;
 	onBindingDragStart: (binding: GdtTopicBindingConfig) => void;
@@ -45,16 +34,11 @@ interface ModuleContentProps {
 
 /** Renders feature content inside the shared movable module window. */
 export function ModuleContent({
-	table,
 	id,
 	kind,
 	label,
 	settingsStorageKey,
-	origin,
 	provider,
-	controller,
-	simulator,
-	eventLog,
 	isAffected,
 	draggedBinding,
 	onBindingDragStart,
@@ -75,8 +59,7 @@ export function ModuleContent({
 	if (kind === MODULE_KIND.Graphs)
 		return (
 			<TimeSeriesGraphModule
-				table={table}
-				origin={origin}
+				provider={provider}
 				ref={bindGraphRef}
 				storageKey={settingsStorageKey}
 				title={label}
@@ -89,9 +72,8 @@ export function ModuleContent({
 	if (kind === MODULE_KIND.Telemetry)
 		return (
 			<TelemetryModule
-				table={table}
+				provider={provider}
 				ref={bindTelemetryRef}
-				origin={origin}
 				storageKey={settingsStorageKey}
 				title={label}
 				isAffected={isAffected}
@@ -101,54 +83,42 @@ export function ModuleContent({
 		);
 
 	return renderOperationalModule({
-		table,
 		kind,
 		provider,
-		controller,
-		simulator,
-		eventLog,
 		isAffected,
 	});
 }
 
 /** Selects the operational panel or its existing unavailable-state placeholder. */
 function renderOperationalModule({
-	table,
 	kind,
 	provider,
-	controller,
-	simulator,
-	eventLog,
 	isAffected,
 }: Pick<
 	ModuleContentProps,
 	| "kind"
-	| "table"
 	| "provider"
-	| "controller"
-	| "simulator"
-	| "eventLog"
 	| "isAffected"
 >) {
 	switch (kind) {
 		case MODULE_KIND.Pressure:
-			if (provider === DASHBOARD_PROVIDER_KIND.Live)
+			if (provider.kind === DASHBOARD_PROVIDER_KIND.Live)
 				return (
 					<PlaceholderModule
 						title="Stand simulator"
 						message={
-							provider === DASHBOARD_PROVIDER_KIND.Live
+							provider.kind === DASHBOARD_PROVIDER_KIND.Live
 								? "The stand simulator is only available in Demo mode."
 								: "The stand simulator is only available in Demo mode."
 						}
 						isAffected={isAffected}
 					/>
 				);
-			if (simulator && controller)
+			if (provider.simulator && provider.controller)
 				return (
 					<DemoStandModule
-						controller={controller}
-						simulator={simulator}
+						controller={provider.controller}
+						simulator={provider.simulator}
 						isAffected={isAffected}
 					/>
 				);
@@ -160,7 +130,7 @@ function renderOperationalModule({
 				/>
 			);
 		case MODULE_KIND.Controls:
-			if (!controller)
+			if (!provider.controller)
 				return (
 					<PlaceholderModule
 						title="Mode & Valve Control"
@@ -169,12 +139,12 @@ function renderOperationalModule({
 					/>
 				);
 			return (
-				<ModeControlsModule controller={controller} isAffected={isAffected} />
+				<ModeControlsModule controller={provider.controller} isAffected={isAffected} />
 			);
 		case MODULE_KIND.Events:
-			return <OperatorEventsModule log={eventLog} isAffected={isAffected} />;
+			return <OperatorEventsModule log={provider.eventLog} isAffected={isAffected} />;
 		case MODULE_KIND.Pid:
-			return <PIDModule title="P&ID" isAffected={isAffected} table={table} />;
+			return <PIDModule title="P&ID" isAffected={isAffected} table={provider.table} />;
 		default:
 			return (
 				<PlaceholderModule

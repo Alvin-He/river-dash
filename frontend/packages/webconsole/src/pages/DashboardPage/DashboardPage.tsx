@@ -147,12 +147,7 @@ export function DashboardPage({
 				isLocked={isLocked}
 				resetSequence={resetSequence}
 				onModulesChange={setManagedModules}
-				table={provider.table}
-				controller={provider.controller}
-				simulator={provider.simulator}
-				eventLog={provider.eventLog}
-				origin={provider.origin}
-				provider={provider.kind}
+				provider={provider}
 			/>
 			{fullscreenError && (
 				<p className="console-error" role="alert">

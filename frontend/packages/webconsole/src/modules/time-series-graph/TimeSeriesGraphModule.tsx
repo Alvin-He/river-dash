@@ -7,10 +7,7 @@ import {
 	useState,
 } from "react";
 import { createPortal } from "react-dom";
-import type { GlobalDataTable } from "@river-dash/global-data-source";
-import type { Transport } from "@river-dash/global-data-source/network_stream";
 import { ModuleFrame, MODULE_STATUS } from "../../components/ModuleFrame";
-import type { DashboardOrigin_t } from "../../contracts/dashboardProvider";
 import { GDT_FIELD_KIND } from "../../data/gdt/gdtFieldTypes";
 import { originLabel } from "../../data/telemetry/originLabel";
 import { GraphSettingsPanel } from "./GraphSettingsPanel";
@@ -54,6 +51,7 @@ import {
 	parseGdtTopicBinding,
 } from "../../data/gdt/gdtBinding";
 import { useGdtGraphLines } from "./useGdtGraphLines";
+import type { StandProvider } from "../../controller/standProvider";
 
 /** Creates a graph line ID using the browser UUID API when available. */
 function createGraphLineId(): string {
@@ -63,8 +61,7 @@ function createGraphLineId(): string {
 }
 
 interface TimeSeriesGraphModuleProps {
-	table: GlobalDataTable<Transport>;
-	origin: DashboardOrigin_t;
+	provider: StandProvider
 	isAffected?: boolean;
 	storageKey?: string;
 	title?: string;
@@ -187,8 +184,7 @@ export const TimeSeriesGraphModule = forwardRef<
 	TimeSeriesGraphModuleProps
 >(function TimeSeriesGraphModule(
 	{
-		table,
-		origin,
+		provider,
 		isAffected = false,
 		storageKey,
 		title = "Time series graphs",
@@ -230,7 +226,7 @@ export const TimeSeriesGraphModule = forwardRef<
 
 	const { series: gdtSeries, statuses: lineStatuses } = useGdtGraphLines(
 		settings.gdtLines,
-		table,
+		provider.table,
 	);
 	const availableSeries = gdtSeries;
 	const latestSampleTime = getLatestSampleTime(availableSeries);
@@ -586,7 +582,7 @@ export const TimeSeriesGraphModule = forwardRef<
 			<ModuleFrame
 				title={title}
 				status={MODULE_STATUS.Idle}
-				statusLabel={originLabel(origin)}
+				statusLabel={originLabel(provider.origin)}
 				actions={toolbarActions}
 				className={isAffected ? "affected-module" : ""}
 			>
@@ -663,7 +659,7 @@ export const TimeSeriesGraphModule = forwardRef<
 								onResetView={resetView}
 							>
 								<GraphTraceEditor
-									table={table}
+									table={provider.table}
 									settings={settings}
 									series={availableSeries}
 									onAddLine={addGdtLine}

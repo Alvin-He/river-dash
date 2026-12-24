@@ -8,11 +8,8 @@ import {
 	useState,
 } from "react";
 import { createPortal } from "react-dom";
-import type { GlobalDataTable } from "@river-dash/global-data-source";
-import type { Transport } from "@river-dash/global-data-source/network_stream";
 import { GdtTopicBinding } from "../../components/GdtTopicBinding/GdtTopicBinding";
 import { ModuleFrame, MODULE_STATUS } from "../../components/ModuleFrame";
-import type { DashboardOrigin_t } from "../../contracts/dashboardProvider";
 import { originLabel } from "../../data/telemetry/originLabel";
 import { GDT_FIELD_KIND } from "../../data/gdt/gdtFieldTypes";
 import { gdtPathKey, listSchemaFields } from "../../data/gdt/gdtBinding";
@@ -30,10 +27,10 @@ import {
 import { useGdtTelemetryRows } from "./useGdtTelemetryRows";
 import styles from "./TelemetryModule.module.css";
 import { TELEMETRY_GDT_FIELD_MIME } from "./channelDrag";
+import type { StandProvider } from "../../controller/standProvider";
 
 interface TelemetryModuleProps {
-	table: GlobalDataTable<Transport>;
-	origin: DashboardOrigin_t;
+	provider: StandProvider
 	isAffected?: boolean;
 	storageKey?: string;
 	title?: string;
@@ -52,8 +49,7 @@ export const TelemetryModule = forwardRef<
 	TelemetryModuleProps
 >(function TelemetryModule(
 	{
-		table,
-		origin,
+		provider,
 		isAffected = false,
 		storageKey,
 		title = "Telemetry overview",
@@ -70,7 +66,7 @@ export const TelemetryModule = forwardRef<
 	const channelsId = useId();
 	const channelsButtonRef = useRef<HTMLButtonElement>(null);
 	const channelsPanelRef = useRef<HTMLElement>(null);
-	const values = useGdtTelemetryRows(settings.rows, table);
+	const values = useGdtTelemetryRows(settings.rows, provider.table);
 
 	useEffect(() => {
 		const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -115,7 +111,7 @@ export const TelemetryModule = forwardRef<
 		<ModuleFrame
 			title={title}
 			status={MODULE_STATUS.Idle}
-			statusLabel={originLabel(origin)}
+			statusLabel={originLabel(provider.origin)}
 			actions={
 				<button
 					ref={channelsButtonRef}
@@ -235,7 +231,7 @@ export const TelemetryModule = forwardRef<
 							</div>
 							<div className={styles.channelsActions}>
 								<GdtTopicBinding
-									table={table}
+									table={provider.table}
 									label="Add topic"
 									onChange={(binding) => {
 										if (binding)
@@ -282,7 +278,7 @@ export const TelemetryModule = forwardRef<
 												}
 											/>
 											<GdtTopicBinding
-												table={table}
+												table={provider.table}
 												label="GDT field"
 												binding={row.binding}
 												onChange={(binding) => {

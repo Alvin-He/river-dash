@@ -23,11 +23,6 @@ import { useDashboardLayout } from "../../layout/useDashboardLayout";
 import { ModuleWindow } from "../ModuleWindow/ModuleWindow";
 import { MODULE_WINDOW_SOURCE } from "../ModuleWindow/moduleWindowSource";
 import { FloatingModule } from "../FloatingModule";
-import type { UIController } from "../../controller/UIController";
-import type { GlobalDataTable } from "@river-dash/global-data-source";
-import type { Transport } from "@river-dash/global-data-source/network_stream";
-import type { DemoStandSimulator } from "../../controller/simulators/standSimulator";
-import type { OperatorEventReader } from "../../contracts/operatorEvents";
 import { type TelemetryModuleHandle } from "../../modules/telemetry";
 import { TELEMETRY_SETTINGS_KEY } from "../../modules/telemetry/telemetrySettings";
 import { type TimeSeriesGraphHandle } from "../../modules/time-series-graph";
@@ -38,13 +33,11 @@ import {
 import type { TelemetrySettings } from "../../modules/telemetry/telemetrySettings";
 import type { GdtTopicBinding as GdtTopicBindingConfig } from "../../data/gdt/gdtBinding";
 import {
-	DASHBOARD_ORIGIN,
-	DASHBOARD_PROVIDER_KIND,
-	type DashboardOrigin_t,
-	type DashboardProviderKind_t,
+	DASHBOARD_ORIGIN
 } from "../../contracts/dashboardProvider";
 import { ModuleContent } from "./ModuleContent";
 import styles from "./DashboardCanvas.module.css";
+import type { StandProvider } from "../../controller/standProvider";
 
 export type { ManagedModule } from "../../layout/dashboardLayout";
 
@@ -59,14 +52,9 @@ interface DashboardCanvasProps {
 	isLocked: boolean;
 	resetSequence: number;
 	onModulesChange?: (modules: ManagedModule[]) => void;
-	table: GlobalDataTable<Transport>;
-	controller?: UIController;
-	simulator?: DemoStandSimulator;
-	eventLog: OperatorEventReader;
-	origin: DashboardOrigin_t;
 	/** Optional observer used by the canvas isolation browser regression. */
 	onRenderObserver?: () => void;
-	provider?: DashboardProviderKind_t;
+	provider: StandProvider;
 }
 
 /** Resolves the settings storage key for one repeatable module instance. */
@@ -85,13 +73,8 @@ export const DashboardCanvas = forwardRef<
 		isLocked,
 		resetSequence,
 		onModulesChange,
-		table,
-		controller,
-		simulator,
-		eventLog,
-		origin,
 		onRenderObserver,
-		provider = DASHBOARD_PROVIDER_KIND.Demo,
+		provider,
 	},
 	ref,
 ) {
@@ -311,7 +294,6 @@ export const DashboardCanvas = forwardRef<
 							onRemove={!isLocked ? () => removeInstance(id) : undefined}
 						>
 							<ModuleContent
-								table={table}
 								id={id}
 								kind={kind}
 								label={label}
@@ -320,11 +302,7 @@ export const DashboardCanvas = forwardRef<
 										? settingsKey(id, kind)
 										: undefined
 								}
-								origin={origin}
 								provider={provider}
-								controller={controller}
-								simulator={simulator}
-								eventLog={eventLog}
 								isAffected={affectedModuleIds.has(id)}
 								draggedBinding={draggedBinding}
 								onBindingDragStart={setDraggedBinding}
