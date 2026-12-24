@@ -1,8 +1,8 @@
 # Mode and valve controls
 
-Stand operator-mode controls use the same GDT-backed controller in live and demo providers. Live mode connects to stand data and commands; Demo initializes local schemas and simulates responses without connecting to hardware.
+Stand operator-mode controls use the same v2 GDT-backed controller in live and demo providers. Live mode uses the shared network table; Demo owns a separate local table and simulates responses without connecting to hardware.
 Live requests use the backend's NILE topic schemas. Demo initializes those
-schemas locally in GDT, then `GdtDemoStand` simulates responses and reports
+schemas in its local table, then `GdtDemoStand` simulates responses and reports
 without connecting to hardware. Simulated valve reports are not physical
 feedback.
 
@@ -66,15 +66,15 @@ separate predefined control action with valve-dependent behavior.
 3. An accepted valve command can be followed by a later `Valve_*` report.
    Acceptance alone never changes the displayed valve state. The simulator's
    independent mode and valve report controls can inject or clear state.
-4. Live requests use a random session prefix plus a counter. `send_remote_update()`
-   validates against the received declaration and propagates local transport
-   errors without updating received samples optimistically. A successful send
-   means the transport accepted the frame, not that the stand received it.
+4. Live requests use a random session prefix plus a counter. Command payloads
+   update their v2 topic handle and call `notify()`; the topic API propagates
+   updates through the configured transport. A successful notify does not mean
+   the stand received or executed the command.
 5. `UIController` retains the latest 100 request outcomes. A later matching
    topic report may mark one accepted request `REPORTED`, but this correlation
    is informational: reports do not contain a request ID or establish causality.
-   A transport loss or reported connection loss marks outstanding outcomes
-   uncertain. Unacknowledged IDs remain pending until a response is observed;
+   A reported transition to not-connected marks outstanding outcomes uncertain.
+   v2 does not expose a separate transport-disconnect state. Unacknowledged IDs remain pending until a response is observed;
    acknowledged requests awaiting a state report leave the pending list. No
    request is retried automatically.
 
@@ -99,7 +99,7 @@ command schema as live but never forwards it to hardware.
   reports are shown as `UNKNOWN`.
 - The event log is limited to 500 entries in browser memory. It is not a
   persistent stand log and does not implement replay.
-- Browser transport loss invalidates remote reports and retired remote writers. The selected console mode cannot restore ordinary controls until new reports arrive. Backend connection reports are last-reported values and valve reports are not independently verified physical positions. Frontend restrictions are advisory; backend and stand-side checks remain authoritative for physical commands.
+- v2 does not expose a separate browser transport-disconnect or topic-retirement state. Backend connection topics are the last reported values, and valve reports are not independently verified physical positions. Frontend restrictions are advisory; backend and stand-side checks remain authoritative for physical commands.
 
 Live command and valve state discriminants are resolved by declared variant
 names. The explicit NILE valve identifiers remain part of the console mode

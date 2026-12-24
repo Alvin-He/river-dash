@@ -125,5 +125,5 @@ singleton in order to get / initialize topics.
 
 Topics are "declared" across the network when it is initially created.
 A declared topic may not have data yet. Which could cause topic resolution to
-fail. Once a topic is initialized with data, then you can open them either 
+fail. Once a topic is initialized with data, then you can open them either
 through traversing the type tree or using URI aliasing.

@@ -78,9 +78,7 @@ function loadLayout(storageKey: string): {
  * narrowing a browser doesn't overwrite the user's larger-screen arrangement.
  * Drag/resize commits and explicit layout resets update local storage.
  */
-export function useDashboardLayout(
-	viewport: SurfaceBounds,
-) {
+export function useDashboardLayout(viewport: SurfaceBounds) {
 	const storageKey = ACTIVE_LAYOUT_STORAGE_KEY;
 	const [saved, setSaved] = useState(() => loadLayout(storageKey));
 	const committed = saved.layout;

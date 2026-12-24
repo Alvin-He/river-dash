@@ -1,16 +1,9 @@
-import {
-	REMOTE_TOPIC_CHANGED,
-	REMOTE_STREAM_DISCONNECTED,
-	type GlobalDataTable,
-	type TopicInfo,
-} from "@river-dash/global-data-source";
+import { type GlobalDataTable } from "@river-dash/global-data-source";
 import type { Transport } from "@river-dash/global-data-source/network_stream";
-import { TopicOpenMode } from "@river-dash/global-data-source/literals";
 import {
 	EventTopicUpdate,
-	type TopicRead,
-	type TopicRW,
-} from "@river-dash/global-data-source/topic";
+	type Topic,
+} from "@river-dash/global-data-source/topic/topic";
 import {
 	ADT,
 	Enum,
@@ -20,8 +13,7 @@ import {
 	U32,
 	U64,
 	type Any,
-	type DataTypes_t,
-} from "@river-dash/global-data-source/types";
+} from "@river-dash/global-data-source/types/types";
 import { Temporal } from "temporal-polyfill";
 import {
 	NILE_COMMAND_TOPIC,
@@ -61,10 +53,8 @@ import {
 	ambiguousPressureCommand,
 } from "../protocol/commandMessages";
 import { parseCommandResponse } from "../protocol/commandMessages";
-import {
-	connectionReportSample,
-	parseConnectionReport,
-} from "../protocol/connectionReports";
+import { parseConnectionReport } from "../protocol/connectionReports";
+import { publishTopic } from "../data/gdt/topicAccess";
 import {
 	STREAM_ALIVE_TOPIC,
 	COMMAND_ALIVE_TOPIC,
@@ -138,22 +128,16 @@ function wireResponse(
 function currentTopicData(
 	table: GlobalDataTable<Transport>,
 	name: string,
-	allowLocal: boolean,
 ): unknown {
-	const remote = table.get_remote_topic(name);
-	if (remote || !allowLocal) return remote?.sample?.data;
-	const local = table.get_topic(name, TopicOpenMode.Read);
-	if (local.isErr()) return undefined;
-	return local._unsafeUnwrap().read_data();
+	const result = table.get_topic(name);
+	if (result.isErr() || !result.value.get_last_update_time()) return undefined;
+	return result.value.get_data_reference();
 }
 
 /** Handles live connections reported. */
 function liveConnectionsReported(table: GlobalDataTable<Transport>): boolean {
 	return [STREAM_ALIVE_TOPIC, COMMAND_ALIVE_TOPIC].every(
-		(name) =>
-			parseConnectionReport(
-				connectionReportSample(table.get_remote_topic(name))?.data,
-			) === true,
+		(name) => parseConnectionReport(currentTopicData(table, name)) === true,
 	);
 }
 
@@ -165,11 +149,8 @@ function readOperatorMode(
 	// The operator mode is console-owned; it cannot make ordinary controls
 	// available when live connection or valve reports are missing.
 	if (!demo && !readValves(table, false)) return null;
-	const data = currentTopicData(table, GDT_STAND_TOPICS.operatorMode, true);
-	const name = declaredEnumName(
-		data,
-		table.get_all_topics().get(GDT_STAND_TOPICS.operatorMode)?.declaration,
-	);
+	const data = currentTopicData(table, GDT_STAND_TOPICS.operatorMode);
+	const name = declaredEnumName(data, data);
 	return Object.values(OPERATING_MODE).find((mode) => mode === name) ?? null;
 }
 
@@ -183,73 +164,56 @@ function readValves(
 	const states = Object.fromEntries(
 		VALVES.map(({ id }) => {
 			const name = GDT_VALVE_REPORTS[id];
-			const report = table.get_remote_topic(name);
-			const data = currentTopicData(table, name, demo);
-			const compatible =
-				demo ||
-				(report?.info.mode === TopicOpenMode.Read &&
-					report.info.type === Enum.TYPE &&
-					["Open", "Closed", "Unknown"].includes(
-						declaredEnumName(data, report.info.declaration) ?? "",
-					));
+			const data = currentTopicData(table, name);
+			const compatible = data instanceof Enum;
 			if (data === undefined || !compatible) allReported = false;
-			return [id, valveState(data, report?.info.declaration)];
+			return [id, valveState(data, data)];
 		}),
 	) as ValveStates;
 	return allReported ? states : null;
 }
 
 /** Reads command response. */
-function readCommandResponse(table: GlobalDataTable<Transport>, demo: boolean) {
-	if (!demo) {
-		const response = table.get_remote_topic(NILE_COMMAND_RESPONSE_TOPIC);
-		if (
-			response?.info.mode !== TopicOpenMode.Read ||
-			response.info.type !== Group.TYPE
-		)
-			return undefined;
-	}
-	return wireResponse(
-		currentTopicData(table, NILE_COMMAND_RESPONSE_TOPIC, demo),
-	);
+function readCommandResponse(table: GlobalDataTable<Transport>) {
+	const response = currentTopicData(table, NILE_COMMAND_RESPONSE_TOPIC);
+	return response instanceof Group ? wireResponse(response) : undefined;
 }
 
 /** Creates command. */
 function makeCommand(
 	id: string,
 	variant: number,
-	name: string,
 	payload: Any,
-	payloadType: DataTypes_t,
+	declaration: ADT,
 ): Group {
 	const command = new ADT();
-	command.associate(variant, name, payload, payloadType);
+	for (const entry of declaration.get_variants())
+		command.associate(
+			entry.discriminant,
+			entry.name,
+			entry.discriminant === variant ? payload : entry.value,
+		);
 	command.set_active(variant)._unsafeUnwrap();
 	return new Group()
-		.add_value(new Message(id), "id", Message.TYPE)
-		.add_value(command, "command", ADT.TYPE);
+		.add_value(new Message(id), "id")
+		.add_value(command, "command");
 }
 
 /** Handles mode writer. */
-function modeWriter(table: GlobalDataTable<Transport>): TopicRW<Any> {
-	if (!table.get_all_topics().has(GDT_STAND_TOPICS.operatorMode)) {
+function modeWriter(table: GlobalDataTable<Transport>): Topic {
+	if (table.get_topic(GDT_STAND_TOPICS.operatorMode).isErr()) {
 		const safe = enumForMode(OPERATING_MODE.Safe);
-		return table.initialize_topic(
+		table.create_topic(
 			GDT_STAND_TOPICS.operatorMode,
-			TopicOpenMode.ReadWriteMany,
-			Enum.TYPE,
+			true,
 			safe,
 			Temporal.Now.instant(),
-			TopicOpenMode.ReadWriteMany,
-		) as TopicRW<Any>;
+		);
 	}
-	const result = table.get_topic(
-		GDT_STAND_TOPICS.operatorMode,
-		TopicOpenMode.ReadWriteMany,
-	);
+	const result = table.get_topic(GDT_STAND_TOPICS.operatorMode);
 	if (result.isErr())
 		throw new Error("Operator mode topic is waiting for its initial value.");
-	return result._unsafeUnwrap();
+	return result.value;
 }
 
 /** Connect the shared mode controls to the backend's current GDT wire topics. */
@@ -258,18 +222,10 @@ export function createGdtStandController(
 	events: OperatorEventWriter,
 	provider: DashboardProviderKind_t = DASHBOARD_PROVIDER_KIND.Live,
 ): TopicUIController {
-	if (!table.get_all_topics().has(GDT_STAND_TOPICS.operatorMode))
-		modeWriter(table);
-	const modeRead = table.get_topic(
-		GDT_STAND_TOPICS.operatorMode,
-		TopicOpenMode.Read,
-	);
-	const modeHandle: TopicRead<Any> | undefined = modeRead.isOk()
-		? modeRead._unsafeUnwrap()
-		: undefined;
+	const modeHandle = modeWriter(table);
 	let nextId = 1;
-	let commandWriter: TopicRW<Any> | undefined;
-	let commandInfo: TopicInfo | undefined;
+	let commandWriter: Topic | undefined;
+	let commandDeclarationValue: Any | undefined;
 	const demo = provider === DASHBOARD_PROVIDER_KIND.Demo;
 	// A random session prefix avoids collisions with retained or concurrent requests.
 	const sessionId = demo
@@ -282,29 +238,27 @@ export function createGdtStandController(
 		name: string,
 		makePayload: (declaration: Any) => Any,
 	) => {
-		const info = table.get_all_topics().get(NILE_COMMAND_TOPIC);
-		const command = commandDeclaration(info?.declaration);
+		const commandTopic = table.get_topic(NILE_COMMAND_TOPIC);
+		const declaration = commandTopic.isOk()
+			? commandTopic.value.get_data_reference()
+			: undefined;
+		const command = commandDeclaration(declaration);
 		const variant = command && uniqueVariant(command, name);
 		if (!command || !variant || ambiguousPressureCommand(command, name))
 			throw new Error(`Command ${name} is unavailable or ambiguous`);
 		const message = makeCommand(
 			id,
 			variant.discriminant,
-			name,
 			makePayload(variant.value),
-			variant.type,
+			command,
 		);
-		if (!demo) return table.send_remote_update(NILE_COMMAND_TOPIC, message);
-		if (!commandWriter || commandInfo !== info) {
-			const writer = table.get_topic(
-				NILE_COMMAND_TOPIC,
-				TopicOpenMode.ReadWrite,
-			);
+		if (!commandWriter || commandDeclarationValue !== declaration) {
+			const writer = table.get_topic(NILE_COMMAND_TOPIC);
 			if (writer.isErr()) throw new Error("Demo command topic is not ready");
 			commandWriter = writer.value;
-			commandInfo = info;
+			commandDeclarationValue = declaration;
 		}
-		commandWriter.write_data(message);
+		publishTopic(commandWriter, message);
 	};
 
 	const reader: TopicReader = {
@@ -317,7 +271,7 @@ export function createGdtStandController(
 				return readValves(table, demo) as
 					TopicValues[T] | null as TopicValues[T];
 			if (topic === TOPICS.commandResponse)
-				return readCommandResponse(table, demo) as TopicValues[T];
+				return readCommandResponse(table) as TopicValues[T];
 			return undefined;
 		},
 		/** Handles subscribe. */
@@ -342,7 +296,6 @@ export function createGdtStandController(
 				previous = serialized;
 				callback(value);
 			};
-			table.addEventListener(REMOTE_TOPIC_CHANGED, refresh);
 			const names =
 				topic === TOPICS.reportedMode
 					? [GDT_STAND_TOPICS.operatorMode]
@@ -351,16 +304,17 @@ export function createGdtStandController(
 						: topic === TOPICS.commandResponse
 							? [NILE_COMMAND_RESPONSE_TOPIC]
 							: [];
-			const localHandles = names.flatMap((name) => {
-				const result = table.get_topic(name, TopicOpenMode.Read);
-				return result.isOk() ? [result._unsafeUnwrap()] : [];
+			const handles = names.flatMap((name) => {
+				const result = table.get_topic(name);
+				return result.isOk() ? [result.value] : [];
 			});
-			for (const handle of localHandles)
+			for (const handle of handles)
 				handle.addEventListener(EventTopicUpdate.TYPE, refresh);
+			const poll = globalThis.setInterval(refresh, 250);
 			refresh();
 			return () => {
-				table.removeEventListener(REMOTE_TOPIC_CHANGED, refresh);
-				for (const handle of localHandles)
+				globalThis.clearInterval(poll);
+				for (const handle of handles)
 					handle.removeEventListener(EventTopicUpdate.TYPE, refresh);
 			};
 		},
@@ -370,13 +324,9 @@ export function createGdtStandController(
 		publish<T extends TopicName_t>(topic: T, value: TopicValues[T]) {
 			if (topic === TOPICS.requestedMode) {
 				const request = value as TopicValues[typeof TOPICS.requestedMode];
-				const mode = enumForMode(
-					request.mode,
-					table.get_all_topics().get(GDT_STAND_TOPICS.operatorMode)
-						?.declaration,
-				);
+				const mode = enumForMode(request.mode, modeHandle.get_data_reference());
 				if (!demo || request.mode !== OPERATING_MODE.Safe)
-					modeWriter(table).write_data(mode);
+					publishTopic(modeWriter(table), mode);
 				if (request.mode === OPERATING_MODE.Safe)
 					return sendCommand(
 						request.id,
@@ -419,27 +369,27 @@ export function createGdtStandController(
 					.add_value(
 						U64.from(BigInt(request.burn_time_micros))._unsafeUnwrap(),
 						"burn_time_micros",
-						U64.TYPE,
 					)
 					.add_value(
 						I64.from(BigInt(request.ignition_offset_micros))._unsafeUnwrap(),
 						"ignition_offset_micros",
-						I64.TYPE,
 					)
 					.add_value(
 						I64.from(BigInt(request.propellants_offset_micros))._unsafeUnwrap(),
 						"propellants_offset_micros",
-						I64.TYPE,
 					);
 				return sendCommand(request.id, "Fire", (declaration) => {
 					if (
 						!(declaration instanceof Group) ||
-						declaration.length !== timing.length ||
-						!timing.every(
-							(entry, index) =>
-								entry.name === declaration[index]?.name &&
-								entry.type === declaration[index]?.type,
-						)
+						declaration.iter().length !== timing.iter().length ||
+						!timing
+							.iter()
+							.every(
+								(entry, index) =>
+									entry.name === declaration.get_value_idx(index)?.name &&
+									entry.value.TYPE ===
+										declaration.get_value_idx(index)?.value.TYPE,
+							)
 					) {
 						throw new Error("Incompatible Fire timing declaration");
 					}
@@ -456,9 +406,6 @@ export function createGdtStandController(
 		() => `${sessionId}-${nextId++}`,
 		true,
 	);
-	/** Handles disconnect. */
-	const disconnect = () => controller.markOutstandingUncertain();
-	if (!demo) table.addEventListener(REMOTE_STREAM_DISCONNECTED, disconnect);
 	let lastAudit: string | undefined;
 	let wasConnected = !demo && liveConnectionsReported(table);
 	/** Handles audit. */
@@ -481,20 +428,23 @@ export function createGdtStandController(
 			);
 		}
 	};
-	table.addEventListener(REMOTE_TOPIC_CHANGED, audit);
-	modeHandle?.addEventListener(EventTopicUpdate.TYPE, audit);
-	const localValveHandles = Object.values(GDT_VALVE_REPORTS).flatMap((name) => {
-		const result = table.get_topic(name, TopicOpenMode.Read);
-		return result.isOk() ? [result._unsafeUnwrap()] : [];
+	const auditTopicNames = [
+		GDT_STAND_TOPICS.operatorMode,
+		...Object.values(GDT_VALVE_REPORTS),
+		STREAM_ALIVE_TOPIC,
+		COMMAND_ALIVE_TOPIC,
+	];
+	const auditHandles = auditTopicNames.flatMap((name) => {
+		const result = table.get_topic(name);
+		return result.isOk() ? [result.value] : [];
 	});
-	for (const handle of localValveHandles)
+	for (const handle of auditHandles)
 		handle.addEventListener(EventTopicUpdate.TYPE, audit);
+	const auditPoll = globalThis.setInterval(audit, 250);
 	audit();
 	controller.addDisposeHandler(() => {
-		table.removeEventListener(REMOTE_TOPIC_CHANGED, audit);
-		table.removeEventListener(REMOTE_STREAM_DISCONNECTED, disconnect);
-		modeHandle?.removeEventListener(EventTopicUpdate.TYPE, audit);
-		for (const handle of localValveHandles)
+		globalThis.clearInterval(auditPoll);
+		for (const handle of auditHandles)
 			handle.removeEventListener(EventTopicUpdate.TYPE, audit);
 	});
 	return controller;

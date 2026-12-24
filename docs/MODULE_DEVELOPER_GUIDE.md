@@ -109,7 +109,14 @@ export function ValveControlModule({
 
 There is **no dedicated layout context or resize API** exposed by `ModuleFrame` to its children. The public `ModuleFrame` surface is the props table above. `FloatingModule` receives callbacks from `useDashboardLayout` via `DashboardCanvas`; feature components don't currently receive those callbacks, panel dimensions, resize direction, or a `setMinSize` function.
 
-Feature modules can use normal React props/hooks and their own data adapters. `TelemetryModule` and `TimeSeriesGraphModule` receive immutable provider `origin` metadata and subscribe to configured fields through the shared GDT binding hub; they do not receive `readings` or `series` props. `DashboardCanvas` does not subscribe to telemetry updates. `ModuleFrame` does not supply data. See [Data source integration](DATA_SOURCES.md) for provider behavior and the current Live/Demo selection.
+Feature modules can use normal React props/hooks and feature-specific data
+logic. `TelemetryModule`, `TimeSeriesGraphModule`, and the P&ID path receive the
+selected provider's GDT `table` from `DashboardCanvas`; Live uses the shared GDT
+singleton and Demo uses its own local table. Telemetry and graph hooks subscribe
+to configured fields through the webconsole's shared v2 binding hub; modules do
+not receive `readings` or `series` props. `DashboardCanvas` does not subscribe
+to telemetry updates. `ModuleFrame` does not supply data. See [Data source
+integration](DATA_SOURCES.md) for v2 topic behavior and provider selection.
 
 ### Where constraints actually live
 

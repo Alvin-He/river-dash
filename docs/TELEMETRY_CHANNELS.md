@@ -1,26 +1,25 @@
 # Configuring telemetry displays
 
-Each telemetry display has its own list of selected GDT fields. The **Channels**
-panel can add any declared topic or a manually entered topic/schema. By default,
-automatic discovery is enabled: declared topics accepted by
-`isStandTelemetryTopic` are added as they appear. River Dash operational topics
-such as command and connection reports are excluded from this auto-discovery.
+Each telemetry display has its own list of selected GDT fields. In **Channels**,
+enter an exact topic name, then load its current declaration if it is already
+available or edit a schema manually. There is no topic catalog or automatic
+topic discovery. A manually entered topic can be saved before it appears; the
+row reports unavailable until GDT has a timestamped value for that topic.
 
 Adding a topic creates rows for its scalar fields, initially visible. The list
 supports up to 512 rows. You can hide a row without removing its configuration,
-or remove it from the list. Numeric fields can be dragged to a graph. Automatic
-discovery can be disabled in the Channels panel; manually added topics remain
-available.
+or remove it from the list. Numeric fields can be dragged to a graph.
 
-Selections, visibility, and discovery preference are saved as JSON in
-browser-local storage per telemetry module instance. Named dashboard layouts
+Selections and visibility are saved as JSON in browser-local storage per
+telemetry module instance. Named dashboard layouts
 also capture and restore these settings. If browser storage is unavailable,
 changes remain usable for the current session.
 
-The table shows the configured topic/field, its latest accepted value, and
-elapsed browser receipt time. AGE is not sensor age, network latency, or a
-health indicator. A disconnected topic is reported as disconnected; do not
-interpret this as a current reading.
+The table shows the configured topic/field, its latest typed value, and elapsed
+browser-observed time since the topic timestamp last changed. AGE is not sensor
+age, network latency, or a health indicator. GDT v2 does not expose a separate
+disconnected-topic state; unavailable or schema-mismatched values are not
+current measurements.
 
 ## Source files
 
@@ -31,7 +30,7 @@ interpret this as a current reading.
 - `frontend/packages/webconsole/src/modules/telemetry/useGdtTelemetryRows.ts`:
   GDT field subscriptions and value extraction.
 - `frontend/packages/webconsole/src/components/GdtTopicBinding/GdtTopicBinding.tsx`:
-  dynamic topic picker and manual schema editor.
+  exact-name binding form, current-schema loader, and manual schema editor.
 - `frontend/packages/webconsole/src/components/DashboardCanvas/DashboardCanvas.tsx`:
   per-module settings save and restore.
 - `frontend/packages/webconsole/src/layout/layoutConfigurations.ts`:

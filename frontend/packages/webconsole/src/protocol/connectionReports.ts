@@ -1,28 +1,13 @@
-import type {
-	RemoteTopicSample,
-	RemoteTopicState,
-} from "@river-dash/global-data-source";
-import {
-	DataTypes,
-	TopicOpenMode,
-} from "@river-dash/global-data-source/literals";
+import { U32 } from "@river-dash/global-data-source/types/types";
 
-/** Returns a current read-only U32 sample that can establish connectivity. */
-export function connectionReportSample(
-	topic: RemoteTopicState | undefined,
-): RemoteTopicSample | undefined {
-	return !topic?.disconnected &&
-		topic?.info.mode === TopicOpenMode.Read &&
-		topic.info.type === DataTypes.U32
-		? topic.sample
-		: undefined;
-}
-
-/** Decodes the backend's 0/1 U32 connection report. */
+/** Reads the backend's typed U32 0/1 connection report. */
 export function parseConnectionReport(data: unknown): boolean | undefined {
-	if (typeof data !== "object" || data === null) return undefined;
-	const value = (data as { int?: unknown }).int;
+	const value = data instanceof U32 ? data.get() : data;
 	if (value === 0) return false;
 	if (value === 1) return true;
+	if (typeof value !== "object" || value === null) return undefined;
+	const int = (value as { int?: unknown }).int;
+	if (int === 0) return false;
+	if (int === 1) return true;
 	return undefined;
 }

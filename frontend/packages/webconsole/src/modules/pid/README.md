@@ -11,7 +11,7 @@ stand process schematic or live NILE topic map. Replace and validate those
 bindings against an approved diagram and actual telemetry schemas before using
 them to present operational data.
 
-`diagramDataSource.ts` subscribes through the shared GDT topic lifecycle,
+`diagramDataSource.ts` subscribes through the selected provider's GDT topic lifecycle,
 decodes River Dash values for the viewer, and reports unavailable or invalid
 topic states. It marks freshness as unconfirmed: a displayed value is not a
 sensor-health or physical-state guarantee. `PIDModule.module.css` styles the

@@ -1,4 +1,5 @@
 import { EVENT_SEVERITY, type EventSeverity_t } from "../../config/eventEnums";
+import { Message } from "@river-dash/global-data-source/types/types";
 
 /** Uppercase severities expected by the backend log response. */
 export const BACKEND_LOG_SEVERITY = {
@@ -67,6 +68,7 @@ export function parseBackendLog(raw: string): BackendLog | undefined {
 
 /** Handles message string. */
 export function messageString(data: unknown): string | undefined {
+	if (data instanceof Message) return data.get();
 	if (typeof data !== "object" || data === null) return undefined;
 	const str = (data as { str?: unknown }).str;
 	return typeof str === "string" ? str : undefined;

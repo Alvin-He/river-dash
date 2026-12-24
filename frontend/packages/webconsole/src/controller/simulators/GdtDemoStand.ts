@@ -1,19 +1,16 @@
 import type { GlobalDataTable } from "@river-dash/global-data-source";
 import type { Transport } from "@river-dash/global-data-source/network_stream";
-import { TopicOpenMode } from "@river-dash/global-data-source/literals";
 import {
 	EventTopicUpdate,
-	type TopicRead,
-	type TopicRW,
-} from "@river-dash/global-data-source/topic";
+	type Topic,
+} from "@river-dash/global-data-source/topic/topic";
 import {
 	ADT,
 	Enum,
 	Group,
 	Message,
 	U32,
-	type Any,
-} from "@river-dash/global-data-source/types";
+} from "@river-dash/global-data-source/types/types";
 import {
 	NILE_COMMAND_TOPIC,
 	NILE_COMMAND_RESPONSE_TOPIC,
@@ -50,6 +47,7 @@ import {
 	type Unsubscribe,
 } from "../topics";
 import { DEMO_STAND_AUTO_STEP_DELAY_MS } from "../../config/demoStand";
+import { publishTopic } from "../../data/gdt/topicAccess";
 
 const VALVE_BY_COMMAND = new Map<GdtValveCommandVariant_t, ValveId_t>(
 	Object.entries(GDT_VALVE_COMMAND_VARIANT).map(([id, variant]) => [
@@ -61,9 +59,7 @@ const VALVE_BY_COMMAND = new Map<GdtValveCommandVariant_t, ValveId_t>(
 /** Handles enum value. */
 function enumValue(variants: readonly string[], active: number): Enum {
 	const value = new Enum();
-	variants.forEach((name, index) =>
-		value.associate(index, name, undefined, undefined),
-	);
+	variants.forEach((name, index) => value.associate(index, name));
 	if (active >= 0) value.set_active(active)._unsafeUnwrap();
 	return value;
 }
@@ -82,7 +78,8 @@ function primitive(value: unknown): unknown {
 
 /** Handles group values. */
 function groupValues(value: unknown): unknown[] | undefined {
-	if (value instanceof Group) return value.map(({ value: item }) => item);
+	if (value instanceof Group)
+		return value.iter().map(({ value: item }) => item);
 	return Array.isArray(value) ? value : undefined;
 }
 
@@ -115,10 +112,10 @@ function numberAt(values: unknown[], index: number): number | undefined {
 /** Simulates the backend command/report topics locally inside GDT. */
 export class GdtDemoStand implements DemoStandSimulator {
 	private readonly table: GlobalDataTable<Transport>;
-	private readonly commandReader: TopicRead<Any>;
-	private readonly modeWriter: TopicRW<Any>;
-	private readonly responseWriter: TopicRW<Any>;
-	private readonly valveWriters: Record<ValveId_t, TopicRW<Any>>;
+	private readonly commandReader: Topic;
+	private readonly modeWriter: Topic;
+	private readonly responseWriter: Topic;
+	private readonly valveWriters: Record<ValveId_t, Topic>;
 	private readonly requests: DemoStandPendingRequest[] = [];
 	private readonly acceptedModes: DemoStandAcceptedMode[] = [];
 	private readonly acceptedValves: DemoStandAcceptedValve[] = [];
@@ -136,23 +133,19 @@ export class GdtDemoStand implements DemoStandSimulator {
 		autoProcess = DEMO_STAND_AUTO_PROCESS_DEFAULT,
 	) {
 		this.table = table;
-		this.commandReader = table
-			.get_topic(NILE_COMMAND_TOPIC, TopicOpenMode.Read)
-			._unsafeUnwrap();
+		this.commandReader = table.get_topic(NILE_COMMAND_TOPIC)._unsafeUnwrap();
 		this.modeWriter = table
-			.get_topic(GDT_STAND_TOPICS.operatorMode, TopicOpenMode.ReadWriteMany)
+			.get_topic(GDT_STAND_TOPICS.operatorMode)
 			._unsafeUnwrap();
 		this.responseWriter = table
-			.get_topic(NILE_COMMAND_RESPONSE_TOPIC, TopicOpenMode.ReadWriteMany)
+			.get_topic(NILE_COMMAND_RESPONSE_TOPIC)
 			._unsafeUnwrap();
 		this.valveWriters = Object.fromEntries(
 			VALVES.map(({ id }) => [
 				id,
-				table
-					.get_topic(GDT_VALVE_REPORTS[id], TopicOpenMode.ReadWriteMany)
-					._unsafeUnwrap(),
+				table.get_topic(GDT_VALVE_REPORTS[id])._unsafeUnwrap(),
 			]),
-		) as Record<ValveId_t, TopicRW<Any>>;
+		) as Record<ValveId_t, Topic>;
 		this.autoProcessing = autoProcess;
 		this.commandReader.addEventListener(EventTopicUpdate.TYPE, this.onCommand);
 		this.receiveCommand();
@@ -172,15 +165,16 @@ export class GdtDemoStand implements DemoStandSimulator {
 	}
 	/** Report mode. */
 	reportMode(mode: OperatingMode_t): void {
-		this.modeWriter.write_data(this.modeValue(mode));
+		publishTopic(this.modeWriter, this.modeValue(mode));
 	}
 	/** Clear reported mode. */
 	clearReportedMode(): void {
-		this.modeWriter.write_data(enumValue(Object.values(OPERATING_MODE), -1));
+		publishTopic(this.modeWriter, enumValue(Object.values(OPERATING_MODE), -1));
 	}
 	/** Report valve. */
 	reportValve(valve: ValveId_t, state: ValveState_t): void {
-		this.valveWriters[valve].write_data(
+		publishTopic(
+			this.valveWriters[valve],
 			enumValue(
 				Object.values(VALVE_REPORT_NAME),
 				state === VALVE_STATE.Open
@@ -194,7 +188,7 @@ export class GdtDemoStand implements DemoStandSimulator {
 	/** Clear valve reports. */
 	clearValveReports(): void {
 		for (const writer of Object.values(this.valveWriters))
-			writer.write_data(enumValue(Object.values(VALVE_REPORT_NAME), -1));
+			publishTopic(writer, enumValue(Object.values(VALVE_REPORT_NAME), -1));
 	}
 	/** Returns pending requests. */
 	getPendingRequests(): readonly DemoStandPendingRequest[] {
@@ -281,7 +275,7 @@ export class GdtDemoStand implements DemoStandSimulator {
 
 	/** Receive command. */
 	private receiveCommand(): void {
-		const fields = groupValues(this.commandReader.read_data());
+		const fields = groupValues(this.commandReader.get_data_reference());
 		if (!fields || fields.length === 0) return;
 		const id = primitive(fields[0]);
 		if (typeof id !== "string" || !id || this.seenIds.has(id)) return;
@@ -363,12 +357,9 @@ export class GdtDemoStand implements DemoStandSimulator {
 
 	/** Handles rejection reason. */
 	private rejectionReason(command: DemoStandPendingRequest): string | null {
-		const modeTopic = this.table.get_topic(
-			GDT_STAND_TOPICS.operatorMode,
-			TopicOpenMode.Read,
-		);
+		const modeTopic = this.table.get_topic(GDT_STAND_TOPICS.operatorMode);
 		const mode = modeTopic.isOk()
-			? modeFromTopic(modeTopic._unsafeUnwrap().read_data())
+			? modeFromTopic(modeTopic._unsafeUnwrap().get_data_reference())
 			: null;
 		if (command.kind === COMMAND_KIND.Mode) {
 			const valveStates = Object.fromEntries(
@@ -389,11 +380,12 @@ export class GdtDemoStand implements DemoStandSimulator {
 	}
 	/** Publish response. */
 	private publishResponse(id: string, code: number, message: string): void {
-		this.responseWriter.write_data(
+		publishTopic(
+			this.responseWriter,
 			new Group()
-				.add_value(new Message(id), "id", Message.TYPE)
-				.add_value(U32.from(code)._unsafeUnwrap(), "status_code", U32.TYPE)
-				.add_value(new Message(message), "message", Message.TYPE),
+				.add_value(new Message(id), "id")
+				.add_value(U32.from(code)._unsafeUnwrap(), "status_code")
+				.add_value(new Message(message), "message"),
 		);
 	}
 	/** Handles mode value. */
@@ -468,12 +460,9 @@ export class GdtDemoStand implements DemoStandSimulator {
 
 	/** Decodes one current valve report, treating absent/unknown values conservatively. */
 	private valveState(id: ValveId_t): ValveState_t {
-		const topic = this.table.get_topic(
-			GDT_VALVE_REPORTS[id],
-			TopicOpenMode.Read,
-		);
+		const topic = this.table.get_topic(GDT_VALVE_REPORTS[id]);
 		if (!topic.isOk()) return VALVE_STATE.Unknown;
-		const report = topic._unsafeUnwrap().read_data();
+		const report = topic._unsafeUnwrap().get_data_reference();
 		if (report instanceof Enum) {
 			const active = report.get_active()?.discriminant;
 			if (active === GDT_VALVE_TARGET_VARIANT.Open) return VALVE_STATE.Open;

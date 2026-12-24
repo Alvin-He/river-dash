@@ -158,7 +158,7 @@ class RootTopicState
 			.map((t) => {
 				const topic = new RootTopicState(
 					t.name,
-					true,
+					false,
 					remote_notifier,
 					t.declaration,
 					undefined,

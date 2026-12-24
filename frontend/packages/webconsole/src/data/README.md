@@ -4,8 +4,8 @@ This folder adapts GDT and demo data for dashboard features and projects
 observed command and connection state into UI-facing contracts.
 
 - [`gdt/`](./gdt/) contains GDT binding validation, the shared topic/binding
-  registry, telemetry topic declarations, field types, and the local Demo
-  topic provider.
+  registry, schema/field helpers, timestamped topic writes, and the provider-
+  scoped local Demo topic provider.
 - [`commands/`](./commands/) contains pending-command tracking. The GDT-backed
   observer uses `GdtBindingHub.subscribeTopic`, sharing lifecycle ownership
   with other consumers of the same table/topic.

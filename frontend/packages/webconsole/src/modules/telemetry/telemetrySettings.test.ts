@@ -118,7 +118,6 @@ describe("Telemetry display topic selections", () => {
 		expect(parsed.rows[0]?.visible).toBe(true);
 		expect(parseTelemetrySettings({ rows: "bad" })).toEqual({
 			rows: [],
-			autoDiscover: true,
 		});
 	});
 
@@ -129,7 +128,7 @@ describe("Telemetry display topic selections", () => {
 			setItem: (key: string, value: string) => memory.set(key, value),
 		});
 		const settings = addTelemetryTopic(
-			{ rows: [], autoDiscover: false },
+			{ rows: [] },
 			topicBinding(2),
 			(() => {
 				let nextId = 0;
@@ -150,7 +149,7 @@ describe("Telemetry display topic selections", () => {
 				throw new Error("blocked");
 			},
 		});
-		expect(readTelemetrySettings()).toEqual({ rows: [], autoDiscover: true });
+		expect(readTelemetrySettings()).toEqual({ rows: [] });
 		expect(() => writeTelemetrySettings({ rows: [] })).not.toThrow();
 	});
 });

@@ -1,4 +1,3 @@
-import { isStandTelemetryTopic } from "../../data/gdt/nileTelemetryTopics";
 import {
 	forwardRef,
 	useEffect,
@@ -8,6 +7,8 @@ import {
 	useState,
 } from "react";
 import { createPortal } from "react-dom";
+import type { GlobalDataTable } from "@river-dash/global-data-source";
+import type { Transport } from "@river-dash/global-data-source/network_stream";
 import { ModuleFrame, MODULE_STATUS } from "../../components/ModuleFrame";
 import type { DashboardOrigin_t } from "../../contracts/dashboardProvider";
 import { GDT_FIELD_KIND } from "../../data/gdt/gdtFieldTypes";
@@ -44,8 +45,6 @@ import type { GraphSettings, ChannelDisplaySettings } from "./graphSettings";
 import styles from "./TimeSeriesGraphModule.module.css";
 import type { GraphSeries } from "./types";
 import { TELEMETRY_GDT_FIELD_MIME } from "../telemetry/channelDrag";
-import { getGdtTopicCatalog } from "@river-dash/global-data-source/topic_subscription";
-import { DataTypes } from "@river-dash/global-data-source/literals";
 import { GDT_VALUE_STATUS } from "../../config/gdtEnums";
 import type { GdtTopicBinding as GdtTopicBindingConfig } from "../../data/gdt/gdtBinding";
 import {
@@ -53,21 +52,8 @@ import {
 	gdtChannelIdForBinding,
 	listSchemaFields,
 	parseGdtTopicBinding,
-	schemaFromDeclaration,
 } from "../../data/gdt/gdtBinding";
 import { useGdtGraphLines } from "./useGdtGraphLines";
-
-const MAX_AUTO_DISCOVERED_LINES = 5;
-const NUMERIC_GDT_TYPES = new Set<string>([
-	DataTypes.U16,
-	DataTypes.U32,
-	DataTypes.U64,
-	DataTypes.I16,
-	DataTypes.I32,
-	DataTypes.I64,
-	DataTypes.F32,
-	DataTypes.F64,
-]);
 
 /** Creates a graph line ID using the browser UUID API when available. */
 function createGraphLineId(): string {
@@ -76,83 +62,8 @@ function createGraphLineId(): string {
 		: `line-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-/** Take one GDT catalog snapshot when a graph is created and save its initial lines. */
-function readInitialGraphSettings(storageKey?: string): GraphSettings {
-	const catalog = getGdtTopicCatalog();
-	const settings = readGraphSettings(undefined, storageKey);
-	if (settings.gdtDiscoveryComplete) return settings;
-	const existingAutoCount = settings.gdtLines.filter((line) =>
-		line.id.startsWith("discovered:"),
-	).length;
-	const remainingAutoSlots = Math.max(
-		0,
-		Math.min(
-			MAX_AUTO_DISCOVERED_LINES - existingAutoCount,
-			MAX_SAVED_CHANNELS - settings.gdtLines.length,
-		),
-	);
-	if (remainingAutoSlots === 0)
-		return { ...settings, gdtDiscoveryComplete: true };
-
-	const existingChannels = new Set(
-		settings.gdtLines.flatMap((line) =>
-			line.binding
-				? [gdtChannelIdForBinding(line.binding)].filter(
-						(id): id is string => id !== undefined,
-					)
-				: [],
-		),
-	);
-	const discoveredLines = catalog.flatMap((topic) => {
-		if (
-			/command.*response|response.*command/i.test(topic.name) ||
-			!NUMERIC_GDT_TYPES.has(topic.type)
-		)
-			return [];
-		const manualSchema = schemaFromDeclaration(topic.declaration);
-		return [
-			{
-				id: `discovered:${topic.name}`,
-				binding: {
-					topicName: topic.name,
-					fieldPath: [],
-					manualSchema,
-					unit: "",
-				},
-			},
-		];
-	});
-
-	let additionsCount = 0;
-	const additions = discoveredLines.flatMap((line) => {
-		const channelId = gdtChannelIdForBinding(line.binding);
-		if (
-			additionsCount >= remainingAutoSlots ||
-			!channelId ||
-			existingChannels.has(channelId)
-		)
-			return [];
-		existingChannels.add(channelId);
-		additionsCount += 1;
-		return [line];
-	});
-	return {
-		...settings,
-		gdtDiscoveryComplete: true,
-		gdtLines: [...settings.gdtLines, ...additions],
-		attachedChannels:
-			settings.attachedChannels === null
-				? null
-				: [
-						...new Set([
-							...settings.attachedChannels,
-							...additions.map((line) => `gdt-line:${line.id}`),
-						]),
-					],
-	};
-}
-
 interface TimeSeriesGraphModuleProps {
+	table: GlobalDataTable<Transport>;
 	origin: DashboardOrigin_t;
 	isAffected?: boolean;
 	storageKey?: string;
@@ -276,6 +187,7 @@ export const TimeSeriesGraphModule = forwardRef<
 	TimeSeriesGraphModuleProps
 >(function TimeSeriesGraphModule(
 	{
+		table,
 		origin,
 		isAffected = false,
 		storageKey,
@@ -286,7 +198,7 @@ export const TimeSeriesGraphModule = forwardRef<
 	ref,
 ) {
 	const [settings, setSettings] = useState<GraphSettings>(() =>
-		readInitialGraphSettings(storageKey),
+		readGraphSettings(undefined, storageKey),
 	);
 	const settingsId = useId();
 	const [settingsOpen, setSettingsOpen] = useState(false);
@@ -318,6 +230,7 @@ export const TimeSeriesGraphModule = forwardRef<
 
 	const { series: gdtSeries, statuses: lineStatuses } = useGdtGraphLines(
 		settings.gdtLines,
+		table,
 	);
 	const availableSeries = gdtSeries;
 	const latestSampleTime = getLatestSampleTime(availableSeries);
@@ -750,9 +663,9 @@ export const TimeSeriesGraphModule = forwardRef<
 								onResetView={resetView}
 							>
 								<GraphTraceEditor
+									table={table}
 									settings={settings}
 									series={availableSeries}
-									includeTopic={isStandTelemetryTopic}
 									onAddLine={addGdtLine}
 									onShowAll={showAllChannels}
 									onHideAll={hideAllChannels}

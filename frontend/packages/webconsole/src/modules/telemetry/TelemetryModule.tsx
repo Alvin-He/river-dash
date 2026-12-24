@@ -8,22 +8,14 @@ import {
 	useState,
 } from "react";
 import { createPortal } from "react-dom";
+import type { GlobalDataTable } from "@river-dash/global-data-source";
+import type { Transport } from "@river-dash/global-data-source/network_stream";
 import { GdtTopicBinding } from "../../components/GdtTopicBinding/GdtTopicBinding";
 import { ModuleFrame, MODULE_STATUS } from "../../components/ModuleFrame";
-import {
-	getGdtTopicCatalog,
-	subscribeToGdtTopicCatalog,
-} from "@river-dash/global-data-source/topic_subscription";
-import type { TopicInfo } from "@river-dash/global-data-source/global_data_table";
 import type { DashboardOrigin_t } from "../../contracts/dashboardProvider";
-import { isStandTelemetryTopic } from "../../data/gdt/nileTelemetryTopics";
 import { originLabel } from "../../data/telemetry/originLabel";
 import { GDT_FIELD_KIND } from "../../data/gdt/gdtFieldTypes";
-import {
-	gdtPathKey,
-	listSchemaFields,
-	schemaFromDeclaration,
-} from "../../data/gdt/gdtBinding";
+import { gdtPathKey, listSchemaFields } from "../../data/gdt/gdtBinding";
 import type { GdtTopicBinding as GdtTopicBindingConfig } from "../../data/gdt/gdtBinding";
 import { formatReceiptAge } from "./formatReceiptAge";
 import {
@@ -40,6 +32,7 @@ import styles from "./TelemetryModule.module.css";
 import { TELEMETRY_GDT_FIELD_MIME } from "./channelDrag";
 
 interface TelemetryModuleProps {
+	table: GlobalDataTable<Transport>;
 	origin: DashboardOrigin_t;
 	isAffected?: boolean;
 	storageKey?: string;
@@ -59,6 +52,7 @@ export const TelemetryModule = forwardRef<
 	TelemetryModuleProps
 >(function TelemetryModule(
 	{
+		table,
 		origin,
 		isAffected = false,
 		storageKey,
@@ -71,41 +65,12 @@ export const TelemetryModule = forwardRef<
 	const [settings, setSettings] = useState<TelemetrySettings>(() =>
 		readTelemetrySettings(storageKey),
 	);
-	const [topics, setTopics] = useState<readonly TopicInfo[]>(() =>
-		getGdtTopicCatalog(),
-	);
 	const [channelsOpen, setChannelsOpen] = useState(false);
 	const [now, setNow] = useState(Date.now);
 	const channelsId = useId();
 	const channelsButtonRef = useRef<HTMLButtonElement>(null);
 	const channelsPanelRef = useRef<HTMLElement>(null);
-	const values = useGdtTelemetryRows(settings.rows);
-
-	useEffect(() => {
-		if (settings.autoDiscover === false) return;
-		return subscribeToGdtTopicCatalog(setTopics);
-	}, [settings.autoDiscover]);
-	useEffect(() => {
-		if (settings.autoDiscover === false) return;
-		setSettings((current) =>
-			topics
-				.filter(({ name }) => isStandTelemetryTopic(name))
-				.reduce(
-					(next, topic) =>
-						addTelemetryTopic(
-							next,
-							{
-								topicName: topic.name,
-								fieldPath: [],
-								manualSchema: schemaFromDeclaration(topic.declaration),
-								unit: "",
-							},
-							createId,
-						),
-					current,
-				),
-		);
-	}, [topics, settings.autoDiscover]);
+	const values = useGdtTelemetryRows(settings.rows, table);
 
 	useEffect(() => {
 		const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -270,7 +235,7 @@ export const TelemetryModule = forwardRef<
 							</div>
 							<div className={styles.channelsActions}>
 								<GdtTopicBinding
-									includeTopic={isStandTelemetryTopic}
+									table={table}
 									label="Add topic"
 									onChange={(binding) => {
 										if (binding)
@@ -289,19 +254,6 @@ export const TelemetryModule = forwardRef<
 									Clear list
 								</button>
 							</div>
-							<label className={styles.autoDiscoverToggle}>
-								<input
-									type="checkbox"
-									checked={settings.autoDiscover !== false}
-									onChange={(event) =>
-										setSettings((current) => ({
-											...current,
-											autoDiscover: event.target.checked,
-										}))
-									}
-								/>
-								<span>Auto-discover topics</span>
-							</label>
 							<div className={styles.channelsList}>
 								{settings.rows.length === 0 ? (
 									<p className={styles.channelsHint}>
@@ -330,7 +282,7 @@ export const TelemetryModule = forwardRef<
 												}
 											/>
 											<GdtTopicBinding
-												includeTopic={isStandTelemetryTopic}
+												table={table}
 												label="GDT field"
 												binding={row.binding}
 												onChange={(binding) => {

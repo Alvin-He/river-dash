@@ -1,9 +1,5 @@
 import { describe, expect, test } from "vitest";
 import {
-	DataTypes,
-	TopicOpenMode,
-} from "@river-dash/global-data-source/literals";
-import {
 	Enum,
 	ADT,
 	F32,
@@ -17,7 +13,7 @@ import {
 	U16,
 	U32,
 	U64,
-} from "@river-dash/global-data-source/types";
+} from "@river-dash/global-data-source/types/types";
 import {
 	gdtChannelIdForBinding,
 	flattenGdtTopicValue,
@@ -55,9 +51,9 @@ describe("GDT binding schema", () => {
 
 	test("auto-discovery field enumeration skips enum and message declarations", () => {
 		const declaration = new Record()
-			.add_value(U16.from(0)._unsafeUnwrap(), "Count", U16.TYPE)
-			.add_value(new Enum().associate(0, "Off"), "State", Enum.TYPE)
-			.add_value(new Message(), "Note", Message.TYPE);
+			.add_value(U16.from(0)._unsafeUnwrap(), "Count")
+			.add_value(new Enum().associate(0, "Off"), "State")
+			.add_value(new Message(), "Note");
 
 		expect(
 			listSchemaFields(schemaFromDeclaration(declaration))
@@ -68,34 +64,29 @@ describe("GDT binding schema", () => {
 
 	test("resolves multiple bindings from one compiled topic value", () => {
 		const declaration = new Record()
-			.add_value(F32.from(0)._unsafeUnwrap(), "Pressure", F32.TYPE)
-			.add_value(F32.from(0)._unsafeUnwrap(), "Temperature", F32.TYPE);
+			.add_value(F32.from(0)._unsafeUnwrap(), "Pressure")
+			.add_value(F32.from(0)._unsafeUnwrap(), "Temperature");
 		const value = new Record()
-			.add_value(F32.from(101.25)._unsafeUnwrap(), "Pressure", F32.TYPE)
-			.add_value(F32.from(293.5)._unsafeUnwrap(), "Temperature", F32.TYPE);
-		const info = {
-			name: "sensors",
-			mode: TopicOpenMode.Read,
-			type: Record.TYPE,
-			declaration,
-		};
+			.add_value(F32.from(101.25)._unsafeUnwrap(), "Pressure")
+			.add_value(F32.from(293.5)._unsafeUnwrap(), "Temperature");
+		const topicName = "sensors";
 		const manualSchema = schemaFromDeclaration(declaration);
 		const results = resolveGdtBindingValues(
 			[
 				{
-					topicName: info.name,
+					topicName,
 					fieldPath: [{ kind: "field", index: 0 }],
 					manualSchema,
 					unit: "kPa",
 				},
 				{
-					topicName: info.name,
+					topicName,
 					fieldPath: [{ kind: "field", index: 1 }],
 					manualSchema,
 					unit: "K",
 				},
 			],
-			info,
+			declaration,
 			value,
 		);
 
@@ -110,25 +101,19 @@ describe("GDT binding schema", () => {
 			7,
 			"Pressure",
 			new Group()
-				.add_value(F32.from(0)._unsafeUnwrap(), "Reading", F32.TYPE)
-				.add_value(F32.from(0)._unsafeUnwrap(), "Reading", F32.TYPE),
-			Group.TYPE,
+				.add_value(F32.from(0)._unsafeUnwrap(), "Reading A")
+				.add_value(F32.from(0)._unsafeUnwrap(), "Reading B"),
 		);
 		const activeGroup = new Group()
-			.add_value(F32.from(101.25)._unsafeUnwrap(), "Reading", F32.TYPE)
-			.add_value(F32.from(293.5)._unsafeUnwrap(), "Reading", F32.TYPE);
-		const value = new ADT().associate(7, "Pressure", activeGroup, Group.TYPE);
+			.add_value(F32.from(101.25)._unsafeUnwrap(), "Reading A")
+			.add_value(F32.from(293.5)._unsafeUnwrap(), "Reading B");
+		const value = new ADT().associate(7, "Pressure", activeGroup);
 		value.set_active(7)._unsafeUnwrap();
-		const info = {
-			name: "variant-sensors",
-			mode: TopicOpenMode.Read,
-			type: DataTypes.ADT,
-			declaration,
-		};
+		const topicName = "variant-sensors";
 		const manualSchema = schemaFromDeclaration(declaration);
 		const variantPath = { kind: "variant" as const, discriminant: 7 };
 		const firstBinding = {
-			topicName: info.name,
+			topicName,
 			fieldPath: [variantPath, { kind: "field" as const, index: 0 }],
 			manualSchema,
 			unit: "kPa",
@@ -151,9 +136,9 @@ describe("GDT binding schema", () => {
 			missingBinding,
 			mismatchedBinding,
 		];
-		const batched = resolveGdtBindingValues(bindings, info, value);
+		const batched = resolveGdtBindingValues(bindings, declaration, value);
 		const individual = bindings.map((binding) =>
-			resolveGdtBindingValue(binding, info, value),
+			resolveGdtBindingValue(binding, declaration, value),
 		);
 
 		expect(batched).toEqual(individual);
@@ -171,42 +156,27 @@ describe("GDT binding schema", () => {
 
 		const replacement = F32.from(0)._unsafeUnwrap();
 		expect(
-			resolveGdtBindingValues(
-				bindings.slice(0, 1),
-				{ ...info, type: DataTypes.F32, declaration: replacement },
-				replacement,
-			)[0]?.status,
+			resolveGdtBindingValues(bindings.slice(0, 1), replacement, replacement)[0]
+				?.status,
 		).toBe(GDT_VALUE_STATUS.SchemaMismatch);
 	});
 
 	test("describes and reads nested record numeric fields", () => {
 		const declaration = new Record()
-			.add_value(F32.from(0)._unsafeUnwrap(), "Pressure", F32.TYPE)
+			.add_value(F32.from(0)._unsafeUnwrap(), "Pressure")
 			.add_value(
-				new Record().add_value(F32.from(0)._unsafeUnwrap(), "Inner", F32.TYPE),
+				new Record().add_value(F32.from(0)._unsafeUnwrap(), "Inner"),
 				"Nested",
-				Record.TYPE,
 			);
 		const value = new Record()
-			.add_value(F32.from(101.25)._unsafeUnwrap(), "Pressure", F32.TYPE)
+			.add_value(F32.from(101.25)._unsafeUnwrap(), "Pressure")
 			.add_value(
-				new Record().add_value(
-					F32.from(2.5)._unsafeUnwrap(),
-					"Inner",
-					F32.TYPE,
-				),
+				new Record().add_value(F32.from(2.5)._unsafeUnwrap(), "Inner"),
 				"Nested",
-				Record.TYPE,
 			);
-		const info = {
-			name: "sensors",
-			mode: TopicOpenMode.Read,
-			type: Record.TYPE,
-			declaration,
-		};
 		const schema = schemaFromDeclaration(declaration);
 		const fields = listSchemaFields(schema);
-		const values = flattenGdtTopicValue(info, value);
+		const values = flattenGdtTopicValue(declaration, value);
 
 		expect(fields.map((field) => field.label)).toEqual([
 			"Pressure",
@@ -217,13 +187,7 @@ describe("GDT binding schema", () => {
 
 	test("keeps large integer leaves as text when they exceed safe number range", () => {
 		const value = I64.from(9_007_199_254_740_993n)._unsafeUnwrap();
-		const info = {
-			name: "counter",
-			mode: TopicOpenMode.Read,
-			type: I64.TYPE,
-			declaration: value,
-		};
-		expect(flattenGdtTopicValue(info, value)[0]?.value).toBe(
+		expect(flattenGdtTopicValue(value, value)[0]?.value).toBe(
 			"9007199254740993",
 		);
 	});
@@ -231,12 +195,6 @@ describe("GDT binding schema", () => {
 	test("resolves a selected bound field and reports mismatches or missing values", () => {
 		const declaration = F32.from(0)._unsafeUnwrap();
 		const value = F32.from(101.25)._unsafeUnwrap();
-		const info = {
-			name: "pressure",
-			mode: TopicOpenMode.Read,
-			type: F32.TYPE,
-			declaration,
-		};
 		const binding = {
 			topicName: "pressure",
 			fieldPath: [],
@@ -244,21 +202,21 @@ describe("GDT binding schema", () => {
 			unit: "kPa",
 		};
 
-		expect(resolveGdtBindingValue(binding, info, value)).toMatchObject({
+		expect(resolveGdtBindingValue(binding, declaration, value)).toMatchObject({
 			status: GDT_VALUE_STATUS.Ready,
 			field: { value: 101.25 },
 		});
 		expect(
 			resolveGdtBindingValue(
 				{ ...binding, manualSchema: { kind: "message" } },
-				info,
+				declaration,
 				value,
 			).status,
 		).toBe(GDT_VALUE_STATUS.SchemaMismatch);
 		expect(
 			resolveGdtBindingValue(
 				{ ...binding, fieldPath: [{ kind: "field", index: 0 }] },
-				info,
+				declaration,
 				value,
 			).status,
 		).toBe(GDT_VALUE_STATUS.Unavailable);

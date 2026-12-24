@@ -14,7 +14,7 @@
 		"test:layout": "vitest run --config vitest.config.ts src/layout src/components/ConsoleHeader"
 	},
 	"dependencies": {
-		"@river-dash/global-data-source": "^1.0.0",
+		"@river-dash/global-data-source": "^2.0.0",
 		"@de-nile/pid-viewer": "file:../denile/de-nile-pid-viewer-0.1.4.tgz",
 		"react": "^19.2.8",
 		"react-dom": "^19.2.8",

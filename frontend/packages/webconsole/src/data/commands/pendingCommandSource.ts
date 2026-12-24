@@ -32,14 +32,13 @@ export function createGdtPendingCommandSource(
 				NILE_COMMAND_RESPONSE_TOPIC,
 			].map((name) =>
 				hub.subscribeTopic(name, (state) => {
-					if (state.status === "missing" || state.status === "disconnected") {
+					if (state.status === "unavailable") {
 						states.delete(name);
-					} else if (state.status === "declared") {
-						states.set(name, { info: state.info });
 					} else {
 						states.set(name, {
-							info: state.info,
-							sample: { data: serializeUpdate(state.data) },
+							declaration: state.data,
+							data: serializeUpdate(state.data),
+							timestamp: state.timestamp.toString(),
 						});
 					}
 					refresh();

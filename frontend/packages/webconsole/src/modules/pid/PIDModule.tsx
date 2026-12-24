@@ -1,4 +1,6 @@
 import { useRef } from "react";
+import type { GlobalDataTable } from "@river-dash/global-data-source";
+import type { Transport } from "@river-dash/global-data-source/network_stream";
 import type { Diagram, PIDViewerHandle } from "@de-nile/pid-viewer";
 import { ModuleFrame } from "../../components/ModuleFrame";
 import { DiagramPanel } from "./DiagramPanel";
@@ -11,7 +13,9 @@ export function PIDModule({
 	isAffected = false,
 	theme = PID_THEME.Dark,
 	diagram,
+	table,
 }: {
+	table: GlobalDataTable<Transport>;
 	title?: string;
 	isAffected?: boolean;
 	theme?: PidTheme_t;
@@ -56,6 +60,7 @@ export function PIDModule({
 			actions={actions}
 		>
 			<DiagramPanel
+				table={table}
 				ref={viewerRef}
 				theme={theme}
 				diagram={diagram}

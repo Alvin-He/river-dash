@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { GDT, type GlobalDataTable } from "@river-dash/global-data-source";
+import type { Transport } from "@river-dash/global-data-source/network_stream";
 import { gdtPathKey, listSchemaFields } from "../../data/gdt/gdtBinding";
 import { getGdtBindingHub } from "../../data/gdt/gdtBindingHub";
 import { GDT_FIELD_KIND } from "../../data/gdt/gdtFieldTypes";
@@ -39,12 +41,15 @@ interface LiveGraphState {
 }
 
 /** Subscribe each configured graph line directly to its selected GDT topic. */
-export function useGdtGraphLines(lines: readonly GdtGraphLine[]): {
+export function useGdtGraphLines(
+	lines: readonly GdtGraphLine[],
+	table: GlobalDataTable<Transport> = GDT,
+): {
 	series: GraphSeries[];
 	statuses: Readonly<Record<string, string>>;
 } {
 	const configKey = JSON.stringify(lines);
-	const hub = getGdtBindingHub();
+	const hub = getGdtBindingHub(table);
 	const [liveState, setLiveState] = useState<LiveGraphState>({
 		configKey: "",
 		series: {},

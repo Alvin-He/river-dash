@@ -60,11 +60,10 @@ export function useLayoutConfigurationActions({
 			const snapshot = canvasRef.current?.getLayoutSnapshot();
 			if (!snapshot)
 				throw new Error("The dashboard isn't ready to save a layout yet.");
-			const updated = addLayoutConfiguration(
-				readLayoutConfigurations(),
-				name,
-				{ ...snapshot, statusBarPosition },
-			);
+			const updated = addLayoutConfiguration(readLayoutConfigurations(), name, {
+				...snapshot,
+				statusBarPosition,
+			});
 			writeLayoutConfigurations(updated);
 			setLayoutConfigurations(updated);
 			setLayoutMessage({

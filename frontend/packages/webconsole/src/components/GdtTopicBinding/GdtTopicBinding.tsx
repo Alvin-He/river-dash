@@ -1,10 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import {
-	getGdtTopicCatalog,
-	subscribeToGdtTopicCatalog,
-} from "@river-dash/global-data-source/topic_subscription";
-import type { TopicInfo } from "@river-dash/global-data-source/global_data_table";
+import type { GlobalDataTable } from "@river-dash/global-data-source";
+import type { Transport } from "@river-dash/global-data-source/network_stream";
 import {
 	listSchemaFields,
 	parseGdtSchema,
@@ -285,24 +282,20 @@ function SchemaEditor({
 
 /** Renders the GdtTopicBinding component. */
 export function GdtTopicBinding({
+	table,
 	binding,
 	onChange,
 	numericOnly = false,
 	label = "Topic",
-	includeTopic,
 }: {
+	table: GlobalDataTable<Transport>;
 	binding?: Binding;
 	onChange: (binding: Binding | undefined) => void;
 	numericOnly?: boolean;
 	label?: string;
-	includeTopic?: (name: string) => boolean;
 }) {
 	const [open, setOpen] = useState(false);
-	const [topics, setTopics] = useState<readonly TopicInfo[]>(() =>
-		getGdtTopicCatalog(),
-	);
 	const [topicName, setTopicName] = useState(binding?.topicName ?? "");
-	const [manual, setManual] = useState(false);
 	const [schema, setSchema] = useState<GdtSchema>(
 		() => binding?.manualSchema ?? blankSchema(),
 	);
@@ -312,19 +305,7 @@ export function GdtTopicBinding({
 	const [unit, setUnit] = useState(binding?.unit ?? "");
 	const [error, setError] = useState("");
 
-	useEffect(() => {
-		if (!open) return;
-		return subscribeToGdtTopicCatalog(setTopics);
-	}, [open]);
-
-	const selectableTopics = includeTopic
-		? topics.filter(({ name }) => includeTopic(name))
-		: topics;
-	const selectedTopic = topics.find((topic) => topic.name === topicName);
-	const activeSchema =
-		selectedTopic && !manual
-			? schemaFromDeclaration(selectedTopic.declaration)
-			: schema;
+	const activeSchema = schema;
 	const fields = useMemo(
 		() =>
 			listSchemaFields(activeSchema).filter(
@@ -337,7 +318,6 @@ export function GdtTopicBinding({
 	/** Start edit. */
 	function startEdit() {
 		setTopicName(binding?.topicName ?? "");
-		setManual(false);
 		setSchema(binding?.manualSchema ?? blankSchema());
 		setPathKey(binding ? JSON.stringify(binding.fieldPath) : "");
 		setUnit(binding?.unit ?? "");
@@ -345,11 +325,14 @@ export function GdtTopicBinding({
 		setOpen(true);
 	}
 
-	/** Handles choose topic. */
-	function chooseTopic(topic: TopicInfo) {
-		setTopicName(topic.name);
-		setManual(false);
-		const nextSchema = schemaFromDeclaration(topic.declaration);
+	/** Loads one explicitly named v2 topic declaration, if it is present. */
+	function loadCurrentDeclaration() {
+		const result = table.get_topic(topicName.trim());
+		if (result.isErr()) {
+			setError("That topic is not currently declared.");
+			return;
+		}
+		const nextSchema = schemaFromDeclaration(result.value.get_data_reference());
 		setSchema(nextSchema);
 		const available = listSchemaFields(nextSchema).filter(
 			(field) => !numericOnly || field.kind === GDT_FIELD_KIND.Number,
@@ -361,7 +344,7 @@ export function GdtTopicBinding({
 	/** Handles save. */
 	function save() {
 		if (!topicName.trim()) {
-			setError("Enter a topic name or choose a declared topic.");
+			setError("Enter a topic name.");
 			return;
 		}
 		if (!selectedField) {
@@ -411,8 +394,8 @@ export function GdtTopicBinding({
 								<div>
 									<strong>Configure {label}</strong>
 									<p>
-										Select a topic and field, or enter a topic and schema
-										manually.
+										Enter a topic name, then load its current declaration or
+										configure a schema manually.
 									</p>
 								</div>
 								<button
@@ -429,55 +412,15 @@ export function GdtTopicBinding({
 									value={topicName}
 									onChange={(event) => {
 										setTopicName(event.target.value);
-										setManual(true);
 										setPathKey("");
 									}}
 									placeholder="Exact topic name"
-									list="gdt-topic-options"
 								/>
-								<datalist id="gdt-topic-options">
-									{selectableTopics.map((topic) => (
-										<option key={topic.name} value={topic.name} />
-									))}
-								</datalist>
 							</label>
-							<div className={styles.topicList} aria-label="Available topics">
-								<strong>Declared topics</strong>
-								{selectableTopics.length ? (
-									selectableTopics.map((topic) => (
-										<button
-											className={
-												topic.name === topicName && !manual
-													? styles.topicSelected
-													: ""
-											}
-											type="button"
-											key={topic.name}
-											onClick={() => chooseTopic(topic)}
-										>
-											<span>{topic.name}</span>
-											<small>
-												{topic.type} · {topic.mode}
-											</small>
-										</button>
-									))
-								) : (
-									<p>No topics declared yet.</p>
-								)}
-							</div>
-							<label className={styles.checkbox}>
-								<input
-									type="checkbox"
-									checked={manual}
-									onChange={(event) => {
-										setManual(event.target.checked);
-										setPathKey("");
-										setError("");
-									}}
-								/>
-								Enter a manual schema
-							</label>
-							{manual && <SchemaEditor schema={schema} onChange={setSchema} />}
+							<button type="button" onClick={loadCurrentDeclaration}>
+								Load current declaration
+							</button>
+							<SchemaEditor schema={schema} onChange={setSchema} />
 							<label className={styles.fieldSelect}>
 								Field{fields.length === 1 ? "" : " path"}
 								<select

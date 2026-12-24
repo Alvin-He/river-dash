@@ -43,10 +43,8 @@ export interface GraphSettings {
 	tickSeconds: number | null;
 	yRange: AxisRange | null;
 	channels: Record<string, ChannelDisplaySettings>;
-	/** All GDT traces, including the one-time initial discovery snapshot. */
+	/** User-configured GDT traces. */
 	gdtLines: GdtGraphLine[];
-	/** Prevent rediscovery from re-adding lines the user removed. */
-	gdtDiscoveryComplete: boolean;
 }
 
 export interface GdtGraphLine {
@@ -62,7 +60,6 @@ export const DEFAULT_GRAPH_SETTINGS: GraphSettings = {
 	yRange: null,
 	channels: {},
 	gdtLines: [],
-	gdtDiscoveryComplete: false,
 };
 
 /** Handles clamp number. */
@@ -192,7 +189,6 @@ export function parseGraphSettings(value: unknown): GraphSettings {
 		yRange,
 		channels,
 		gdtLines: parseGdtGraphLines(value.gdtLines),
-		gdtDiscoveryComplete: value.gdtDiscoveryComplete === true,
 	};
 }
 

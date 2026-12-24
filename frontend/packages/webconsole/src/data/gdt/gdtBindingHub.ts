@@ -1,15 +1,22 @@
 import { GDT, type GlobalDataTable } from "@river-dash/global-data-source";
 import type { Transport } from "@river-dash/global-data-source/network_stream";
-import {
-	subscribeToGdtTopic,
-	type GdtTopicState,
-} from "@river-dash/global-data-source/topic_subscription";
+import { EventTopicUpdate } from "@river-dash/global-data-source/topic/topic";
+import type { Any } from "@river-dash/global-data-source/types/types";
+import type { Temporal } from "temporal-polyfill";
 import {
 	createGdtBindingBatch,
 	type GdtBindingBatch,
 	type GdtBindingValueResult,
 	type GdtTopicBinding,
 } from "./gdtBinding";
+
+export type GdtTopicState =
+	| {
+			readonly status: "ready";
+			readonly data: Any;
+			readonly timestamp: Temporal.Instant;
+	  }
+	| { readonly status: "unavailable" };
 
 type TopicListener = (state: GdtTopicState, receivedAtMs?: number) => void;
 type BindingListener = (
@@ -18,18 +25,13 @@ type BindingListener = (
 	receivedAtMs?: number,
 ) => void;
 
-type TopicSubscriber = {
-	readonly kind: "topic";
-	readonly listener: TopicListener;
-};
-
-type BindingSubscriber = {
-	readonly kind: "binding";
-	readonly binding: GdtTopicBinding;
-	readonly listener: BindingListener;
-};
-
-type Subscriber = TopicSubscriber | BindingSubscriber;
+type Subscriber =
+	| { readonly kind: "topic"; readonly listener: TopicListener }
+	| {
+			readonly kind: "binding";
+			readonly binding: GdtTopicBinding;
+			readonly listener: BindingListener;
+	  };
 
 interface TopicEntry {
 	readonly subscribers: Map<number, Subscriber>;
@@ -37,8 +39,7 @@ interface TopicEntry {
 	latestReceivedAtMs?: number;
 	latestBindingBatch?: GdtBindingBatch;
 	stop?: () => void;
-	starting: boolean;
-	removeWhenStarted: boolean;
+	poll?: ReturnType<typeof globalThis.setInterval>;
 }
 
 export interface GdtBindingHub {
@@ -49,48 +50,49 @@ export interface GdtBindingHub {
 	): () => void;
 }
 
-type SubscribeGdtTopic = typeof subscribeToGdtTopic;
-
-/** Creates a table-scoped, shared subscription registry for GDT topics. */
+/** Shares v2 Topic handles and propagates their native update notifications. */
 export function createGdtBindingHub(
 	table: GlobalDataTable<Transport>,
-	subscribeGdtTopic: SubscribeGdtTopic = subscribeToGdtTopic,
 ): GdtBindingHub {
 	const topics = new Map<string, TopicEntry>();
 	let nextSubscriberId = 0;
 
-	/** Publishes one topic update, resolving all selected bindings in one pass. */
 	function publish(entry: TopicEntry, state: GdtTopicState): void {
+		const previous = entry.latestState;
+		if (
+			(previous?.status === "unavailable" && state.status === "unavailable") ||
+			(previous?.status === "ready" &&
+				state.status === "ready" &&
+				previous.timestamp.equals(state.timestamp))
+		)
+			return;
 		const receivedAtMs = state.status === "ready" ? Date.now() : undefined;
 		entry.latestState = state;
 		entry.latestReceivedAtMs = receivedAtMs;
 		entry.latestBindingBatch = undefined;
-		const subscribers = [...entry.subscribers.entries()];
-		const bindingSubscribers = subscribers.flatMap(([id, subscriber]) =>
-			subscriber.kind === "binding" ? [{ id, subscriber }] : [],
+		const subscribers = [...entry.subscribers.values()];
+		const bindingSubscribers = subscribers.filter(
+			(subscriber): subscriber is Extract<Subscriber, { kind: "binding" }> =>
+				subscriber.kind === "binding",
 		);
-		const results =
+		const batch =
 			state.status === "ready" && bindingSubscribers.length > 0
 				? (entry.latestBindingBatch = createGdtBindingBatch(
-						state.info,
 						state.data,
-					)).resolve(
-						bindingSubscribers.map(({ subscriber }) => subscriber.binding),
-					)
-				: [];
-		const resultsBySubscriber = new Map(
-			bindingSubscribers.map(({ id }, index) => [id, results[index]]),
-		);
-
-		for (const [id, subscriber] of subscribers) {
+						state.data,
+					))
+				: undefined;
+		const results = batch
+			? batch.resolve(bindingSubscribers.map(({ binding }) => binding))
+			: [];
+		let bindingIndex = 0;
+		for (const subscriber of subscribers) {
 			if (subscriber.kind === "topic") subscriber.listener(state, receivedAtMs);
-			else
-				subscriber.listener(state, resultsBySubscriber.get(id), receivedAtMs);
+			else subscriber.listener(state, results[bindingIndex++], receivedAtMs);
 		}
 	}
 
-	/** Replays the latest topic state to a subscriber joining an active topic. */
-	function replayLatest(entry: TopicEntry, subscriber: Subscriber): void {
+	function replay(entry: TopicEntry, subscriber: Subscriber): void {
 		const state = entry.latestState;
 		if (!state) return;
 		if (subscriber.kind === "topic") {
@@ -102,95 +104,80 @@ export function createGdtBindingHub(
 			return;
 		}
 		const batch =
-			entry.latestBindingBatch ?? createGdtBindingBatch(state.info, state.data);
-		entry.latestBindingBatch = batch;
-		const result = batch.resolve([subscriber.binding])[0];
-		subscriber.listener(state, result, entry.latestReceivedAtMs);
+			entry.latestBindingBatch ??
+			(entry.latestBindingBatch = createGdtBindingBatch(
+				state.data,
+				state.data,
+			));
+		subscriber.listener(
+			state,
+			batch.resolve([subscriber.binding])[0],
+			entry.latestReceivedAtMs,
+		);
 	}
 
-	/** Stops and forgets an unused topic entry. */
-	function removeTopicIfUnused(topicName: string, entry: TopicEntry): void {
-		if (entry.subscribers.size > 0) return;
-		if (entry.starting) {
-			entry.removeWhenStarted = true;
+	function start(topicName: string, entry: TopicEntry): void {
+		if (entry.stop) return;
+		const result = table.get_topic(topicName);
+		if (result.isErr()) {
+			publish(entry, { status: "unavailable" });
+			entry.poll ??= globalThis.setInterval(() => start(topicName, entry), 250);
 			return;
 		}
-		entry.stop?.();
-		topics.delete(topicName);
-	}
-
-	/** Starts one underlying GDT lifecycle subscription for a topic. */
-	function startTopic(topicName: string, entry: TopicEntry): void {
-		if (entry.stop || entry.starting) return;
-		entry.starting = true;
-		entry.removeWhenStarted = false;
-		let stop: (() => void) | undefined;
-		try {
-			stop = subscribeGdtTopic(
-				topicName,
-				(state) => publish(entry, state),
-				table,
+		if (entry.poll !== undefined) globalThis.clearInterval(entry.poll);
+		entry.poll = undefined;
+		const topic = result.value;
+		const refresh = () => {
+			const timestamp = topic.get_last_update_time();
+			publish(
+				entry,
+				timestamp
+					? { status: "ready", data: topic.get_data_reference(), timestamp }
+					: { status: "unavailable" },
 			);
-		} catch (error) {
-			entry.starting = false;
-			if (entry.subscribers.size === 0) topics.delete(topicName);
-			throw error;
-		}
-		entry.starting = false;
-		if (entry.subscribers.size === 0 || entry.removeWhenStarted) {
-			stop?.();
-			topics.delete(topicName);
-			return;
-		}
-		entry.stop = stop;
+		};
+		const onUpdate = () => refresh();
+		topic.addEventListener(EventTopicUpdate.TYPE, onUpdate);
+		entry.stop = () =>
+			topic.removeEventListener(EventTopicUpdate.TYPE, onUpdate);
+		refresh();
 	}
 
-	/** Registers one listener with the shared topic subscription. */
 	function subscribe(topicName: string, subscriber: Subscriber): () => void {
 		let entry = topics.get(topicName);
-		const wasActive = entry !== undefined;
 		if (!entry) {
-			entry = {
-				subscribers: new Map(),
-				starting: false,
-				removeWhenStarted: false,
-			};
+			entry = { subscribers: new Map() };
 			topics.set(topicName, entry);
 		}
-		entry.removeWhenStarted = false;
 		const subscriberId = nextSubscriberId++;
 		entry.subscribers.set(subscriberId, subscriber);
-		if (wasActive) replayLatest(entry, subscriber);
-		startTopic(topicName, entry);
+		if (entry.latestState) replay(entry, subscriber);
+		else if (entry.subscribers.size === 1) start(topicName, entry);
 
 		let active = true;
 		return () => {
 			if (!active) return;
 			active = false;
 			entry?.subscribers.delete(subscriberId);
-			if (entry) removeTopicIfUnused(topicName, entry);
+			if (entry?.subscribers.size === 0) {
+				entry.stop?.();
+				if (entry.poll !== undefined) globalThis.clearInterval(entry.poll);
+				topics.delete(topicName);
+			}
 		};
 	}
 
 	return {
-		/** Shares topic discovery, readiness and disconnect notifications. */
-		subscribeTopic(topicName, listener) {
-			return subscribe(topicName, { kind: "topic", listener });
-		},
-		/** Shares topic updates and batches this binding with its peer selectors. */
-		subscribeBinding(binding, listener) {
-			return subscribe(binding.topicName, {
-				kind: "binding",
-				binding,
-				listener,
-			});
-		},
+		subscribeTopic: (topicName, listener) =>
+			subscribe(topicName, { kind: "topic", listener }),
+		subscribeBinding: (binding, listener) =>
+			subscribe(binding.topicName, { kind: "binding", binding, listener }),
 	};
 }
 
 const tableHubs = new WeakMap<GlobalDataTable<Transport>, GdtBindingHub>();
 
-/** Returns the application-shared hub for one GDT table. */
+/** Returns the shared native-topic subscription registry for a GDT instance. */
 export function getGdtBindingHub(
 	table: GlobalDataTable<Transport> = GDT,
 ): GdtBindingHub {

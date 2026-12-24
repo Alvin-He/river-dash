@@ -35,12 +35,9 @@ function isStatusBarPosition(value: unknown): value is StatusBarPosition_t {
 }
 
 /** Reads the saved status-bar position, defaulting to the bottom. */
-export function readStatusBarPosition(
-): StatusBarPosition_t {
+export function readStatusBarPosition(): StatusBarPosition_t {
 	try {
-		const position = localStorage.getItem(
-			STATUS_BAR_POSITION_STORAGE_KEY,
-		);
+		const position = localStorage.getItem(STATUS_BAR_POSITION_STORAGE_KEY);
 		return isStatusBarPosition(position)
 			? position
 			: STATUS_BAR_POSITION.Bottom;
@@ -50,14 +47,9 @@ export function readStatusBarPosition(
 }
 
 /** Saves the selected status-bar position when browser storage is available. */
-export function writeStatusBarPosition(
-	position: StatusBarPosition_t,
-): void {
+export function writeStatusBarPosition(position: StatusBarPosition_t): void {
 	try {
-		localStorage.setItem(
-			STATUS_BAR_POSITION_STORAGE_KEY,
-			position,
-		);
+		localStorage.setItem(STATUS_BAR_POSITION_STORAGE_KEY, position);
 	} catch {
 		// The current placement remains usable without browser storage.
 	}
@@ -208,13 +200,10 @@ function parseConfiguration(value: unknown): LayoutConfiguration | null {
 }
 
 /** Reads valid, unique named layouts from browser storage. */
-export function readLayoutConfigurations(
-): LayoutConfiguration[] {
+export function readLayoutConfigurations(): LayoutConfiguration[] {
 	try {
 		const parsed: unknown = JSON.parse(
-			localStorage.getItem(
-				LAYOUT_CONFIGURATIONS_KEY,
-			) ?? "null",
+			localStorage.getItem(LAYOUT_CONFIGURATIONS_KEY) ?? "null",
 		);
 		if (
 			!isRecord(parsed) ||
@@ -238,9 +227,7 @@ export function readLayoutConfigurations(
 }
 
 /** Persists named layouts in browser storage. */
-export function writeLayoutConfigurations(
-	items: LayoutConfiguration[],
-): void {
+export function writeLayoutConfigurations(items: LayoutConfiguration[]): void {
 	try {
 		localStorage.setItem(
 			LAYOUT_CONFIGURATIONS_KEY,

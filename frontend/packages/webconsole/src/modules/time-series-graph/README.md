@@ -4,8 +4,8 @@
 Settings panel supports a 5–3600 second window, end offset, tick interval,
 manual Y limits, auto-fit, and reset. The plot supports axis panning and zoom,
 pause/resume of its time anchor, line visibility, colors, and four line styles.
-Telemetry rows can be dragged into a graph; graph instances perform an initial
-catalog scan for eligible numeric topic declarations when initialized.
+Telemetry rows can be dragged into a graph. Topics and fields are added
+explicitly; graphs do not scan a topic catalog or auto-discover traces.
 
 Settings are validated and stored independently per graph instance and are
 included in named layout configurations. Numeric sample history is bounded by

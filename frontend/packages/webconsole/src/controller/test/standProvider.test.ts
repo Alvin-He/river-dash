@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { GDT } from "@river-dash/global-data-source";
 import { DASHBOARD_ORIGIN } from "../../contracts/dashboardProvider";
 import { createStandProvider } from "../standProvider";
 

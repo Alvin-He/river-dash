@@ -2,8 +2,13 @@ import {
 	GDT,
 	setGlobalTransport,
 	createDefaultTransport,
+	GlobalDataTable,
 } from "@river-dash/global-data-source";
-import { TransportNothing } from "@river-dash/global-data-source/network_stream";
+import {
+	NetworkTopicStream,
+	TransportNothing,
+	type Transport,
+} from "@river-dash/global-data-source/network_stream";
 import { createDemoGdtProvider } from "../data/gdt/demoGdtProvider";
 import { createCommunicationLog } from "../data/status/communicationLogSource";
 import type { StandProviderSelection } from "../data/providers/providerReload";
@@ -23,6 +28,7 @@ import {
 
 interface ProviderBase {
 	readonly origin: DashboardOrigin_t;
+	readonly table: GlobalDataTable<Transport>;
 	readonly eventLog: OperatorEventReader;
 	dispose(): void;
 }
@@ -50,6 +56,7 @@ export function createStandProvider(
 		return {
 			kind: DASHBOARD_PROVIDER_KIND.Live,
 			origin: DASHBOARD_ORIGIN.Live,
+			table: GDT,
 			controller,
 			eventLog,
 			/** Releases resources owned by this object. */
@@ -60,17 +67,20 @@ export function createStandProvider(
 		};
 	}
 
-	setGlobalTransport(new TransportNothing());
-	const demo = createDemoGdtProvider(GDT);
+	const demoTable = new GlobalDataTable<Transport>(
+		new NetworkTopicStream(new TransportNothing()),
+	);
+	const demo = createDemoGdtProvider(demoTable);
 	const controller = createGdtStandController(
-		GDT,
+		demoTable,
 		eventLog,
 		DASHBOARD_PROVIDER_KIND.Demo,
 	);
-	const simulator = new GdtDemoStand(GDT);
+	const simulator = new GdtDemoStand(demoTable);
 	return {
 		kind: DASHBOARD_PROVIDER_KIND.Demo,
 		origin: DASHBOARD_ORIGIN.Demo,
+		table: demoTable,
 		controller,
 		simulator,
 		eventLog,
@@ -79,6 +89,7 @@ export function createStandProvider(
 			controller.dispose();
 			simulator.dispose();
 			demo.dispose();
+			demoTable.dispose();
 		},
 	};
 }

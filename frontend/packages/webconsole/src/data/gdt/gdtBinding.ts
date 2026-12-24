@@ -1,5 +1,4 @@
-import type { TopicInfo } from "@river-dash/global-data-source/global_data_table";
-import { DataTypes } from "@river-dash/global-data-source/literals";
+import { DataTypes } from "@river-dash/global-data-source/types/types";
 import { GDT_FIELD_KIND, type NumericTextKind_t } from "./gdtFieldTypes";
 import {
 	GDT_PATH_SEGMENT_KIND,
@@ -24,7 +23,7 @@ import {
 	U32,
 	U64,
 	type Any,
-} from "@river-dash/global-data-source/types";
+} from "@river-dash/global-data-source/types/types";
 
 const MAX_GDT_SCHEMA_DEPTH = 12;
 const MAX_GDT_SCHEMA_NAME_LENGTH = 100;
@@ -202,7 +201,7 @@ export function schemaFromDeclaration(declaration: Any): GdtSchema {
 				declaration instanceof GdtRecord
 					? GDT_SCHEMA_KIND.Record
 					: GDT_SCHEMA_KIND.Group,
-			fields: Array.from(declaration, ({ name, value }) => ({
+			fields: declaration.iter().map(({ name, value }) => ({
 				name,
 				schema: schemaFromDeclaration(value),
 			})),
@@ -343,15 +342,17 @@ function flattenValue(
 	}
 	if (declaration instanceof GdtRecord || declaration instanceof Group) {
 		const actual = value instanceof Group ? value : undefined;
-		Array.from(declaration).forEach((field, index) =>
-			flattenValue(
-				field.value,
-				actual?.[index]?.value,
-				[...path, { kind: GDT_PATH_SEGMENT_KIND.Field, index }],
-				label ? `${label} / ${field.name}` : field.name,
-				output,
-			),
-		);
+		declaration
+			.iter()
+			.forEach((field, index) =>
+				flattenValue(
+					field.value,
+					actual?.get_value_idx(index)?.value,
+					[...path, { kind: GDT_PATH_SEGMENT_KIND.Field, index }],
+					label ? `${label} / ${field.name}` : field.name,
+					output,
+				),
+			);
 		return;
 	}
 	const kind = isNumber(declaration)
@@ -371,22 +372,22 @@ function flattenValue(
 
 /** Read all scalar leaves using declaration structure and the current GDT value. */
 export function flattenGdtTopicValue(
-	info: TopicInfo,
+	declaration: Any,
 	value: Any,
 ): readonly GdtFieldValue[] {
 	const fields: GdtFieldValue[] = [];
-	flattenValue(info.declaration, value, [], "", fields);
+	flattenValue(declaration, value, [], "", fields);
 	return fields;
 }
 
 /** Returns gdt field value. */
 export function getGdtFieldValue(
-	info: TopicInfo,
+	declaration: Any,
 	value: Any,
 	path: readonly GdtPathSegment[],
 ): GdtFieldValue | undefined {
 	const key = gdtPathKey(path);
-	return flattenGdtTopicValue(info, value).find(
+	return flattenGdtTopicValue(declaration, value).find(
 		(field) => field.pathKey === key,
 	);
 }
@@ -394,11 +395,11 @@ export function getGdtFieldValue(
 /** Validates a binding's schema and resolves its selected scalar value. */
 export function resolveGdtBindingValue(
 	binding: GdtTopicBinding,
-	info: TopicInfo,
+	declaration: Any,
 	value: Any,
 ): GdtBindingValueResult {
 	return (
-		resolveGdtBindingValues([binding], info, value)[0] ?? {
+		resolveGdtBindingValues([binding], declaration, value)[0] ?? {
 			status: GDT_VALUE_STATUS.Unavailable,
 		}
 	);
@@ -406,12 +407,15 @@ export function resolveGdtBindingValue(
 
 /** Compiles one topic update for resolving current and late-joining bindings. */
 export function createGdtBindingBatch(
-	info: TopicInfo,
+	declaration: Any,
 	value: Any,
 ): GdtBindingBatch {
-	const actualSchema = schemaFromDeclaration(info.declaration);
+	const actualSchema = schemaFromDeclaration(declaration);
 	const fieldsByPath = new Map(
-		flattenGdtTopicValue(info, value).map((field) => [field.pathKey, field]),
+		flattenGdtTopicValue(declaration, value).map((field) => [
+			field.pathKey,
+			field,
+		]),
 	);
 	return {
 		/** Resolves bindings against the compiled topic update. */
@@ -434,11 +438,11 @@ export function createGdtBindingBatch(
 /** Resolves selected fields together so one topic update is flattened only once. */
 export function resolveGdtBindingValues(
 	bindings: readonly GdtTopicBinding[],
-	info: TopicInfo,
+	declaration: Any,
 	value: Any,
 ): readonly GdtBindingValueResult[] {
 	if (bindings.length === 0) return [];
-	return createGdtBindingBatch(info, value).resolve(bindings);
+	return createGdtBindingBatch(declaration, value).resolve(bindings);
 }
 
 /** Normalize user-edited schemas before saving them as JSON. */

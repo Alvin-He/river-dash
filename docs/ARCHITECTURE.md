@@ -34,7 +34,7 @@ use `cargo --locked` for backend builds and `npm ci` for frontend installs.
 | [`components/DashboardCanvas/`](../frontend/packages/webconsole/src/components/DashboardCanvas/)                                                                                                                                                                           | Creates dashboard modules and coordinates layout                    |
 | [`components/ModuleFrame/`](../frontend/packages/webconsole/src/components/ModuleFrame/), [`ModuleWindow/`](../frontend/packages/webconsole/src/components/ModuleWindow/), [`FloatingModule/`](../frontend/packages/webconsole/src/components/FloatingModule/)             | Shared panel frame, pop-out, and positioning behavior               |
 | [`components/ConsoleHeader/`](../frontend/packages/webconsole/src/components/ConsoleHeader/), [`ConsoleMenu.tsx`](../frontend/packages/webconsole/src/components/ConsoleHeader/ConsoleMenu.tsx), [`StatusBar/`](../frontend/packages/webconsole/src/components/StatusBar/) | Global controls, layout/menu actions, and connection/command status |
-| [`components/GdtTopicBinding/`](../frontend/packages/webconsole/src/components/GdtTopicBinding/)                                                                                                                                                                           | Topic selection UI for data-bound modules                           |
+| [`components/GdtTopicBinding/`](../frontend/packages/webconsole/src/components/GdtTopicBinding/)                                                                                                                                                                           | Exact-name topic/field binding UI for data-bound modules             |
 | [`components/BrandMark/`](../frontend/packages/webconsole/src/components/BrandMark/), [`branding.ts`](../frontend/packages/webconsole/src/config/branding.ts)                                                                                                              | Shared logo and its URL setting                                     |
 
 ### Dashboard modules
@@ -107,6 +107,11 @@ data/
 
 Telemetry, graph, and P&ID panels subscribe through the shared GDT binding hub. The hub batches configured field resolution per topic update and preserves provider origin as separate metadata; it does not build dashboard-wide channel snapshots.
 
+Live modules receive the package singleton `GDT`. Demo modules receive a new,
+local `GlobalDataTable` with `TransportNothing`; the two providers do not share
+same-named topic values. Binding forms use explicit topic names and current or
+manual schema descriptions. There is no GDT catalog or auto-discovery flow.
+
 #### [`src/layout/`](../frontend/packages/webconsole/src/layout/)
 
 ```text
@@ -156,18 +161,27 @@ The webconsole's [Vite config](../frontend/packages/webconsole/vite.config.ts), 
 
 ### Global Data Table package
 
-[`frontend/packages/global_data_source/src/`](../frontend/packages/global_data_source/src/) is the shared browser topic layer:
+[`frontend/packages/global_data_source/src/`](../frontend/packages/global_data_source/src/) is the shared browser topic layer, consumed by webconsole as `@river-dash/global-data-source` v2:
 
 ```text
 global_data_source/src/
-├── global_data_table.ts      # Coordinates topics and remote subscriptions
-├── topic.ts                  # Topic read/write interfaces
-├── topic_subscription.ts     # Topic subscription interfaces
-├── types.ts, literals.ts     # Typed values and shared literals
+├── global_data_table.ts      # Topic registry, singleton, and transport binding
+├── topic/topic.ts            # Typed data handles and update events
+├── topic/alias.ts            # Typed topic alias parsing
+├── types/                    # Numeric, message, group/record, and ADT values
+├── literals.ts               # Type and stream-message literals
 ├── network_schema.ts         # Stream message validation
 ├── network_serialize.ts      # Network message encoding/decoding
 └── network_stream.ts         # WebSocket transport and lifecycle
 ```
+
+The webconsole's application-level binding hub is in
+[`data/gdt/gdtBindingHub.ts`](../frontend/packages/webconsole/src/data/gdt/gdtBindingHub.ts).
+It listens to `Topic` update events, batches selected field reads, and retries
+only specifically requested topic names that have not appeared yet. GDT v2
+does not expose topic catalog, read/write-mode, remote-sample, or transport
+disconnect metadata. The frontend reads typed values and compares publisher
+timestamps; writes update the existing typed root value and call `notify_ts()`.
 
 ## Backend
 
@@ -195,10 +209,11 @@ The backend exposes login/setup/logout routes and protected config and WebSocket
 ## Runtime flow
 
 1. Backend startup opens [`backend/database/data.db`](../backend/database/data.db), initializes tables, and starts stand intake and command tasks.
-2. Intake publishes telemetry to `TopicRegistry`; `ReplicationServer` sends topic updates to browser GDT clients.
-3. The shared GDT binding hub fans topic updates out to telemetry, graph, and P&ID consumers.
-4. Operator modules call the controller/provider layer to issue actions; demo mode handles them locally, while live mode uses the backend/stand path.
-5. Active layout geometry, named layout presets, and per-module display settings are stored in browser `localStorage`; they are not synchronized to backend accounts. Layouts can be imported/exported. The backend `configs` routes are a separate API and are not used by this layout flow.
+2. Intake publishes telemetry to `TopicRegistry`; `ReplicationServer` sends topic declarations and timestamped updates to the Live browser GDT.
+3. `StandProvider` supplies either the shared Live GDT or an isolated local Demo GDT to `DashboardCanvas` and its data modules.
+4. The webconsole binding hub fans native topic update events out to telemetry, graph, P&ID, and pending-command consumers; known missing names are polled individually because v2 has no catalog-change event.
+5. Controllers mutate typed topic data and notify it. Remote-owned topics propagate through the configured transport; Demo topics remain local. Frontend GDT has no read/write-mode authorization model.
+6. Active layout geometry, named layout presets, and per-module display settings are stored in browser `localStorage`; they are not synchronized to backend accounts. Layouts can be imported/exported. The backend `configs` routes are a separate API and are not used by this layout flow.
 
 ## Shared configuration and constants
 

@@ -17,12 +17,10 @@ export interface TelemetryDisplayRow {
 
 export interface TelemetrySettings {
 	rows: TelemetryDisplayRow[];
-	autoDiscover?: boolean;
 }
 
 export const DEFAULT_TELEMETRY_SETTINGS: TelemetrySettings = {
 	rows: [],
-	autoDiscover: true,
 };
 
 /** Checks whether record. */
@@ -51,7 +49,7 @@ export function parseTelemetrySettings(value: unknown): TelemetrySettings {
 			return [{ id, binding, visible: item.visible !== false }];
 		})
 		.slice(0, MAX_SAVED_ROWS);
-	return { rows, autoDiscover: value.autoDiscover !== false };
+	return { rows };
 }
 
 /** Set telemetry row visibility. */

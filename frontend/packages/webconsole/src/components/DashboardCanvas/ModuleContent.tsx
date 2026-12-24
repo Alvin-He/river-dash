@@ -1,4 +1,6 @@
 import type { GdtTopicBinding as GdtTopicBindingConfig } from "../../data/gdt/gdtBinding";
+import type { GlobalDataTable } from "@river-dash/global-data-source";
+import type { Transport } from "@river-dash/global-data-source/network_stream";
 import { MODULE_KIND, type ModuleKind_t } from "../../layout/dashboardLayout";
 import type { DemoStandSimulator } from "../../controller/simulators/standSimulator";
 import type { OperatorEventReader } from "../../contracts/operatorEvents";
@@ -23,6 +25,7 @@ import {
 } from "../../modules/time-series-graph";
 
 interface ModuleContentProps {
+	table: GlobalDataTable<Transport>;
 	id: string;
 	kind: ModuleKind_t;
 	label: string;
@@ -42,6 +45,7 @@ interface ModuleContentProps {
 
 /** Renders feature content inside the shared movable module window. */
 export function ModuleContent({
+	table,
 	id,
 	kind,
 	label,
@@ -71,6 +75,7 @@ export function ModuleContent({
 	if (kind === MODULE_KIND.Graphs)
 		return (
 			<TimeSeriesGraphModule
+				table={table}
 				origin={origin}
 				ref={bindGraphRef}
 				storageKey={settingsStorageKey}
@@ -84,6 +89,7 @@ export function ModuleContent({
 	if (kind === MODULE_KIND.Telemetry)
 		return (
 			<TelemetryModule
+				table={table}
 				ref={bindTelemetryRef}
 				origin={origin}
 				storageKey={settingsStorageKey}
@@ -95,6 +101,7 @@ export function ModuleContent({
 		);
 
 	return renderOperationalModule({
+		table,
 		kind,
 		provider,
 		controller,
@@ -106,6 +113,7 @@ export function ModuleContent({
 
 /** Selects the operational panel or its existing unavailable-state placeholder. */
 function renderOperationalModule({
+	table,
 	kind,
 	provider,
 	controller,
@@ -115,6 +123,7 @@ function renderOperationalModule({
 }: Pick<
 	ModuleContentProps,
 	| "kind"
+	| "table"
 	| "provider"
 	| "controller"
 	| "simulator"
@@ -130,7 +139,7 @@ function renderOperationalModule({
 						message={
 							provider === DASHBOARD_PROVIDER_KIND.Live
 								? "The stand simulator is only available in Demo mode."
-							: "The stand simulator is only available in Demo mode."
+								: "The stand simulator is only available in Demo mode."
 						}
 						isAffected={isAffected}
 					/>
@@ -165,7 +174,7 @@ function renderOperationalModule({
 		case MODULE_KIND.Events:
 			return <OperatorEventsModule log={eventLog} isAffected={isAffected} />;
 		case MODULE_KIND.Pid:
-			return <PIDModule title="P&ID" isAffected={isAffected} />;
+			return <PIDModule title="P&ID" isAffected={isAffected} table={table} />;
 		default:
 			return (
 				<PlaceholderModule

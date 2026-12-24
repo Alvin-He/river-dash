@@ -1,6 +1,7 @@
 import { GdtTopicBinding } from "../../components/GdtTopicBinding/GdtTopicBinding";
+import type { GlobalDataTable } from "@river-dash/global-data-source";
+import type { Transport } from "@river-dash/global-data-source/network_stream";
 import type { GdtTopicBinding as GdtTopicBindingConfig } from "../../data/gdt/gdtBinding";
-import { isStandTelemetryTopic } from "../../data/gdt/nileTelemetryTopics";
 import {
 	defaultChannelSettings,
 	GRAPH_PALETTE,
@@ -23,9 +24,9 @@ const LINE_STYLES: { label: string; value: GraphLineStyle_t }[] = [
 ];
 
 interface GraphTraceEditorProps {
+	table: GlobalDataTable<Transport>;
 	settings: GraphSettings;
 	series: GraphSeries[];
-	includeTopic: typeof isStandTelemetryTopic;
 	onAddLine: () => void;
 	onShowAll: () => void;
 	onHideAll: () => void;
@@ -45,9 +46,9 @@ interface GraphTraceEditorProps {
 
 /** Renders configured GDT trace selection and display controls. */
 export function GraphTraceEditor({
+	table,
 	settings,
 	series,
-	includeTopic,
 	onAddLine,
 	onShowAll,
 	onHideAll,
@@ -119,7 +120,7 @@ export function GraphTraceEditor({
 							</label>
 							<div className={styles.gdtTopicCell}>
 								<GdtTopicBinding
-									includeTopic={includeTopic}
+									table={table}
 									label="GDT field"
 									binding={line.binding}
 									numericOnly

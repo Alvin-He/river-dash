@@ -2,7 +2,7 @@ import {
 	decodeRiverDashValue,
 	type TelemetrySource,
 } from "@de-nile/pid-viewer";
-import { GDT, type GlobalDataTable } from "@river-dash/global-data-source";
+import type { GlobalDataTable } from "@river-dash/global-data-source";
 import type { Transport } from "@river-dash/global-data-source/network_stream";
 import { GDT_VALUE_STATUS } from "../../config/gdtEnums";
 import { getGdtBindingHub } from "../../data/gdt/gdtBindingHub";
@@ -40,5 +40,3 @@ export function createDiagramDataSource(
 		},
 	};
 }
-
-export const diagramDataSource = createDiagramDataSource(GDT);

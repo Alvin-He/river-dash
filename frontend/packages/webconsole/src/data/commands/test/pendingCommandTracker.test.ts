@@ -4,7 +4,7 @@ import {
 	Group,
 	Message,
 	U32,
-} from "@river-dash/global-data-source/types";
+} from "@river-dash/global-data-source/types/types";
 import { describe, expect, it } from "vitest";
 import {
 	NILE_COMMAND_TOPIC,
@@ -30,7 +30,7 @@ const response = (id: string, code = 200) => [
 function fixture() {
 	const topics = new Map<
 		string,
-		{ info: { type: string; mode: string }; sample?: { data: unknown } }
+		{ declaration: unknown; data: unknown; timestamp: string }
 	>();
 	const events = new Set<() => void>();
 	const emit = () => {
@@ -45,17 +45,21 @@ function fixture() {
 			};
 		},
 	);
-	function declare(name: string, mode: string, type = "Group") {
-		topics.set(name, { info: { type, mode } });
+	function declare(name: string) {
+		topics.set(name, { declaration: new Group(), data: [], timestamp: "0" });
 		emit();
 	}
 	function ready() {
-		declare(NILE_COMMAND_TOPIC, "RW");
-		declare(NILE_COMMAND_RESPONSE_TOPIC, "R");
+		declare(NILE_COMMAND_TOPIC);
+		declare(NILE_COMMAND_RESPONSE_TOPIC);
 	}
 	function update(name: string, data: unknown) {
 		const topic = topics.get(name)!;
-		topics.set(name, { ...topic, sample: { data } });
+		topics.set(name, {
+			...topic,
+			data,
+			timestamp: String(Number(topic.timestamp) + 1),
+		});
 		emit();
 	}
 	return {
@@ -74,14 +78,14 @@ describe("pending command observation", () => {
 		action.associate(-7, "Open").associate(11, "Closed");
 		const commands = new ADT();
 		commands
-			.associate(14, "Safe", U32.from(0)._unsafeUnwrap(), U32.TYPE)
-			.associate(27, GDT_VALVE_REPORTS.OR, action, Enum.TYPE)
-			.associate(2, GDT_VALVE_REPORTS.FP, action, Enum.TYPE)
-			.associate(60, GDT_VALVE_REPORTS.OP, action, Enum.TYPE)
-			.associate(9, "Ping", new Message(""), Message.TYPE);
+			.associate(14, "Safe", U32.from(0)._unsafeUnwrap())
+			.associate(27, GDT_VALVE_REPORTS.OR, action)
+			.associate(2, GDT_VALVE_REPORTS.FP, action)
+			.associate(60, GDT_VALVE_REPORTS.OP, action)
+			.associate(9, "Ping", new Message(""));
 		const declaration = new Group()
-			.add_value(new Message(""), "id", Message.TYPE)
-			.add_value(commands, "command", ADT.TYPE);
+			.add_value(new Message(""), "id")
+			.add_value(commands, "command");
 		expect(parseCommandRequest(request("a", 14), declaration)).toEqual({
 			id: "a",
 			label: "Safe",
@@ -163,18 +167,16 @@ describe("pending command observation", () => {
 		f.update(NILE_COMMAND_TOPIC, request("a"));
 		unsubscribe();
 		f.update(NILE_COMMAND_TOPIC, request("b"));
-		f.declare(NILE_COMMAND_TOPIC, "RW");
-		f.declare(NILE_COMMAND_RESPONSE_TOPIC, "R");
+		f.declare(NILE_COMMAND_TOPIC);
+		f.declare(NILE_COMMAND_RESPONSE_TOPIC);
 		f.update(NILE_COMMAND_RESPONSE_TOPIC, response("a"));
 		expect(notifications).toBe(1);
 		expect(f.ids()).toEqual(["b"]);
 	});
-	it("does not treat an invalid topic declaration as an available queue", () => {
+	it("does not treat a missing response topic as an available queue", () => {
 		const f = fixture();
-		f.ready();
+		f.declare(NILE_COMMAND_TOPIC);
 		f.update(NILE_COMMAND_TOPIC, request("a"));
-		f.declare(NILE_COMMAND_RESPONSE_TOPIC, "RW");
-		f.update(NILE_COMMAND_RESPONSE_TOPIC, response("a"));
 		expect(f.source.getSnapshot().available).toBe(false);
 		expect(f.ids()).toEqual(["a"]);
 	});

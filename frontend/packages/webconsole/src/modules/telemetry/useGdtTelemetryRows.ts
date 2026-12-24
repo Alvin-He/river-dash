@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { GDT, type GlobalDataTable } from "@river-dash/global-data-source";
+import type { Transport } from "@river-dash/global-data-source/network_stream";
 import type { NumericTextKind_t } from "../../data/gdt/gdtFieldTypes";
 import { getGdtBindingHub } from "../../data/gdt/gdtBindingHub";
 import type { TelemetryDisplayRow } from "./telemetrySettings";
@@ -17,9 +19,12 @@ interface GdtTelemetrySnapshot {
 }
 
 /** Subscribe to each configured field, including topics declared later. */
-export function useGdtTelemetryRows(rows: readonly TelemetryDisplayRow[]) {
+export function useGdtTelemetryRows(
+	rows: readonly TelemetryDisplayRow[],
+	table: GlobalDataTable<Transport> = GDT,
+) {
 	const configKey = JSON.stringify(rows);
-	const hub = getGdtBindingHub();
+	const hub = getGdtBindingHub(table);
 	const [snapshot, setSnapshot] = useState<GdtTelemetrySnapshot>({
 		configKey: "",
 		values: {},

@@ -34,23 +34,26 @@ surface is not yet implemented.
 
 ## Data sources
 
-| Topic or interface                          | Schema / mode                     | Purpose                                                            |
-| ------------------------------------------- | --------------------------------- | ------------------------------------------------------------------ |
-| `nile_stand_stream_alive`                   | U32 / R                           | Last reported telemetry-client connection result                   |
-| `nile_stand_command_alive`                  | U32 / R                           | Last reported command-client connection result                     |
-| `nile_stand_command`                        | Group / RW                        | Live command requests                                              |
-| `nile_stand_command_response`               | Group / R                         | Live command responses                                             |
-| `nile_messages`                             | Message / RWM                     | Stand log strings                                                  |
-| `UIController.subscribeToCommandActivity()` | Read-only controller subscription | Locally submitted live requests before an echo; uncertain outcomes |
+| Topic or interface                          | Schema                  | Purpose                                                            |
+| ------------------------------------------- | ----------------------- | ------------------------------------------------------------------ |
+| `nile_stand_stream_alive`                   | U32                     | Last reported telemetry-client connection result                   |
+| `nile_stand_command_alive`                  | U32                     | Last reported command-client connection result                     |
+| `nile_stand_command`                        | Group                   | Live command requests                                              |
+| `nile_stand_command_response`               | Group                   | Live command responses                                             |
+| `nile_messages`                             | Message                 | Stand log strings                                                  |
+| `UIController.subscribeToCommandActivity()` | Controller subscription | Locally submitted live requests before an echo; uncertain outcomes |
 
-The live sources use GDT's `get_remote_topic()` accessor, which provides named
-remote samples without opening a writer. `get_remote_read_topics()` excludes writable topics. The pending source uses the shared topic subscription in both providers. The status and pending sources remain subscribed while the bar is hidden. Browser stream loss or replacement retires remote topics and leaves pending IDs in history with unavailable live updates; local demo data is unaffected.
+The live sources use v2 topic handles and publisher timestamps. A timestamp
+change identifies a new update; the frontend does not maintain a separate
+remote-sample or read/write-mode model. The status and pending sources remain
+active while the bar is hidden. Known-topic polling picks up declarations that
+arrive after startup, while native topic events propagate value changes.
 
 ### Stand connection contract
 
 The backend publishes `nile_stand_stream_alive` in `nile_stand.rs` and
-`nile_stand_command_alive` in `nile_commands.rs`. Each is a read-only U32 topic
-with a wire update of `{"int":1}` for success or `{"int":0}` for failure.
+`nile_stand_command_alive` in `nile_commands.rs`. Each is a U32 topic with a
+wire update of `{"int":1}` for success or `{"int":0}` for failure.
 The declaration itself is not a report. Other values are treated as unknown.
 
 The combined indicator is connected only when both reports are 1. Either
@@ -68,10 +71,10 @@ contract requires initial/replayed state and updates on actual connection loss.
 
 ### Pending commands
 
-`data/commands/pendingCommandTracker.ts` tracks requests from the shared GDT command and
-response topics by unique command ID. It handles remote live samples and local
-Demo topics, so the status bar does not receive a separate simulator pending
-source. Live operators also see locally submitted, unacknowledged requests
+`data/commands/pendingCommandTracker.ts` tracks requests from the selected
+provider table's command and response topics by unique command ID. It handles
+live and local Demo values through the same decoder. Live operators also see
+locally submitted, unacknowledged requests
 before the backend echoes them; matching IDs are deduplicated. Failed local
 sends leave the list, and an interrupted request without a response is marked
 uncertain. The wire Group payloads defined by `backend/src/intake/nile_commands.rs` are:
@@ -99,9 +102,9 @@ Command and action labels use received declaration names, not fixed numeric
 discriminants. Missing or ambiguous declarations use a generic label. The
 current backend declaration assigns distinct discriminants to the pressure valves. A replicated request is not proof that the stand received or executed it. Retained request and response samples may be replayed during bootstrap; this is not a complete command history. Backend command delivery and authorization are outside this read-only component.
 
-The Demo simulator panel still owns its manual accept/reject queue. The status
-bar observes its request and response updates through the same GDT topics used
-by live. Ordinary operator mode changes apply locally. SAFE also issues a
+The Demo simulator panel owns its manual accept/reject queue in a separate
+local GDT table. The global status bar remains bound to the live table.
+Ordinary operator mode changes apply locally. SAFE also issues a
 command and awaits a response. Accepted and rejected responses end response-pending status. A
 separate state report may still be outstanding; that report is not a command
 response. Unrelated state reports cannot clear a request, and failed sends are

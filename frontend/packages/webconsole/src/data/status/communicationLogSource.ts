@@ -1,38 +1,26 @@
-import {
-	REMOTE_TOPIC_CHANGED,
-	type GlobalDataTable,
-	type RemoteTopicState,
-} from "@river-dash/global-data-source";
+import type { GlobalDataTable } from "@river-dash/global-data-source";
 import type { Transport } from "@river-dash/global-data-source/network_stream";
+import { EventTopicUpdate } from "@river-dash/global-data-source/topic/topic";
 import type { OperatorEventWriter } from "../../contracts/operatorEvents";
 import { EVENT_KIND, EVENT_SEVERITY } from "../../config/eventEnums";
 import {
 	NILE_COMMAND_TOPIC,
 	NILE_COMMAND_RESPONSE_TOPIC,
+	LOG_TOPIC,
 } from "../../protocol/nileTopics";
 import {
 	parseCommandRequest,
 	parseCommandResponse,
 } from "../../protocol/commandMessages";
-import { LOG_TOPIC } from "../../protocol/nileTopics";
 import { messageString, parseNileLog } from "../commands/nileMessages";
 
-/** Handles sample. */
-function sample(
-	table: GlobalDataTable<Transport>,
-	name: string,
-): RemoteTopicState | undefined {
-	return table.get_remote_topic(name);
-}
+const OBSERVED_TOPICS = [
+	NILE_COMMAND_TOPIC,
+	NILE_COMMAND_RESPONSE_TOPIC,
+	LOG_TOPIC,
+];
 
-/** Handles receipt time. */
-function receiptTime(state: RemoteTopicState): string {
-	return state.sample
-		? new Date(state.sample.receivedAtMs).toISOString()
-		: new Date().toISOString();
-}
-
-/** Records live wire traffic and connection transitions for the session log. */
+/** Records v2 topic updates using each topic's publisher timestamp. */
 export function createCommunicationLog(
 	table: GlobalDataTable<Transport>,
 	log: OperatorEventWriter,
@@ -41,63 +29,57 @@ export function createCommunicationLog(
 		subscribe(listener: () => void): () => void;
 	},
 ) {
-	const seen = new Map<string, object | undefined>();
+	const seen = new Map<string, string>();
 	let previousStream: boolean | undefined;
 	let previousCommand: boolean | undefined;
 
-	/** Refreshes the current data. */
 	function refresh() {
-		const request = sample(table, NILE_COMMAND_TOPIC);
-		if (request?.sample && seen.get(NILE_COMMAND_TOPIC) !== request.sample) {
-			seen.set(NILE_COMMAND_TOPIC, request.sample);
-			const parsed = parseCommandRequest(
-				request.sample.data,
-				request.info.declaration,
-			);
-			if (parsed && !log.hasCommandEvent(EVENT_KIND.Request, parsed.id))
-				log.record(
-					EVENT_KIND.Request,
-					parsed.label,
-					EVENT_SEVERITY.Info,
-					parsed.id,
-					receiptTime(request),
-				);
-		}
-		const response = sample(table, NILE_COMMAND_RESPONSE_TOPIC);
-		if (
-			response?.sample &&
-			seen.get(NILE_COMMAND_RESPONSE_TOPIC) !== response.sample
-		) {
-			seen.set(NILE_COMMAND_RESPONSE_TOPIC, response.sample);
-			const parsed = parseCommandResponse(response.sample.data);
-			if (parsed && !log.hasCommandEvent(EVENT_KIND.Response, parsed.id))
-				log.record(
-					EVENT_KIND.Response,
-					`${parsed.code}: ${parsed.message}`,
-					parsed.accepted ? EVENT_SEVERITY.Info : EVENT_SEVERITY.Error,
-					parsed.id,
-					receiptTime(response),
-				);
-		}
-		const message = sample(table, LOG_TOPIC);
-		if (message?.sample && seen.get(LOG_TOPIC) !== message.sample) {
-			seen.set(LOG_TOPIC, message.sample);
-			const raw = messageString(message.sample.data);
-			const parsed = raw ? parseNileLog(raw) : undefined;
-			if (raw)
-				log.record(
-					EVENT_KIND.Log,
-					parsed
-						? `${parsed.timestampMicros}µs <${parsed.tag}> ${parsed.message}`
-						: raw,
-					parsed?.severity ?? EVENT_SEVERITY.Unknown,
-					undefined,
-					receiptTime(message),
-				);
+		for (const name of OBSERVED_TOPICS) {
+			const result = table.get_topic(name);
+			if (result.isErr()) continue;
+			const topic = result.value;
+			const timestamp = topic.get_last_update_time();
+			if (!timestamp || seen.get(name) === timestamp.toString()) continue;
+			seen.set(name, timestamp.toString());
+			const data = topic.get_data_reference();
+			const serialized = data.network_serialize_update();
+			if (name === NILE_COMMAND_TOPIC) {
+				const parsed = parseCommandRequest(serialized, data);
+				if (parsed && !log.hasCommandEvent(EVENT_KIND.Request, parsed.id))
+					log.record(
+						EVENT_KIND.Request,
+						parsed.label,
+						EVENT_SEVERITY.Info,
+						parsed.id,
+						timestamp.toString(),
+					);
+			} else if (name === NILE_COMMAND_RESPONSE_TOPIC) {
+				const parsed = parseCommandResponse(serialized);
+				if (parsed && !log.hasCommandEvent(EVENT_KIND.Response, parsed.id))
+					log.record(
+						EVENT_KIND.Response,
+						`${parsed.code}: ${parsed.message}`,
+						parsed.accepted ? EVENT_SEVERITY.Info : EVENT_SEVERITY.Error,
+						parsed.id,
+						timestamp.toString(),
+					);
+			} else {
+				const raw = messageString(data);
+				const parsed = raw ? parseNileLog(raw) : undefined;
+				if (raw)
+					log.record(
+						EVENT_KIND.Log,
+						parsed
+							? `${parsed.timestampMicros}µs <${parsed.tag}> ${parsed.message}`
+							: raw,
+						parsed?.severity ?? EVENT_SEVERITY.Unknown,
+						undefined,
+						timestamp.toString(),
+					);
+			}
 		}
 	}
 
-	/** Refreshes the current data. */
 	function refreshConnection() {
 		const next = status.getSnapshot();
 		if (
@@ -122,20 +104,22 @@ export function createCommunicationLog(
 		previousCommand = next.commandConnected;
 	}
 
-	/** Handles on topics. */
-	/** Handles topics. */
-	const onTopics = () => refresh();
-	/** Handles on status. */
-	/** Handles status. */
-	const onStatus = () => refreshConnection();
-	table.addEventListener(REMOTE_TOPIC_CHANGED, onTopics);
-	const unsubscribeStatus = status.subscribe(onStatus);
+	const topicUnsubscribers = OBSERVED_TOPICS.flatMap((name) => {
+		const result = table.get_topic(name);
+		if (result.isErr()) return [];
+		const topic = result.value;
+		const onUpdate = () => refresh();
+		topic.addEventListener(EventTopicUpdate.TYPE, onUpdate);
+		return [() => topic.removeEventListener(EventTopicUpdate.TYPE, onUpdate)];
+	});
+	const poll = globalThis.setInterval(refresh, 250);
+	const unsubscribeStatus = status.subscribe(refreshConnection);
 	refreshConnection();
 	refresh();
 	return {
-		/** Releases resources owned by this object. */
 		dispose() {
-			table.removeEventListener(REMOTE_TOPIC_CHANGED, onTopics);
+			globalThis.clearInterval(poll);
+			topicUnsubscribers.forEach((unsubscribe) => unsubscribe());
 			unsubscribeStatus();
 		},
 	};

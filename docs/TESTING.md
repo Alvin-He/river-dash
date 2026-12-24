@@ -52,8 +52,10 @@ require a connected stand or stand simulator.
 
 ## Coverage notes
 
-- GDT binding and hub tests cover discovery, nested/variant values, schema
-  replacement, subscription lifecycle, and cleanup.
+- GDT binding and hub tests cover v2 timestamped updates, nested/variant values,
+  schema mismatches, known-topic availability polling, shared native listeners,
+  and subscription cleanup. They do not test catalog discovery or remote
+  disconnection states because those are not part of the v2 frontend model.
 - Controller tests cover valid/invalid commands, report subscriptions, mode
   rules, independent valve-state copies, fire timing validation, and event-log
   behavior. System tests use a local GDT table and `GdtDemoStand` to verify that

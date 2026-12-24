@@ -1,127 +1,137 @@
 # Dashboard data inputs
 
-The dashboard has two operator-selectable providers: **Live** reads stand
-telemetry through the GDT transport, and **Demo** uses local simulated GDT
-topics. Operators choose a provider on **Connect to NILE**. Authenticated
-viewers always enter Live monitoring. A missing or empty Live catalog stays
-empty; the application does not silently replace it with Demo data.
+River Dash uses the v2 `@river-dash/global-data-source` package (GDT) for typed
+topic values, browser transport, and update propagation. Live and Demo use the
+same feature-module code, but they receive different `GlobalDataTable`
+instances.
 
-Telemetry Overview, Time Series Graph, and P&ID features read configured GDT
-topics through one shared binding hub. The hub owns one topic lifecycle
-subscription per GDT table/topic, batches selected field resolution for each
-update, and releases the source listener when its last subscriber leaves.
-Provider origin is immutable metadata from `StandProvider`, separate from GDT
-topic data. Control commands use a separate controller/provider path. The GDT
-transport still honors the internal `experimentalStream=0` URL marker to
-explicitly disable its live socket; this is not a supported way to select Demo
-data or configure a stand endpoint.
+## Provider and table ownership
 
-Pending-command observation uses the table-scoped binding hub as well. The hub
-remains limited to shared topic and binding consumers; status, controller,
-command, and catalog lifecycle owners retain their current scopes.
+| Provider | GDT table                                               | Transport and topic ownership                                                                                                                                                              |
+| -------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Live     | The package singleton `GDT`                             | `standProvider.ts` replaces the singleton transport with `createDefaultTransport()`. Network-declared topics are remote-owned and updates notified locally are sent through the transport. |
+| Demo     | A fresh `GlobalDataTable` created by `standProvider.ts` | Uses `TransportNothing`; `demoGdtProvider.ts` creates local simulated topics. Demo topic values cannot overwrite same-named Live topics.                                                   |
+
+`StandProvider.table` is passed through `DashboardPage` and `DashboardCanvas`
+to telemetry, graph, and P&ID modules. The controller and simulator use that
+same selected table. The global `statusSource` is intentionally attached to
+`GDT`, so the status bar's stand/network status remains the Live view even while
+Demo controls use their private local table.
 
 ```text
-StandProvider (live or demo)
-  ├─ origin metadata ─ DashboardCanvas / module labels
-  ├─ GDT binding hub ─ telemetry field subscribers
-  │                   ├ graph line subscribers
-  │                   └ P&ID topic subscribers
-  └─ UIController / simulator (operator controls only)
+App -> StandProvider
+       ├─ Live: GDT + default transport
+       └─ Demo: new GDT + TransportNothing + local simulated topics
+                 │
+                 ├─ controller / simulator
+                 └─ DashboardCanvas -> telemetry, graph, P&ID
+
+Global statusSource -> GDT (Live table)
 ```
 
-Source paths below are relative to `frontend/packages/webconsole/src/`:
+## GDT v2 topic model
 
-| File                                             | Responsibility                                                               |
-| ------------------------------------------------ | ---------------------------------------------------------------------------- |
-| `contracts/dashboardProvider.ts`                 | Provider modes and display origins.                                          |
-| `contracts/valveIds.ts`                          | Stable valve identifiers shared by protocol and controller code.             |
-| `protocol/commandMessages.ts`                    | Shared NILE command declaration and message decoding.                        |
-| `protocol/nileTopics.ts`                         | Canonical NILE/GDT wire topic names, including valve report topics.          |
-| `protocol/connectionReports.ts`                  | Connection-report sample validation and payload decoding.                    |
-| `protocol/gdtStandTopics.ts`                     | Stand GDT topic names and command variant declarations.                      |
-| `protocol/gdtStandValues.ts`                     | Operating-mode and valve-report wire enums.                                  |
-| `controller/standProvider.ts`                    | Selects Live or Demo, supplies origin metadata, and owns provider resources. |
-| `controller/simulators/GdtDemoStand.ts`          | The only runtime Demo simulator; publishes distinct responses and reports. |
-| `config/demoStand.ts`                            | Demo processing default, step delay, and deterministic telemetry settings. |
-| `data/gdt/gdtBindingHub.ts`                      | Shares topic subscriptions and batches binding results per update.           |
-| `data/gdt/gdtBinding.ts`                         | Validates schemas and resolves nested field paths and scalar values.         |
-| `data/gdt/gdtFieldTypes.ts`                      | Shared GDT field kinds and display-name helper.                              |
-| `data/gdt/demoGdtProvider.ts`                    | Creates local Demo stand topics and seeded telemetry updates.                |
-| `modules/telemetry/useGdtTelemetryRows.ts`       | Subscribes to configured fields and records receipt times.                   |
-| `modules/time-series-graph/useGdtGraphLines.ts`  | Subscribes to graph fields and keeps bounded point histories.                |
-| `modules/pid/diagramDataSource.ts`               | Adapts shared topic updates to the P&ID viewer contract.                     |
-| `components/DashboardCanvas/DashboardCanvas.tsx` | Supplies origin metadata and owns layout/settings lifecycle.                 |
+The v2 API exposes a table of typed root topics. `GlobalDataTable.get_topic(name)`
+returns a `Result<Topic, ...>`. A `Topic` provides its typed data through
+`get_data_reference()`, its most recent publisher timestamp through
+`get_last_update_time()`, and native `EventTopicUpdate` notifications.
+Declarations and current data are represented by the typed value tree; the
+frontend no longer uses separate remote samples, topic-info metadata, or
+read/write-mode fields.
 
-## Shared topic and binding behavior
+The webconsole's `publishTopic()` helper in `data/gdt/topicAccess.ts` type-checks
+a new typed value, applies its serialized update to the existing root value,
+and calls `notify_ts()`. Mutating the existing value matters: replacing a
+handle's reference is not a table write. If the wall clock has not advanced,
+the helper advances the prior topic timestamp by one nanosecond so timestamp
+comparison still observes every local publish. For a network-declared topic,
+GDT propagates the notification through its configured transport. Local Demo
+topics do not send to a network transport.
 
-Each subscriber registers a topic or a `GdtTopicBinding` with the shared hub.
-The hub preserves missing, declared, ready, schema-mismatch, unavailable, and
-disconnected states. It resolves all selected bindings for a topic together,
-using the declaration schema and flattened value once per update. Nested paths,
-variants, and duplicate field names use the stable path rules in
-`data/gdt/gdtBinding.ts`.
+Network declarations are marked remote-owned by GDT. Topics created with
+`create_topic(name, true, ...)` are local; Live operator-owned state is only
+created locally when no corresponding topic exists. The frontend has no
+read/write authorization modes: topic handles are mutable, and authorization
+or ordering that is required for physical operations must be enforced outside
+this frontend model. Controller mode rules are advisory UI policy, not GDT
+read/write enforcement.
 
-Live and Demo use the same module reading path: their GDT topics differ, but
-feature modules do not branch on the transport. `StandProvider.origin` drives
-the Live/Simulation window label and Stream/Demo module status labels. Origin
-labels describe the selected provider, not sensor freshness, authorization, or
-physical hardware state.
+## Reads, subscriptions, and timestamps
 
-## Live GDT behavior
+`data/gdt/gdtBindingHub.ts` is webconsole application logic built directly on
+v2 topic handles, not a package compatibility adapter. It shares one
+`EventTopicUpdate` listener per table/topic among the telemetry, graph, P&ID,
+and pending-command consumers. For ready values it resolves configured field
+bindings in a batch. A topic is unavailable when it is not in the table or has
+not received a timestamped update yet. Since v2 has no declaration/catalog
+change event, the hub polls only a specifically requested missing topic until
+it becomes available; it does not enumerate a topic catalog.
 
-The browser connects to the backend WebSocket at
-`ws://127.0.0.1:9090/stream/ws` through the GDT package's default transport.
-The backend currently permits this stream only from local frontend origins.
-Live telemetry requires the backend stream connection. The webconsole does not
-provide remote tunneling or LAN-specific access modes.
+The status and controller sources also subscribe to native topic updates and
+poll a bounded list of known topic names so a declaration arriving after
+startup can be found. A changed publisher timestamp identifies a new sample.
+The browser records `Date.now()` when it observes an update for the telemetry
+AGE display; graph X coordinates use the publisher timestamp. Neither is a
+sensor-health guarantee. v2 does not expose remote retirement or a transport
+disconnected state, and no age-based stale threshold is inferred. Backend
+connection-report topics show the last report received; a browser transport
+loss alone does not clear those cached topic values.
 
-GDT timestamps remain the graph time basis. Traces need a shared clock domain
-for meaningful alignment; the protocol does not identify clock domains or
-reliably signal resets. The binding hub records local `receivedAtMs` for ready
-updates. The telemetry AGE column displays elapsed browser receipt time; it is
-not sensor age, network latency, or a health indicator. No stream-silence
-threshold or age-driven health alarm is inferred.
+## Topic binding and feature behavior
 
-The graph retains at most 3,601 points and one hour of source time per selected
-line, whichever limit is reached first. Equal timestamps replace the prior
-point; older frames are ignored. These are in-memory display buffers, not
-recorders, and they do not backfill samples while a line is unsubscribed.
+Telemetry and graph settings store explicit topic names, field paths, schema
+descriptions, and optional units. The binding UI lets the user enter an exact
+topic name and either load its currently available typed schema or edit a
+schema manually. There is no topic picker catalog, automatic topic discovery,
+or auto-discovered graph trace. Existing saved field and trace configurations
+remain settings; a missing topic is shown as unavailable until it can be read.
 
-GDT numeric types F32, F64, I16, I32, U16, and U32 become numeric fields.
-I64/U64 values are represented as exact decimal text to avoid precision loss.
-Messages and enum values become text. Group, Record, and ADT declarations
-expose nested selectable fields. The current protocol supplies no unit
-metadata, so units are left blank rather than inferred from names.
+GDT numeric types F32, F64, I16, I32, U16, and U32 are graphable numbers. I64
+and U64 values within JavaScript's safe-integer range are numeric; larger values
+are shown as exact decimal text to avoid precision loss. Messages and enum
+values are text. Group, Record, and ADT values expose nested selectable paths.
+The protocol has no unit metadata, so units remain manually configured or
+blank.
 
-## Demo behavior
+Graph history is in-memory and bounded to 3,601 points and one hour per line,
+whichever limit is reached first. Equal timestamps replace the prior point;
+older timestamps are ignored. Unsubscribed periods are not backfilled.
 
-`GdtDemoStand` is the only runtime Demo simulator. Request acceptance and later
-simulated reports are separate GDT updates, and the manual Demo panel can
-inject or clear simulated reports. Demo data is software-generated and is not
-hardware evidence. Demo initializes local stand-control topics and four seeded telemetry topics
+Demo initializes local stand-control topics and four seeded telemetry topics
 (`Demo/ChamberPressure`, `Demo/FuelPressure`, `Demo/OxidizerPressure`, and
-`Demo/Temperature`). It updates those values every 500 ms. The source is local
-to the browser and does not send commands or telemetry to hardware. Telemetry
-panels can discover the demo measurement topics; graph lines can be added
-through the graph's topic picker.
+`Demo/Temperature`) and updates those values every 500 ms. Command acceptance
+and simulated report publication are separate local GDT updates. Demo data is
+software-generated, not hardware evidence.
 
-## Settings and retention
+## Relevant implementation files
 
-Graph and telemetry selections are stored per module instance in browser
-storage and included in named layout exports. Removing and later re-adding a
-module starts it with defaults unless a saved layout restores its settings. A
-topic that disappears does not erase its saved selection. Layout preferences
-are browser-local and role-scoped; see the
-[layout guide](../frontend/packages/webconsole/src/layout/README.md).
+Paths below are relative to `frontend/packages/webconsole/src/`:
+
+| File                                            | Responsibility                                                                           |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `controller/standProvider.ts`                   | Selects Live/Demo tables and owns provider resources.                                    |
+| `data/gdt/topicAccess.ts`                       | Typed in-place update and timestamped v2 notification helper.                            |
+| `data/gdt/gdtBindingHub.ts`                     | Shares native topic listeners and batches configured field resolution.                   |
+| `data/gdt/gdtBinding.ts`                        | Schema validation, nested field paths, and value extraction.                             |
+| `data/gdt/demoGdtProvider.ts`                   | Creates local Demo topics and seeded telemetry.                                          |
+| `controller/gdtStandController.ts`              | Reads reports and publishes commands through v2 topic handles.                           |
+| `controller/simulators/GdtDemoStand.ts`         | Processes local Demo commands and publishes later reports.                               |
+| `data/status/statusSource.ts`                   | Reads known Live status topics by typed value and timestamp.                             |
+| `data/status/communicationLogSource.ts`         | Projects observed command, response, log, and status updates into the session event log. |
+| `modules/telemetry/useGdtTelemetryRows.ts`      | Resolves selected fields and tracks browser-observed update times.                       |
+| `modules/time-series-graph/useGdtGraphLines.ts` | Resolves selected fields and maintains bounded graph history.                            |
+| `modules/pid/diagramDataSource.ts`              | Supplies selected-table topic values to the P&ID viewer.                                 |
 
 ## Useful checks
 
-From `frontend/`, run the focused data and UI checks as needed:
+From `frontend/`:
 
 ```sh
-npm run test:data -w @river-dash/webconsole
+npm run build:gdt
+npm run build:web
+npm test
+npm run lint
 ```
 
-Data-provider unit tests use in-memory sources and do not open a socket.
-Browser tests use explicit fixtures or Demo mode; they are not tests against
-hardware.
+These run package builds, the GDT and webconsole Vitest suites, and both
+frontend lint suites. They do not connect to stand hardware.

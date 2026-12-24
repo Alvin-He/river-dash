@@ -24,6 +24,8 @@ import { ModuleWindow } from "../ModuleWindow/ModuleWindow";
 import { MODULE_WINDOW_SOURCE } from "../ModuleWindow/moduleWindowSource";
 import { FloatingModule } from "../FloatingModule";
 import type { UIController } from "../../controller/UIController";
+import type { GlobalDataTable } from "@river-dash/global-data-source";
+import type { Transport } from "@river-dash/global-data-source/network_stream";
 import type { DemoStandSimulator } from "../../controller/simulators/standSimulator";
 import type { OperatorEventReader } from "../../contracts/operatorEvents";
 import { type TelemetryModuleHandle } from "../../modules/telemetry";
@@ -57,6 +59,7 @@ interface DashboardCanvasProps {
 	isLocked: boolean;
 	resetSequence: number;
 	onModulesChange?: (modules: ManagedModule[]) => void;
+	table: GlobalDataTable<Transport>;
 	controller?: UIController;
 	simulator?: DemoStandSimulator;
 	eventLog: OperatorEventReader;
@@ -67,10 +70,7 @@ interface DashboardCanvasProps {
 }
 
 /** Resolves the settings storage key for one repeatable module instance. */
-function settingsKey(
-	id: string,
-	kind: RepeatableModuleKind_t,
-): string {
+function settingsKey(id: string, kind: RepeatableModuleKind_t): string {
 	const base =
 		kind === MODULE_KIND.Graphs ? GRAPH_SETTINGS_KEY : TELEMETRY_SETTINGS_KEY;
 	return id === kind ? base : `${base}:${id}`;
@@ -85,6 +85,7 @@ export const DashboardCanvas = forwardRef<
 		isLocked,
 		resetSequence,
 		onModulesChange,
+		table,
 		controller,
 		simulator,
 		eventLog,
@@ -310,12 +311,13 @@ export const DashboardCanvas = forwardRef<
 							onRemove={!isLocked ? () => removeInstance(id) : undefined}
 						>
 							<ModuleContent
+								table={table}
 								id={id}
 								kind={kind}
 								label={label}
 								settingsStorageKey={
 									kind === MODULE_KIND.Graphs || kind === MODULE_KIND.Telemetry
-						? settingsKey(id, kind)
+										? settingsKey(id, kind)
 										: undefined
 								}
 								origin={origin}

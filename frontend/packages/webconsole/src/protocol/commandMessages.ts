@@ -3,7 +3,7 @@ import {
 	Group,
 	ADT,
 	Message,
-} from "@river-dash/global-data-source/types";
+} from "@river-dash/global-data-source/types/types";
 import { GDT_VALVE_REPORTS } from "./gdtStandTopics";
 
 /** A command request decoded from the NILE wire representation. */
@@ -14,9 +14,9 @@ export interface PendingCommand {
 
 /** Extracts the command ADT from the declared request group. */
 export function commandDeclaration(declaration: unknown): ADT | undefined {
-	if (!(declaration instanceof Group) || declaration.length !== 2)
+	if (!(declaration instanceof Group) || declaration.iter().length !== 2)
 		return undefined;
-	const [id, command] = declaration;
+	const [id, command] = declaration.iter();
 	return id.name === "id" &&
 		id.value instanceof Message &&
 		command.name === "command" &&
