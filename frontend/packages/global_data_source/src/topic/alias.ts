@@ -87,7 +87,7 @@ export class AliasLevel {
 
 		let ident;
 		if (ident_type == IdentType.index) {
-			if (ident == IdentActiveValue) {
+			if (split[idx] == IdentActiveValue) {
 				ident = IdentActiveValue;
 			} else {
 				ident = Number(split[idx]);

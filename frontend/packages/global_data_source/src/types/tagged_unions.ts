@@ -397,7 +397,10 @@ export class ADT extends TaggedUnion<Any> implements NetworkSerDeclare {
 		} else {
 			value = this.m_lookup.get(level.ident as string);
 		}
+
 		if (!value) return err("Not Found");
+		if (level.type != undefined && level.type !== value.value.TYPE)
+			return err("Type Mismatch");
 
 		// hook topic update so if an inactive variant gets updated
 		//	that update does not get propagated

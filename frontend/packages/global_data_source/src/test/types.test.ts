@@ -145,19 +145,18 @@ describe(Group, () => {
 	const g = new Group();
 
 	test("Add fields", () => {
-		g.add_value(I32.from(0)._unsafeUnwrap(), "a", I32.TYPE);
-		expect(g[0]).toBeDefined();
-		expect(g[0]?.name).toBe("a");
+		g.add_value(I32.from(0)._unsafeUnwrap(), "a");
+		expect(g.get_value_idx(0)).toBeDefined();
+		expect(g.get_value_idx(0)?.name).toBe("a");
 
-		g.add_value(U32.from(0)._unsafeUnwrap(), "b", I32.TYPE).add_value(
+		g.add_value(U32.from(0)._unsafeUnwrap(), "b").add_value(
 			F32.from(0)._unsafeUnwrap(),
 			"c",
-			I32.TYPE,
 		);
 
-		expect(g.length).toBe(3);
-		expect(g[1]?.name).toBe("b");
-		expect(g[2]?.name).toBe("c");
+		expect(g.iter().length).toBe(3);
+		expect(g.get_value_idx(1)?.name).toBe("b");
+		expect(g.get_value_idx(2)?.name).toBe("c");
 	});
 });
 
@@ -199,29 +198,29 @@ describe(ADT, () => {
 	const e1 = new ADT();
 
 	test("Association", () => {
-		e1.associate(1, "a", I32.from(0)._unsafeUnwrap(), I32.TYPE);
+		e1.associate(1, "a", I32.from(0)._unsafeUnwrap());
 		expect(e1.get_variant(1)).toBeTruthy();
 		expect(e1.get_variant(1)?.parent).toBe(e1);
 		expect(e1.get_variant(1)?.name).toBe("a");
-		expect(e1.get_variant(1)?.type).toBe(I32.TYPE);
+		expect(e1.get_variant(1)?.value.TYPE).toBe(I32.TYPE);
 		expect(e1.get_variant(1)?.value).toEqual(I32.from(0)._unsafeUnwrap());
 
-		e1.associate(2, "b", F32.from(0)._unsafeUnwrap(), F32.TYPE);
+		e1.associate(2, "b", F32.from(0)._unsafeUnwrap());
 		expect(e1.get_variant(2)).toBeTruthy();
 		expect(e1.get_variant(2)?.name).toBe("b");
-		expect(e1.get_variant(2)?.type).toBe(F32.TYPE);
+		expect(e1.get_variant(2)?.value.TYPE).toBe(F32.TYPE);
 		expect(e1.get_variant(2)?.value).toEqual(F32.from(0)._unsafeUnwrap());
 
-		e1.associate(-1, "c", new Enum(), Enum.TYPE);
+		e1.associate(-1, "c", new Enum());
 		expect(e1.get_variant(-1)).toBeTruthy();
 		expect(e1.get_variant(-1)?.name).toBe("c");
-		expect(e1.get_variant(-1)?.type).toBe(Enum.TYPE);
+		expect(e1.get_variant(-1)?.value.TYPE).toBe(Enum.TYPE);
 		expect(e1.get_variant(-1)?.value).toEqual(new Enum());
 
-		e1.associate(-2, "d", new ADT(), ADT.TYPE);
+		e1.associate(-2, "d", new ADT());
 		expect(e1.get_variant(-2)).toBeTruthy();
 		expect(e1.get_variant(-2)?.name).toBe("d");
-		expect(e1.get_variant(-2)?.type).toBe(ADT.TYPE);
+		expect(e1.get_variant(-2)?.value.TYPE).toBe(ADT.TYPE);
 		expect(e1.get_variant(-2)?.value).toEqual(new ADT());
 	});
 
@@ -249,20 +248,21 @@ describe(ADT, () => {
 		const v2 = e1.get_variant(-2);
 		if (v2 === undefined) return expect(v).toBeDefined();
 		(v2.value as ADT)
-			.associate(0, "g", new Group(), Group.TYPE)
-			.associate(1, "b", U32.from(0)._unsafeUnwrap(), U32.TYPE);
+			.associate(0, "g", new Group())
+			.associate(1, "b", U32.from(0)._unsafeUnwrap());
 		expect((v2.value as ADT).get_active()).toBe(undefined);
 		expect((v2.value as ADT).set_active(0).isOk()).toBe(true);
 		((v2.value as ADT).get_active()?.value as Group).add_value(
 			I32.from(0)._unsafeUnwrap(),
 			"i",
-			I32.TYPE,
 		);
 
 		expect(e1.get_active()?.discriminant).toBe(1);
 		expect(e1.set_active(v2).isOk()).toBe(true);
 		expect(
-			((e1.get_active()?.value as ADT).get_active()?.value as Group)[0]?.name,
+			(
+				(e1.get_active()?.value as ADT).get_active()?.value as Group
+			).get_value_idx(0)?.name,
 		).toBe("i");
 	});
 });

@@ -359,32 +359,6 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 		return Array.from(this.m_topic_registry.keys());
 	}
 
-	/** sends a topic update message using the current transport */
-	private notify_remote(topic: RootTopicState) {
-		this.m_topic_stream_endpoint.stream_send_message(
-			new NetworkStreamMessage(
-				topic.name,
-				NetworkStreamMessageType.Update,
-				topic.network_serialize_update(),
-			),
-		);
-	}
-
-	// called to add a new topic to the registry
-	private declare_new_topic(entry: RootTopicState) {
-		const existing = this.m_topic_registry.get(entry.name);
-
-		// redeclaring / redefining an existing topic
-		// dunno a use case for this for now, but it exists just in case
-		if (existing) {
-			existing.is_local = false;
-			console.warn(`Topic ${existing.name} redeclared.`);
-			return;
-		}
-
-		this.m_topic_registry.set(entry.name, entry);
-	}
-
 	/**
 	 * Attempt to resolve an alias into a topic using this GDT
 	 *
@@ -410,6 +384,9 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 
 		const topic = state.get_new_instance(alias);
 		let val = topic.get_data_reference();
+		if (root.type != undefined && root.type !== val.TYPE)
+			return err("Type Mismatch");
+
 		let i;
 		for (i = 1; i < alias.length; i++) {
 			let error: string | undefined = undefined;
@@ -430,6 +407,32 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 		}
 
 		return ok(topic);
+	}
+
+	/** sends a topic update message using the current transport */
+	private notify_remote(topic: RootTopicState) {
+		this.m_topic_stream_endpoint.stream_send_message(
+			new NetworkStreamMessage(
+				topic.name,
+				NetworkStreamMessageType.Update,
+				topic.network_serialize_update(),
+			),
+		);
+	}
+
+	// called to add a new topic to the registry
+	private declare_new_topic(entry: RootTopicState) {
+		const existing = this.m_topic_registry.get(entry.name);
+
+		// redeclaring / redefining an existing topic
+		// dunno a use case for this for now, but it exists just in case
+		if (existing) {
+			existing.is_local = false;
+			console.warn(`Topic ${existing.name} redeclared.`);
+			return;
+		}
+
+		this.m_topic_registry.set(entry.name, entry);
 	}
 }
 
@@ -474,7 +477,7 @@ export const GDT = new GlobalDataTable<Transport>(
 );
 
 /** Replace the global transport.
- * 
+ *
  * Note: This does not remove or undeclare already existing topics
  */
 export function setGlobalTransport(transport: Transport): void {

@@ -188,6 +188,8 @@ export class Group
 		}
 
 		if (!value) return err("Not Found");
+		if (level.type != undefined && level.type !== value.value.TYPE)
+			return err("Type Mismatch");
 		else return ok(value.value);
 	}
 }

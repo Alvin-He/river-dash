@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 import {
 	ADT,
 	DataTypes,
@@ -14,19 +14,17 @@ import {
 	U32,
 	U64,
 } from "../types/types.ts";
-import {
-	EventTopicDeclared,
-	EventTopicInitialized,
-	GlobalDataTable,
-} from "../global_data_table.ts";
+import { GlobalDataTable } from "../global_data_table.ts";
 import {
 	NetworkStreamMessage,
 	NetworkTopicStream,
 	type Transport,
 } from "../network_stream.ts";
 import { ok, type Result } from "neverthrow";
-import { NetworkStreamMessageType, TopicOpenMode } from "../literals.ts";
-import type { TopicRW } from "../topic.ts";
+import { NetworkStreamMessageType } from "../literals.ts";
+import type { Topic } from "../topic/topic.ts";
+import { Temporal } from "temporal-polyfill";
+import { Alias } from "../topic/alias.ts";
 
 describe.for([
 	{ name: DataTypes.I16, type: I16, min: -32768, max: 32767 },
@@ -225,9 +223,9 @@ describe(Message, () => {
 
 describe(Group, () => {
 	const g = new Group();
-	g.add_value(I32.from(0)._unsafeUnwrap(), "a", I32.TYPE)
-		.add_value(new Enum(), "b", Enum.TYPE)
-		.add_value(new Message(), "c", Message.TYPE);
+	g.add_value(I32.from(0)._unsafeUnwrap(), "a")
+		.add_value(new Enum(), "b")
+		.add_value(new Message(), "c");
 
 	const declare_obj = [
 		{
@@ -274,15 +272,15 @@ describe(Group, () => {
 	});
 
 	const fn_get_update = () => [
-		g[0]?.value.network_serialize_update(),
-		g[1]?.value.network_serialize_update(),
-		g[2]?.value.network_serialize_update(),
+		g.get_value_idx(0)?.value.network_serialize_update(),
+		g.get_value_idx(1)?.value.network_serialize_update(),
+		g.get_value_idx(2)?.value.network_serialize_update(),
 	];
 
 	test("Serialize Update", () => {
 		expect(g.network_serialize_update()).toEqual(fn_get_update());
 
-		(g[2]?.value as Message).set("Hello world");
+		(g.get_value_idx(2)?.value as Message).set("Hello world");
 		expect(g.network_serialize_update()).toEqual(fn_get_update());
 	});
 
@@ -310,8 +308,8 @@ describe(Group, () => {
 		u[0] = { int: 2 };
 		u[2] = { str: "words are hard" };
 		expect(g.network_deserialize_update(u).isOk()).toBe(true);
-		expect((g[0]?.value as I32).get()).toBe(2);
-		expect((g[2]?.value as Message).get()).toBe("words are hard");
+		expect((g.get_value_idx(0)?.value as I32).get()).toBe(2);
+		expect((g.get_value_idx(2)?.value as Message).get()).toBe("words are hard");
 	});
 });
 
@@ -371,9 +369,9 @@ describe(Enum, () => {
 
 describe(ADT, () => {
 	const a = new ADT();
-	a.associate(1, "a", I32.from(0)._unsafeUnwrap(), I32.TYPE)
-		.associate(2, "b", new Enum(), Enum.TYPE)
-		.associate(-1, "c", new Group(), Group.TYPE);
+	a.associate(1, "a", I32.from(0)._unsafeUnwrap())
+		.associate(2, "b", new Enum())
+		.associate(-1, "c", new Group());
 
 	const declare_obj = {
 		variants: [
@@ -551,28 +549,18 @@ describe(GlobalDataTable, () => {
 	const t2 = t1.add({ seconds: 20 });
 	const t3 = t1.add({ seconds: 40 });
 
-	let b_init: TopicRW<Message>;
-	let c_init: TopicRW<Message>;
+	let b: Topic;
+	let c: Topic;
 
 	test("Send Declaration", () => {
-		gdt.initialize_topic("a", TopicOpenMode.Read, Message.TYPE, new Message());
-		b_init = gdt.initialize_topic(
-			"b",
-			TopicOpenMode.ReadWrite,
-			Message.TYPE,
-			new Message(),
-			undefined,
-			TopicOpenMode.Read,
-		);
-
-		c_init = gdt.initialize_topic(
-			"c",
-			TopicOpenMode.ReadWriteMany,
-			Message.TYPE,
-			new Message(),
-			t1,
-			TopicOpenMode.ReadWriteMany,
-		);
+		gdt.create_topic("a", true, new Message());
+		gdt.create_topic("b", false, new Message());
+		b = gdt.get_topic("b")._unsafeUnwrap();
+		gdt.create_topic("c", false, new Message(), t1);
+		c = gdt
+			.resolve_alias(Alias.from_uri("/c")._unsafeUnwrap())
+			._unsafeUnwrap()!;
+		expect(c).toBeDefined();
 
 		expect(net.msgs_sent).toEqual([
 			JSON.stringify({
@@ -580,7 +568,6 @@ describe(GlobalDataTable, () => {
 				type: NetworkStreamMessageType.Declare,
 				data: {
 					name: "b",
-					mode: TopicOpenMode.Read,
 					type: Message.TYPE,
 					declaration: new Message().network_serialize_declare(),
 				},
@@ -590,7 +577,6 @@ describe(GlobalDataTable, () => {
 				type: NetworkStreamMessageType.Declare,
 				data: {
 					name: "c",
-					mode: TopicOpenMode.ReadWriteMany,
 					type: Message.TYPE,
 					declaration: new Message().network_serialize_declare(),
 				},
@@ -608,87 +594,73 @@ describe(GlobalDataTable, () => {
 	});
 
 	test("Receive Declaration", async () => {
-		const cb = vi.fn((e: EventTopicDeclared) => {
-			expect(e.m_info.name).toBe("a");
-			expect(e.m_info.mode).toBe(TopicOpenMode.Read);
-		});
-		const rm = EventTopicDeclared.add_listener_to(gdt, cb);
-
 		net.msgs_received = [
 			JSON.stringify({
 				type: NetworkStreamMessageType.Declare,
 				data: {
-					name: "a",
-					mode: TopicOpenMode.Read,
+					name: "d1",
 					type: Message.TYPE,
 				},
 			}),
 			JSON.stringify({}),
 			JSON.stringify({
-				name: "a",
+				name: "d1",
 				type: NetworkStreamMessageType.Declare,
 				data: {
-					name: "a",
-					mode: TopicOpenMode.Read,
+					name: "d1",
 					type: Message.TYPE,
 				},
 			}),
 			JSON.stringify({
-				name: "a",
+				name: "d1",
 				type: NetworkStreamMessageType.Declare,
 				data: {
-					name: "a",
-					mode: TopicOpenMode.Read,
+					name: "d1",
 					type: Message.TYPE,
 				},
 			}),
 		];
 		// yield to give receive time to run
 		await new Promise((r) => setTimeout(r, 20));
-		expect(cb).toHaveBeenCalledTimes(0);
+		expect(gdt.get_topic("d1").isOk()).toBe(false);
 
 		net.msgs_received = [
 			JSON.stringify({
-				name: "a",
+				name: "d2",
 				type: NetworkStreamMessageType.Declare,
 				data: {
-					name: "a",
-					mode: TopicOpenMode.Read,
+					name: "d2",
 					type: Message.TYPE,
 				},
 			}),
 			JSON.stringify({
-				name: "a",
+				name: "d3",
 				type: NetworkStreamMessageType.Declare,
 				data: {
-					name: "a",
-					mode: TopicOpenMode.Read,
+					name: "d3",
 					type: Message.TYPE,
 					declaration: new Message().network_serialize_declare(),
 				},
 			}),
 			JSON.stringify({
-				name: "a",
+				name: "d4",
 				type: NetworkStreamMessageType.Declare,
 				data: {
-					name: "a",
-					mode: TopicOpenMode.Read,
+					name: "d4",
 					type: Message.TYPE,
 				},
 			}),
 		];
 		await new Promise((r) => setTimeout(r, 20));
-		expect(cb).toHaveBeenCalledOnce();
-		rm();
+		expect(gdt.get_topic("d2").isOk()).toBe(false);
+		expect(gdt.get_topic("d3").isOk()).toBe(true);
+		expect(gdt.get_topic("d3")._unsafeUnwrap().get_data_reference().TYPE).toBe(
+			DataTypes.Message,
+		);
+		expect(gdt.get_topic("d4").isOk()).toBe(false);
 	});
 
 	test("Receive Update", async () => {
-		const cb = vi.fn((e: EventTopicInitialized) => {
-			expect(e.m_info.name).toBe("a");
-			expect(e.m_info.mode).toBe(TopicOpenMode.Read);
-		});
-		const rm = EventTopicInitialized.add_listener_to(gdt, cb);
-
 		net.msgs_received = [
 			JSON.stringify({
 				name: "a",
@@ -712,7 +684,6 @@ describe(GlobalDataTable, () => {
 		];
 		// yield to give receive time to run
 		await new Promise((r) => setTimeout(r, 20));
-		expect(cb).toHaveBeenCalledTimes(0);
 
 		net.msgs_received = [
 			JSON.stringify({
@@ -741,23 +712,23 @@ describe(GlobalDataTable, () => {
 			}),
 		];
 		await new Promise((r) => setTimeout(r, 20));
-		expect(cb).toHaveBeenCalledOnce();
-		rm();
 
-		expect(gdt.get_topic("a", TopicOpenMode.Read).isOk()).toBe(true);
+		expect(gdt.get_topic("a").isOk()).toBe(true);
 		expect(
-			(
-				gdt
-					.get_topic("a", TopicOpenMode.Read)
-					._unsafeUnwrap()
-					.try_read_new_data() as Message
-			).get(),
+			gdt
+				.get_topic("a")
+				._unsafeUnwrap()
+				.get_data_reference()
+				.into_string?.()
+				._unsafeUnwrap(),
 		).toBe("hello");
 	});
 
 	test("Send updates", () => {
-		b_init.write_data_ts(new Message("123"), t2);
-		c_init.write_data_ts(new Message("456"), t3);
+		b.get_data_reference().set_string?.("123");
+		b.notify_ts(t2);
+		c.get_data_reference().set_string?.("456");
+		c.notify_ts(t3);
 
 		expect(net.msgs_sent).toEqual([
 			JSON.stringify({
@@ -781,9 +752,12 @@ describe(GlobalDataTable, () => {
 	});
 
 	test("Batch multiple updates", async () => {
-		b_init.write_data_ts(new Message("ah"), t1);
-		b_init.write_data_ts(new Message("ahb"), t1);
-		c_init.write_data_ts(new Message("ahh"), t2);
+		b.get_data_reference().set_string?.("ah");
+		b.notify_ts(t1);
+		b.get_data_reference().set_string?.("ahb");
+		b.notify_ts(t1);
+		c.get_data_reference().set_string?.("ahh");
+		c.notify_ts(t2);
 
 		net.msgs_received = [
 			JSON.stringify({
@@ -851,13 +825,10 @@ describe(GlobalDataTable, () => {
 
 		expect(
 			(
-				gdt
-					.get_topic("a", TopicOpenMode.Read)
-					._unsafeUnwrap()
-					.try_read_new_data() as Message
+				gdt.get_topic("a")._unsafeUnwrap().get_data_reference() as Message
 			).get(),
 		).toBe("buu");
-		expect(b_init.try_read_new_data()?.get()).toBe("ahb");
-		expect(c_init.try_read_new_data()?.get()).toBe("daa");
+		expect((b.get_data_reference() as Message).get()).toBe("ahb");
+		expect((c.get_data_reference() as Message).get()).toBe("daa");
 	});
 });
