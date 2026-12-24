@@ -56,8 +56,8 @@ export abstract class TaggedUnion<T>
 	 * Associate a discriminant to a value
 	 *
 	 * @param discriminant discriminant of value
+	 * @param name the name of this value
 	 * @param value value to associate to
-	 * @param type the type for this value
 	 * @returns `this` TaggedUnion for method chaining
 	 */
 	public associate(

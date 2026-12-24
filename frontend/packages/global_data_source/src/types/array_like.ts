@@ -61,7 +61,6 @@ export class Group
 	 *
 	 * @param value the value
 	 * @param name the name
-	 * @param type the type of value
 	 * @returns `this` for method chaining
 	 */
 	public add_value(value: Any, name: string): Group {

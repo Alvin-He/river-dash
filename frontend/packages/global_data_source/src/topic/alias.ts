@@ -6,14 +6,11 @@ export const IdentType = {
 	name: "string",
 	index: "number",
 } as const;
-type IdentType_t = (typeof IdentType)[keyof typeof IdentType];
+export type IdentType_t = (typeof IdentType)[keyof typeof IdentType];
 
 /**
  * A Level in the URI Alias
  *
- * @field identifier - identifier of the level
- * @field possibly_undefined - can the alias value be undefined / NULL
- * @field type - the underlying type of the alias if it's strongly typed
  */
 export class AliasLevel {
 	private static readonly COMPONENT_REGEX = /([?:])/g;
@@ -22,9 +19,13 @@ export class AliasLevel {
 	 * Creates a new URI alias level. See {@link AliasLevel}
 	 */
 	public constructor(
+		/** The type of the identifier */
 		public ident_type: IdentType_t,
+		/** The identifier */
 		public ident: string | number,
+		/** Can the alias value be undefined / NULL */
 		public possibly_undefined = false,
+		/** Optional strict type check for expected type */
 		public type?: DataTypes_t,
 	) {}
 

@@ -2,10 +2,7 @@ import { Result, err, ok } from "neverthrow";
 import "temporal-polyfill/global";
 import { Temporal } from "temporal-polyfill";
 import * as zod from "zod";
-import {
-	DataTypes,
-	NetworkStreamMessageType,
-} from "./literals.ts";
+import { DataTypes, NetworkStreamMessageType } from "./literals.ts";
 
 export const SCHEMA_PROTO = "RiverDash.pubsub.v2";
 

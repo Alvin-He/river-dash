@@ -170,59 +170,6 @@ class RootTopicState
 
 /**
  * Global Data Table that provides communication and data flow within RiverDash.
- *
- * Typical Usage:
- *
- * 1. Subscribing / Getting / Writing Data:
- *	```js
- *	const [topic, setTopic] = useState<TopicRead<F32> | undefined>(undefined);
- *	const [state, setState] = useState(0);
- *
- *	// effect for getting an event
- *	useEffect(() => {
- *		return EventTopicInitialized.add_listener_to(GDT, (e: EventTopicInitialized) => {
- *			// check if the topic you want got initialized
- *			if (e.m_info.name !== "Topic Name") return;
- *
- *			// get topic
- *			const topic = GDT.get_topic(e.m_info.name, TopicOpenMode_t.Read).match(
- *				(t) => t,
- *				(e) => console.log(e),
- *			);
- *			if (topic == undefined) return;
- *
- *			// set topic
- *			setTopic(topic as TopicRead<F32>);
- *		});
- *	});
- *
- *	// effects for getting new event data
- *	useEffect(() => {
- *		// if no topic
- *		if (topic == undefined) return;
- *
- *		return EventTopicUpdate.add_listener_to<F32>(topic, (e) => {
- *			// sets state
- *			setState(e.m_data.get());
- *
- *			// or do something else with data
- *		});
- *	}, [topic]);
- *	```
- *
- * 2. Publishing / Declaring Topic
- * ```
- *	GDT.initialize_topic(
- *		"Topic Name",
- *		TopicOpenMode_t.ReadWrite,
- *		DataTypes.F32,
- *		F32.from(0)._unsafeUnwrap(),
- *		undefined,
- *		TopicOpenMode_t.Read,
- *	);
- *  // Then follow instructions for subscribing / writing data
- * ```
- *
  */
 export class GlobalDataTable<T extends Transport> extends EventTarget {
 	private m_topic_stream_endpoint: NetworkTopicStream<T>;

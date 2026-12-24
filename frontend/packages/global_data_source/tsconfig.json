@@ -38,9 +38,8 @@
 		"moduleDetection": "force",
 		"skipLibCheck": true,
 		"rewriteRelativeImportExtensions": true,
-		
-		"experimentalDecorators": false,
 
+		"experimentalDecorators": false
 	},
 	"include": ["src"],
 	"exclude": [

@@ -54,12 +54,12 @@ export class NetworkStreamMessage implements NetworkSerDeclare {
 NetworkStreamMessage satisfies NetworkDeDeclare<NetworkStreamMessage>;
 
 /**
- * Defines the network interfaces for GDT and it's compatible remote endpoints 
+ * Defines the network interfaces for GDT and it's compatible remote endpoints
  */
 export interface Transport {
 	/**
 	 * Sends some data over the network
-	 * 
+	 *
 	 * @param data some data
 	 */
 	send_data(data: string): Promise<Result<void, string>>;
@@ -113,7 +113,7 @@ export class TransportWebsocket implements Transport {
 			clearTimeout(this.reconnectTimer);
 			this.reconnectTimer = undefined;
 		}
-		
+
 		let socket: WebSocket;
 		try {
 			socket = new WebSocket(this.endpoint, TransportWebsocket.PROTOS);
@@ -122,9 +122,9 @@ export class TransportWebsocket implements Transport {
 			this.scheduleReconnect();
 			return;
 		}
-		
+
 		this.socket = socket;
-		
+
 		socket.onmessage = (event) => {
 			if (this.socket !== socket || typeof event.data !== "string") return;
 			const next = this.pending.shift();
@@ -136,7 +136,7 @@ export class TransportWebsocket implements Transport {
 			// The close event is the single reconnection trigger.
 			socket.close();
 		};
-		
+
 		socket.onclose = () => {
 			if (this.socket !== socket) return;
 			this.socket = undefined;
@@ -188,8 +188,7 @@ export class TransportWebsocket implements Transport {
 		this.disconnected = true;
 		this.queued = [];
 
-		for (const resolve of this.pending)
-			resolve(err("WebSocket disposed"));
+		for (const resolve of this.pending) resolve(err("WebSocket disposed"));
 		this.pending = [];
 
 		this.socket?.close();

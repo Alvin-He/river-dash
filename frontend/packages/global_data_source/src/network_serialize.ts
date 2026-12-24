@@ -52,7 +52,7 @@ export function RegisterDeclareDeserializer(identifier: string) {
  * 	Ok if `type` is valid and data was successfully parsed.
  * 	Err if `type` is invalid or data was not successfully parsed.
  *
- * @param type the type string, matching {@link DataTypes_t}
+ * @param type the type string
  * @param data the incoming data
  * @returns the type if okay, error string if not
  */

@@ -200,7 +200,7 @@ export class EventTopicUpdate extends Event {
 	/**
 	 * Creates a new TopicUpdateEvent
 	 * @param topic The topic that was updated
-	 * @param data The new data
+	 * @param delta The time since last update
 	 */
 	public constructor(topic: Topic, delta: Temporal.Duration) {
 		super(EventTopicUpdate.TYPE);

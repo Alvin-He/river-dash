@@ -6,13 +6,10 @@
 	"type": "module",
 	"exports": {
 		".": "./dist/global_data_table.js",
-		"./global_data_table": "./dist/global_data_table.js",
-		"./types": "./dist/types/types.js",
-		"./topic": "./dist/topic.js",
-		"./topic_subscription": "./dist/topic_subscription.js",
-		"./literals": "./dist/literals.js",
-		"./network_stream": "./dist/network_stream.js",
-		"./network_serialize": "./dist/network_serialize.js"
+		"./*": {
+			"types": "./dist/*.d.ts",
+			"import": "./dist/*.js"
+		}
 	},
 	"scripts": {
 		"test": "vitest run --dir src",
