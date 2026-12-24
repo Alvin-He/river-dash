@@ -8,7 +8,7 @@ feature modules in `../modules/` supply domain content and its internal styling.
 - `StatusBar` — horizontal top/bottom status surface with backend stand connection,
   pending commands, and the latest error/critical log. It reserves space only when visible.
 - `ConsoleMenu` — keyboard-accessible menu inside the status bar; overlays the
-  canvas and provides layout/fullscreen/account controls, named layouts, and
+  canvas and provides layout/fullscreen controls, named layouts, and
   module membership and status bar visibility/docking. Live or Demo provider
   selection happens on the operator's connection screen before the dashboard opens.
   Shift+M recovers it when the bar is hidden.

@@ -1,5 +1,4 @@
 import { useRef, useState } from "react";
-import { layoutStorageKey, type LayoutScope_t } from "./layoutStorage";
 import {
 	parseLayoutSnapshot,
 	type LayoutSnapshot,
@@ -81,9 +80,8 @@ function loadLayout(storageKey: string): {
  */
 export function useDashboardLayout(
 	viewport: SurfaceBounds,
-	scope: LayoutScope_t,
 ) {
-	const storageKey = layoutStorageKey(ACTIVE_LAYOUT_STORAGE_KEY, scope);
+	const storageKey = ACTIVE_LAYOUT_STORAGE_KEY;
 	const [saved, setSaved] = useState(() => loadLayout(storageKey));
 	const committed = saved.layout;
 	const [liveResize, setLiveResize] = useState<DashboardLayout | null>(null);

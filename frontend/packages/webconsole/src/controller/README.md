@@ -1,6 +1,6 @@
 # Mode and valve controls
 
-Operator mode controls use the same GDT-backed controller in live and demo providers. Authenticated viewers enter live monitoring without constructing a command controller or simulator. Their layouts and read-only communication history remain available.
+Stand operator-mode controls use the same GDT-backed controller in live and demo providers. Live mode connects to stand data and commands; Demo initializes local schemas and simulates responses without connecting to hardware.
 Live requests use the backend's NILE topic schemas. Demo initializes those
 schemas locally in GDT, then `GdtDemoStand` simulates responses and reports
 without connecting to hardware. Simulated valve reports are not physical
@@ -113,7 +113,6 @@ response or report.
 
 ## Automated tests
 
-The controller's Vitest unit/system tests, separate Playwright browser/UI tests,
-commands, and regression coverage are described in the repository's
+The controller's Vitest unit/system tests and regression coverage are described in the repository's
 [`TESTING.md`](../../../../../docs/TESTING.md). All tests use a local simulator;
 none sends hardware commands.

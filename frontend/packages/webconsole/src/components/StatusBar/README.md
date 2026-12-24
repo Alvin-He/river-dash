@@ -134,7 +134,6 @@ From `frontend/`, with platform-appropriate dependencies installed:
 npm run build -w @river-dash/global-data-source
 npm run build -w @river-dash/webconsole
 npm run test:data -w @river-dash/webconsole
-npm run test:ui -w @river-dash/webconsole -- status-bar.spec.ts
 ```
 
 Rebuild the GDT package after changes to its exported API. Tests cover log

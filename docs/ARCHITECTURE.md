@@ -9,7 +9,7 @@ For general architecture diagrams and how parts of the programs connect together
 | Path                                                                              | Contents                                                             |
 | --------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
 | [frontend/](../frontend/)                                                         | npm workspaces, lockfile, and frontend build/test/lint scripts       |
-| [frontend/packages/webconsole/](../frontend/packages/webconsole/)                 | React UI, dashboard modules, data/controller code, and browser tests |
+| [frontend/packages/webconsole/](../frontend/packages/webconsole/)                 | React UI, dashboard modules, data/controller code, and Vitest tests |
 | [frontend/packages/global_data_source/](../frontend/packages/global_data_source/) | Typed topic table, serialization, and WebSocket transport            |
 | [frontend/packages/denile/](../frontend/packages/denile/)                         | Packaged P&ID viewer dependency                                      |
 | [backend/src/](../backend/src/)                                                   | Rust service, stand intake, replication, and SQLite APIs             |
@@ -26,18 +26,14 @@ use `cargo --locked` for backend builds and `npm ci` for frontend installs.
 
 ### App and screens
 
-[`src/main.tsx`](../frontend/packages/webconsole/src/main.tsx) mounts [`App.tsx`](../frontend/packages/webconsole/src/App.tsx). `App.tsx` routes on the state returned by `auth/useAuthentication.ts`; `auth/AuthenticatedConsole.tsx` starts the provider, and `pages/DashboardPage/` owns dashboard interactions.
+[`src/main.tsx`](../frontend/packages/webconsole/src/main.tsx) mounts [`App.tsx`](../frontend/packages/webconsole/src/App.tsx). The app starts the selected live/demo provider, and `pages/DashboardPage/` owns dashboard interactions.
 
 | Area                                                                                                                                                                                                                                                                       | Role                                                                |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| [`pages/EntryScreen/`](../frontend/packages/webconsole/src/pages/EntryScreen/)                                                                                                                                                                                             | Shared branded shell for entry forms                                |
-| [`pages/LoginPage/`](../frontend/packages/webconsole/src/pages/LoginPage/)                                                                                                                                                                                                 | Viewer sign-in form                                                 |
 | [`pages/StandConnectionPage/`](../frontend/packages/webconsole/src/pages/StandConnectionPage/)                                                                                                                                                                             | Saves stand endpoints and opens live or demo mode                   |
 | [`components/DashboardCanvas/`](../frontend/packages/webconsole/src/components/DashboardCanvas/)                                                                                                                                                                           | Creates dashboard modules and coordinates layout                    |
 | [`components/ModuleFrame/`](../frontend/packages/webconsole/src/components/ModuleFrame/), [`ModuleWindow/`](../frontend/packages/webconsole/src/components/ModuleWindow/), [`FloatingModule/`](../frontend/packages/webconsole/src/components/FloatingModule/)             | Shared panel frame, pop-out, and positioning behavior               |
 | [`components/ConsoleHeader/`](../frontend/packages/webconsole/src/components/ConsoleHeader/), [`ConsoleMenu.tsx`](../frontend/packages/webconsole/src/components/ConsoleHeader/ConsoleMenu.tsx), [`StatusBar/`](../frontend/packages/webconsole/src/components/StatusBar/) | Global controls, layout/menu actions, and connection/command status |
-| [`auth/components/`](../frontend/packages/webconsole/src/auth/components/)                                                                                                                                                                                                 | Operator-only viewer account management                             |
-| [`auth/tunnel/`](../frontend/packages/webconsole/src/auth/tunnel/)                                                                                                                                                                                                         | Cloudflare tunnel lifecycle and remote-viewing controls             |
 | [`components/GdtTopicBinding/`](../frontend/packages/webconsole/src/components/GdtTopicBinding/)                                                                                                                                                                           | Topic selection UI for data-bound modules                           |
 | [`components/BrandMark/`](../frontend/packages/webconsole/src/components/BrandMark/), [`branding.ts`](../frontend/packages/webconsole/src/config/branding.ts)                                                                                                              | Shared logo and its URL setting                                     |
 
@@ -58,20 +54,12 @@ Telemetry and graph panels can have up to eight independent instances each; the 
 
 ### Frontend source map
 
-This compact map covers the webconsole source. Tests are grouped by feature under `test/` directories or colocated with the implementation; browser UI specs live under `test/e2e/`.
+This compact map covers the webconsole source. Vitest tests are grouped by feature under `test/` directories or colocated with the implementation.
 
 ```text
 src/
-├── App.tsx, App.css              # Route selection and app styling
+├── App.tsx, App.css              # Provider startup and app styling
 ├── main.tsx, index.css           # React entry point and global styles
-├── auth/
-│   ├── authApi.ts, useAuthentication.ts # Browser auth API and session state
-│   ├── AuthenticatedConsole.tsx  # Provider startup for an authenticated role
-│   ├── accessRole.ts             # Shared browser/server role values
-│   ├── server/                   # Vite access gateway and peer policy
-│   ├── tunnel/                   # Cloudflare lifecycle, API, and controls
-│   ├── components/               # Viewer account management
-│   └── test/                     # Browser authentication tests
 ├── config/branding.ts            # Shared brand-mark URL
 ├── assets/                       # Static images and SVGs
 ├── styles/                       # Shared styles and tokens
@@ -164,7 +152,7 @@ modules/
 └── README.md                                  # Module catalog and extension guide
 ```
 
-The webconsole's [Vite config](../frontend/packages/webconsole/vite.config.ts), [Vitest config](../frontend/packages/webconsole/vitest.config.ts), [Playwright config](../frontend/packages/webconsole/playwright.config.ts), and [TypeScript configs](../frontend/packages/webconsole/) configure development/build/test tools; they are not runtime application modules.
+The webconsole's [Vite config](../frontend/packages/webconsole/vite.config.ts), [Vitest config](../frontend/packages/webconsole/vitest.config.ts), and [TypeScript configs](../frontend/packages/webconsole/) configure development/build/test tools; they are not runtime application modules. Browser UI/E2E testing has been removed; Vitest coverage remains.
 
 ### Global Data Table package
 
@@ -210,7 +198,7 @@ The backend exposes login/setup/logout routes and protected config and WebSocket
 2. Intake publishes telemetry to `TopicRegistry`; `ReplicationServer` sends topic updates to browser GDT clients.
 3. The shared GDT binding hub fans topic updates out to telemetry, graph, and P&ID consumers.
 4. Operator modules call the controller/provider layer to issue actions; demo mode handles them locally, while live mode uses the backend/stand path.
-5. Active layout geometry, named layout presets, and per-module display settings are stored in browser `localStorage` under role-specific keys; they are not synchronized to backend accounts. Layouts can be imported/exported. The backend `configs` routes are a separate API and are not used by this layout flow.
+5. Active layout geometry, named layout presets, and per-module display settings are stored in browser `localStorage`; they are not synchronized to backend accounts. Layouts can be imported/exported. The backend `configs` routes are a separate API and are not used by this layout flow.
 
 ## Shared configuration and constants
 
@@ -221,9 +209,9 @@ The backend exposes login/setup/logout routes and protected config and WebSocket
 | CORS and allowed WebSocket origins                  | Router setup in [`backend/src/main.rs`](../backend/src/main.rs)                                                                                                                                                                           |
 | Per-run log path                                    | [`backend/src/run_dir.rs`](../backend/src/run_dir.rs); created when backend starts                                                                                                                                                        |
 | Stand wire topic names and command variants         | [`gdtStandTopics.ts`](../frontend/packages/webconsole/src/protocol/gdtStandTopics.ts), [`topics.ts`](../frontend/packages/webconsole/src/controller/topics.ts), and [`data/gdt/`](../frontend/packages/webconsole/src/data/gdt/) bindings |
-| Demo/live provider choice                           | [`standProvider.ts`](../frontend/packages/webconsole/src/controller/standProvider.ts) and [`providerReload.ts`](../frontend/packages/webconsole/src/data/providers/providerReload.ts); resolved when the authenticated console starts     |
+| Demo/live provider choice                           | [`standProvider.ts`](../frontend/packages/webconsole/src/controller/standProvider.ts) and [`providerReload.ts`](../frontend/packages/webconsole/src/data/providers/providerReload.ts)                                                            |
 | Module kinds, catalog, and default geometry         | [`dashboardLayout.ts`](../frontend/packages/webconsole/src/layout/dashboardLayout.ts); `MODULE_KIND` supplies the identifiers used by the catalog and renderer                                                                            |
-| Layout and module preferences                       | [`src/layout/`](../frontend/packages/webconsole/src/layout/) and module settings helpers; stored in browser local storage by role/instance                                                                                                |
+| Layout and module preferences                       | [`src/layout/`](../frontend/packages/webconsole/src/layout/) and module settings helpers; stored in browser local storage by module/instance                                                                                              |
 | Branding                                            | [`branding.ts`](../frontend/packages/webconsole/src/config/branding.ts); imported by BrandMark                                                                                                                                            |
 | Frontend proxy/build and dependencies               | [Vite config](../frontend/packages/webconsole/vite.config.ts), [webconsole package manifest](../frontend/packages/webconsole/package.json), [workspace manifest](../frontend/package.json), and [lockfile](../frontend/package-lock.json) |
 | Rust dependencies and toolchain                     | [`backend/Cargo.toml`](../backend/Cargo.toml), committed [`backend/Cargo.lock`](../backend/Cargo.lock), [`rust-toolchain.toml`](../backend/rust-toolchain.toml), and [`rustfmt.toml`](../backend/rustfmt.toml)                            |

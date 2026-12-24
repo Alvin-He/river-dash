@@ -26,7 +26,7 @@ implementing drag/resize behavior or duplicating the standard visual shell.
 The catalog and renderer are defined in
 [`dashboardLayout.ts`](../layout/dashboardLayout.ts) and
 [`DashboardCanvas.tsx`](../components/DashboardCanvas/DashboardCanvas.tsx).
-Operators and viewers can add or remove catalog modules while layout editing is
+Users can add or remove catalog modules while layout editing is
 unlocked; the dashboard may be empty. Telemetry and graph panels can each have
 up to eight instances with independent settings. The other catalog modules are
 limited to one instance each. Active and named layouts preserve membership.

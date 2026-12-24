@@ -7,7 +7,7 @@ and report state to be cleared or set for testing UI behavior.
 
 The module receives the shared `UIController` and `DemoStandSimulator` from
 `DashboardCanvas`. It is shown as a placeholder for live sessions and
-read-only viewers. Simulated responses and reports are local software state;
+live mode. Simulated responses and reports are local software state;
 they do not contact the stand or confirm physical state.
 
 `DemoStandModule.module.css` contains the simulator form and queue styling.

@@ -72,9 +72,8 @@ physical hardware state.
 The browser connects to the backend WebSocket at
 `ws://127.0.0.1:9090/stream/ws` through the GDT package's default transport.
 The backend currently permits this stream only from local frontend origins.
-Cloudflare viewer access does not provide live telemetry. See the
-[access notes](AUTH_DEVELOPMENT.md) and
-[remote viewing guide](CLOUDFLARE_TUNNEL.md).
+Live telemetry requires the backend stream connection. The webconsole does not
+provide remote tunneling or LAN-specific access modes.
 
 GDT timestamps remain the graph time basis. Traces need a shared clock domain
 for meaningful alignment; the protocol does not identify clock domains or
@@ -121,7 +120,6 @@ From `frontend/`, run the focused data and UI checks as needed:
 
 ```sh
 npm run test:data -w @river-dash/webconsole
-npm run test:ui -w @river-dash/webconsole -- dashboard-modules.spec.ts
 ```
 
 Data-provider unit tests use in-memory sources and do not open a socket.

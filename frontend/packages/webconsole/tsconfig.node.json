@@ -19,10 +19,5 @@
 		"erasableSyntaxOnly": true,
 		"noFallthroughCasesInSwitch": true
 	},
-	"include": [
-		"vite.config.ts",
-		"src/auth/server/lanAccess.ts",
-		"src/auth/tunnel/quickTunnel.ts",
-		"src/auth/tunnel/cloudflaredBinary.ts"
-	]
+	"include": ["vite.config.ts"]
 }

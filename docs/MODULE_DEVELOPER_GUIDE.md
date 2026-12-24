@@ -155,6 +155,6 @@ For action controls inside a header, use standard interactive elements (already 
 - Geometry limits are configured centrally, not per-module dynamically.
 - Saved layouts preserve registered module membership. Add new module types to the catalog and canvas renderer; existing saved layouts remain valid without the new panel.
 - The layout's narrow-screen minimum width is 420 px, so very narrow browser areas can scroll horizontally as well as vertically.
-- Run `npm run test:layout`, `npm run test:ui -- dashboard-modules.spec.ts status-bar.spec.ts`, `npm run build`, and `npm run lint` in the webconsole workspace. Layout tests cover module membership, geometry, configuration validation, and shortcut matching; browser tests cover detached windows and configuration interactions. Manually verify dragging, resizing, split-screen and native window stacking on the target browser and OS.
+- Run `npm run test:layout`, `npm run build`, and `npm run lint` in the webconsole workspace. Layout tests cover module membership, geometry, configuration validation, and shortcut matching. Manually verify dragging, resizing, split-screen and native window stacking on the target browser and OS.
 
 See also `src/modules/README.md`, `src/components/README.md`, `src/layout/README.md`, and `MOVING_RESIZING_SWEEP.md`.

@@ -97,13 +97,11 @@ telemetry settings, and status bar placement (`statusBarPosition`: `"top"` or
 `"bottom"`). Older configurations without placement preserve the current
 position. Loading a configuration restores its placement and persists it as
 the active browser preference. Status bar visibility remains session-only.
-Configurations do not store real-time data, login state or menu-button settings.
-The active layout, named configurations, per-module settings, and status bar placement
-are stored in this browser's `localStorage`, separately for operator and viewer roles.
-Operator keys remain unchanged; viewer keys use a `:viewer` suffix. Viewer accounts
-sharing the same browser profile and origin share those preferences. They are not
-server-side or account-synchronized settings. Use Export/Import JSON to move layouts
-between browsers or roles. A maximum of 30 named layouts per role is supported.
+Configurations do not store real-time data or menu-button settings. The active
+layout, named configurations, per-module settings, and status bar placement are
+stored in this browser's `localStorage`. They are not server-side or
+account-synchronized settings. Use Export/Import JSON to move layouts between
+browsers. A maximum of 30 named layouts is supported.
 
 Loading validates registered module types and instance limits, rejects unknown IDs, checks all rectangles and denies overlapping or
 out-of-bounds geometry. It also validates settings IDs and applies settings

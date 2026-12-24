@@ -37,26 +37,10 @@ describe("provider reload selection", () => {
 	});
 });
 
-describe("startup provider access", () => {
-	it.each([undefined, "live", "demo"] as const)(
-		"viewers monitor live regardless of saved choice %s",
-		(kind) => {
-			expect(resolveStartupProvider("viewer", kind)).toEqual({
-				role: "viewer",
-				kind: "live",
-			});
-		},
-	);
-
-	it("operators see connection setup until they select a provider", () => {
-		expect(resolveStartupProvider("operator", undefined)).toBeUndefined();
-		expect(resolveStartupProvider("operator", "live")).toEqual({
-			role: "operator",
-			kind: "live",
-		});
-		expect(resolveStartupProvider("operator", "demo")).toEqual({
-			role: "operator",
-			kind: "demo",
-		});
+describe("startup provider selection", () => {
+	it("waits for a provider choice and accepts live or demo", () => {
+		expect(resolveStartupProvider(undefined)).toBeUndefined();
+		expect(resolveStartupProvider("live")).toEqual({ kind: "live" });
+		expect(resolveStartupProvider("demo")).toEqual({ kind: "demo" });
 	});
 });

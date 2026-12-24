@@ -1,5 +1,3 @@
-import { ACCESS_ROLE } from "../auth/accessRole";
-import { layoutStorageKey, type LayoutScope_t } from "./layoutStorage";
 import {
 	parseTelemetrySettings,
 	type TelemetrySettings,
@@ -38,11 +36,10 @@ function isStatusBarPosition(value: unknown): value is StatusBarPosition_t {
 
 /** Reads the saved status-bar position, defaulting to the bottom. */
 export function readStatusBarPosition(
-	scope: LayoutScope_t = ACCESS_ROLE.Operator,
 ): StatusBarPosition_t {
 	try {
 		const position = localStorage.getItem(
-			layoutStorageKey(STATUS_BAR_POSITION_STORAGE_KEY, scope),
+			STATUS_BAR_POSITION_STORAGE_KEY,
 		);
 		return isStatusBarPosition(position)
 			? position
@@ -55,11 +52,10 @@ export function readStatusBarPosition(
 /** Saves the selected status-bar position when browser storage is available. */
 export function writeStatusBarPosition(
 	position: StatusBarPosition_t,
-	scope: LayoutScope_t = ACCESS_ROLE.Operator,
 ): void {
 	try {
 		localStorage.setItem(
-			layoutStorageKey(STATUS_BAR_POSITION_STORAGE_KEY, scope),
+			STATUS_BAR_POSITION_STORAGE_KEY,
 			position,
 		);
 	} catch {
@@ -213,12 +209,11 @@ function parseConfiguration(value: unknown): LayoutConfiguration | null {
 
 /** Reads valid, unique named layouts from browser storage. */
 export function readLayoutConfigurations(
-	scope: LayoutScope_t = ACCESS_ROLE.Operator,
 ): LayoutConfiguration[] {
 	try {
 		const parsed: unknown = JSON.parse(
 			localStorage.getItem(
-				layoutStorageKey(LAYOUT_CONFIGURATIONS_KEY, scope),
+				LAYOUT_CONFIGURATIONS_KEY,
 			) ?? "null",
 		);
 		if (
@@ -245,11 +240,10 @@ export function readLayoutConfigurations(
 /** Persists named layouts in browser storage. */
 export function writeLayoutConfigurations(
 	items: LayoutConfiguration[],
-	scope: LayoutScope_t = ACCESS_ROLE.Operator,
 ): void {
 	try {
 		localStorage.setItem(
-			layoutStorageKey(LAYOUT_CONFIGURATIONS_KEY, scope),
+			LAYOUT_CONFIGURATIONS_KEY,
 			JSON.stringify({ version: 1, items }),
 		);
 	} catch {

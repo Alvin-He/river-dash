@@ -70,30 +70,23 @@ describe("layout configurations", () => {
 		expect(readLayoutConfigurations()).toEqual(configurations);
 	});
 
-	it("isolates viewer and operator named layouts, status placement, and module keys", () => {
+	it("stores named layouts and status placement under unscoped keys", () => {
 		const items = new Map<string, string>();
 		vi.stubGlobal("localStorage", {
 			getItem: (key: string) => items.get(key) ?? null,
 			setItem: (key: string, value: string) => items.set(key, value),
 		});
 		const operator = addLayoutConfiguration([], "Operator", snapshot());
-		const viewer = addLayoutConfiguration([], "Viewer", snapshot());
-		writeLayoutConfigurations(operator, "operator");
-		writeStatusBarPosition("top", "operator");
-		expect(readLayoutConfigurations("viewer")).toEqual([]);
-		expect(readStatusBarPosition("viewer")).toBe("bottom");
-		writeLayoutConfigurations(viewer, "viewer");
-		writeStatusBarPosition("bottom", "viewer");
-		expect(readLayoutConfigurations("operator")).toEqual(operator);
-		expect(readLayoutConfigurations("viewer")).toEqual(viewer);
-		expect(readStatusBarPosition("operator")).toBe("top");
+		writeLayoutConfigurations(operator);
+		writeStatusBarPosition("top");
+		expect(readLayoutConfigurations()).toEqual(operator);
+		expect(readStatusBarPosition()).toBe("top");
 		for (const key of [
 			"river-dash-layout-v1",
 			"graph-settings:graphs-1",
 			"telemetry-settings:telemetry-1",
 		]) {
-			expect(layoutStorageKey(key, "operator")).toBe(key);
-			expect(layoutStorageKey(key, "viewer")).toBe(`${key}:viewer`);
+			expect(layoutStorageKey(key)).toBe(key);
 		}
 	});
 

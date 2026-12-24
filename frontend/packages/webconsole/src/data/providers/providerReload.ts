@@ -1,4 +1,3 @@
-import { ACCESS_ROLE, type AccessRole_t } from "../../auth/accessRole";
 import {
 	DASHBOARD_PROVIDER_KIND,
 	type DashboardProviderKind_t,
@@ -7,24 +6,13 @@ import {
 export { DASHBOARD_PROVIDER_KIND } from "../../contracts/dashboardProvider";
 export type { DashboardProviderKind_t } from "../../contracts/dashboardProvider";
 
-export type StandProviderSelection =
-	| {
-			readonly role: typeof ACCESS_ROLE.Viewer;
-			readonly kind: typeof DASHBOARD_PROVIDER_KIND.Live;
-	  }
-	| {
-			readonly role: typeof ACCESS_ROLE.Operator;
-			readonly kind: DashboardProviderKind_t;
-	  };
+export type StandProviderSelection = { readonly kind: DashboardProviderKind_t };
 
 /** Viewers always monitor live data; only operators choose a stand provider. */
 export function resolveStartupProvider(
-	role: AccessRole_t,
 	requested: DashboardProviderKind_t | undefined,
 ): StandProviderSelection | undefined {
-	if (role === ACCESS_ROLE.Viewer)
-		return { role, kind: DASHBOARD_PROVIDER_KIND.Live };
-	return requested === undefined ? undefined : { role, kind: requested };
+	return requested === undefined ? undefined : { kind: requested };
 }
 
 const PROVIDER_RELOAD_KEY = "riverdash:provider-after-reload";

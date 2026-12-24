@@ -27,12 +27,6 @@
 		"src/**/*.test.ts",
 		"src/**/*.test.tsx",
 		"src/**/*.spec.ts",
-		"src/**/*.spec.tsx",
-		"src/auth/server/accessPolicy.ts",
-		"src/auth/server/devCookie.ts",
-		"src/auth/server/lanAccess.ts",
-		"src/auth/tunnel/cloudflaredBinary.ts",
-		"src/auth/tunnel/quickTunnel.ts",
-		"src/auth/tunnel/tunnelManagementApi.ts"
+		"src/**/*.spec.tsx"
 	]
 }

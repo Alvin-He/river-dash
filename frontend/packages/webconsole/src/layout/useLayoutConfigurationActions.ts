@@ -1,5 +1,4 @@
 import { useState, type RefObject } from "react";
-import type { AccessRole_t } from "../auth/accessRole";
 import type { DashboardCanvasHandle } from "../components/DashboardCanvas/DashboardCanvas";
 import {
 	addLayoutConfiguration,
@@ -21,7 +20,6 @@ import {
 const EXPORTED_LAYOUT_URL_REVOKE_DELAY_MS = 1000;
 
 interface UseLayoutConfigurationActionsOptions {
-	role: AccessRole_t;
 	isLocked: boolean;
 	canvasRef: RefObject<DashboardCanvasHandle | null>;
 	statusBarPosition: StatusBarPosition_t;
@@ -30,14 +28,13 @@ interface UseLayoutConfigurationActionsOptions {
 
 /** Owns named-layout state and persistence actions for the dashboard page. */
 export function useLayoutConfigurationActions({
-	role,
 	isLocked,
 	canvasRef,
 	statusBarPosition,
 	onStatusBarPositionChange,
 }: UseLayoutConfigurationActionsOptions) {
 	const [layoutConfigurations, setLayoutConfigurations] = useState(() =>
-		readLayoutConfigurations(role),
+		readLayoutConfigurations(),
 	);
 	const [layoutMessage, setLayoutMessage] = useState<{
 		type: LayoutMessageType_t;
@@ -64,11 +61,11 @@ export function useLayoutConfigurationActions({
 			if (!snapshot)
 				throw new Error("The dashboard isn't ready to save a layout yet.");
 			const updated = addLayoutConfiguration(
-				readLayoutConfigurations(role),
+				readLayoutConfigurations(),
 				name,
 				{ ...snapshot, statusBarPosition },
 			);
-			writeLayoutConfigurations(updated, role);
+			writeLayoutConfigurations(updated);
 			setLayoutConfigurations(updated);
 			setLayoutMessage({
 				type: LAYOUT_MESSAGE_TYPE.Success,
@@ -88,7 +85,7 @@ export function useLayoutConfigurationActions({
 				throw new Error(
 					"Unlock layout editing before loading a configuration.",
 				);
-			const configuration = readLayoutConfigurations(role).find(
+			const configuration = readLayoutConfigurations().find(
 				(item) => item.id === id,
 			);
 			if (!configuration)
@@ -111,7 +108,7 @@ export function useLayoutConfigurationActions({
 
 	/** Deletes a saved layout after the existing browser confirmation. */
 	function handleDeleteConfiguration(id: string): void {
-		const current = readLayoutConfigurations(role);
+		const current = readLayoutConfigurations();
 		const configuration = current.find((item) => item.id === id);
 		if (
 			!configuration ||
@@ -120,7 +117,7 @@ export function useLayoutConfigurationActions({
 			return;
 		try {
 			const updated = current.filter((item) => item.id !== id);
-			writeLayoutConfigurations(updated, role);
+			writeLayoutConfigurations(updated);
 			setLayoutConfigurations(updated);
 			setLayoutMessage({
 				type: LAYOUT_MESSAGE_TYPE.Success,
@@ -166,11 +163,11 @@ export function useLayoutConfigurationActions({
 				await file.text(),
 			);
 			const updated = addLayoutConfiguration(
-				readLayoutConfigurations(role),
+				readLayoutConfigurations(),
 				name,
 				snapshot,
 			);
-			writeLayoutConfigurations(updated, role);
+			writeLayoutConfigurations(updated);
 			setLayoutConfigurations(updated);
 			setLayoutMessage({
 				type: LAYOUT_MESSAGE_TYPE.Success,

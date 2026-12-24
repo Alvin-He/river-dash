@@ -6,7 +6,6 @@ import {
 	STATUS_BAR_POSITION,
 	type StatusBarPosition_t,
 } from "../../layout/layoutConstants";
-import { ACCESS_ROLE, type AccessRole_t } from "../../auth/accessRole";
 import type { LayoutMessageType_t } from "../../layout/layoutMessageType";
 import {
 	MODULE_CATALOG,
@@ -31,12 +30,8 @@ export interface ConsoleMenuProps {
 	onToggleFullscreen: () => void;
 	onToggleLock?: () => void;
 	onResetLayout?: () => void;
-	onManageAccounts?: () => void;
 	onOpenConnection?: () => void;
-	onSignOut?: () => void;
-	accessRole?: AccessRole_t;
 	statusLabel?: string;
-	signingOut?: boolean;
 	shortcutEnabled?: boolean;
 	layoutConfigurations?: LayoutConfiguration[];
 	layoutMessage?: { type: LayoutMessageType_t; text: string } | null;
@@ -63,12 +58,8 @@ export function ConsoleMenu({
 	onToggleFullscreen,
 	onToggleLock,
 	onResetLayout,
-	onManageAccounts,
 	onOpenConnection,
-	onSignOut,
-	accessRole,
 	statusLabel,
-	signingOut = false,
 	shortcutEnabled = true,
 	layoutConfigurations = [],
 	layoutMessage,
@@ -89,7 +80,6 @@ export function ConsoleMenu({
 	const buttonRef = useRef<HTMLButtonElement>(null);
 	const panelRef = useRef<HTMLDivElement>(null);
 	const menuId = useId();
-	const isViewer = accessRole === ACCESS_ROLE.Viewer;
 	const canEditLayout = Boolean(onToggleLock);
 	const canManageLayouts = Boolean(onSaveConfiguration && onLoadConfiguration);
 	const canManageModules = Boolean(onAddModule && onRemoveModule);
@@ -185,13 +175,8 @@ export function ConsoleMenu({
 						</div>
 						<kbd>Shift+M</kbd>
 					</div>
-					{(accessRole || statusLabel) && (
+					{statusLabel && (
 						<div className={styles.context}>
-							{accessRole && (
-								<span>
-									{isViewer ? "VIEWER · NO STAND CONTROL" : "LOCAL OPERATOR"}
-								</span>
-							)}
 							{statusLabel && <span>{statusLabel}</span>}
 						</div>
 					)}
@@ -246,7 +231,7 @@ export function ConsoleMenu({
 								className={styles.item}
 								onClick={() => runAction(onOpenConnection)}
 							>
-								Open connection screen
+								Switch live/demo provider
 							</button>
 						)}
 					</div>
@@ -435,31 +420,6 @@ export function ConsoleMenu({
 								>
 									{layoutMessage.text}
 								</p>
-							)}
-						</div>
-					)}
-
-					{((onManageAccounts && !isViewer) || onSignOut) && (
-						<div className={styles.group}>
-							<span className={styles.groupTitle}>Account & access</span>
-							{onManageAccounts && !isViewer && (
-								<button
-									type="button"
-									className={styles.item}
-									onClick={() => runAction(onManageAccounts)}
-								>
-									Viewer management
-								</button>
-							)}
-							{onSignOut && (
-								<button
-									type="button"
-									className={styles.item}
-									disabled={signingOut}
-									onClick={() => runAction(onSignOut)}
-								>
-									{signingOut ? "Signing out…" : "Sign out"}
-								</button>
 							)}
 						</div>
 					)}

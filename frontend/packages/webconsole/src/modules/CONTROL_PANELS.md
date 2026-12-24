@@ -17,7 +17,7 @@ does not confirm physical execution. SAFE mode must not be described as closing
 every valve.
 
 The **Stand simulator** module is available only to operators in Demo mode.
-In Live mode or viewer access, the catalog entry displays an explanatory
+In Live mode, the catalog entry displays an explanatory
 placeholder. See [the controller documentation](../controller/README.md)
 for provider behavior and operating-mode rules.
 

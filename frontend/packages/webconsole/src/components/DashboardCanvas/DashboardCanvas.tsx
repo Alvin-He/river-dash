@@ -8,10 +8,6 @@ import {
 } from "react";
 import type { LayoutSnapshot } from "../../layout/layoutConfigurations";
 import {
-	layoutStorageKey,
-	type LayoutScope_t,
-} from "../../layout/layoutStorage";
-import {
 	DEFAULT_SURFACE,
 	MODULE_KIND,
 	MIN_SURFACE_WIDTH,
@@ -65,10 +61,8 @@ interface DashboardCanvasProps {
 	simulator?: DemoStandSimulator;
 	eventLog: OperatorEventReader;
 	origin: DashboardOrigin_t;
-	layoutScope: LayoutScope_t;
 	/** Optional observer used by the canvas isolation browser regression. */
 	onRenderObserver?: () => void;
-	readOnly?: boolean;
 	provider?: DashboardProviderKind_t;
 }
 
@@ -76,11 +70,10 @@ interface DashboardCanvasProps {
 function settingsKey(
 	id: string,
 	kind: RepeatableModuleKind_t,
-	scope: LayoutScope_t,
 ): string {
 	const base =
 		kind === MODULE_KIND.Graphs ? GRAPH_SETTINGS_KEY : TELEMETRY_SETTINGS_KEY;
-	return layoutStorageKey(id === kind ? base : `${base}:${id}`, scope);
+	return id === kind ? base : `${base}:${id}`;
 }
 
 /** Renders the current module membership with shared data and layout state. */
@@ -96,9 +89,7 @@ export const DashboardCanvas = forwardRef<
 		simulator,
 		eventLog,
 		origin,
-		layoutScope,
 		onRenderObserver,
-		readOnly = false,
 		provider = DASHBOARD_PROVIDER_KIND.Demo,
 	},
 	ref,
@@ -183,7 +174,7 @@ export const DashboardCanvas = forwardRef<
 		applyLayoutSnapshot,
 		addModule,
 		removeModule,
-	} = useDashboardLayout(viewport, layoutScope);
+	} = useDashboardLayout(viewport);
 	const instances = listModules(positions);
 	const instanceIds = instances.map((item) => item.id).join("|");
 
@@ -219,12 +210,12 @@ export const DashboardCanvas = forwardRef<
 			const kind = repeatableModuleKind(id);
 			if (!kind) return;
 			try {
-				localStorage.removeItem(settingsKey(id, kind, layoutScope));
+				localStorage.removeItem(settingsKey(id, kind));
 			} catch {
 				/* Storage can be unavailable; removal still succeeds. */
 			}
 		},
-		[removeModule, layoutScope],
+		[removeModule],
 	);
 
 	useImperativeHandle(
@@ -324,12 +315,11 @@ export const DashboardCanvas = forwardRef<
 								label={label}
 								settingsStorageKey={
 									kind === MODULE_KIND.Graphs || kind === MODULE_KIND.Telemetry
-										? settingsKey(id, kind, layoutScope)
+						? settingsKey(id, kind)
 										: undefined
 								}
 								origin={origin}
 								provider={provider}
-								readOnly={readOnly}
 								controller={controller}
 								simulator={simulator}
 								eventLog={eventLog}

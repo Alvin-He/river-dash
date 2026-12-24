@@ -29,7 +29,6 @@ interface ModuleContentProps {
 	settingsStorageKey?: string;
 	origin: DashboardOrigin_t;
 	provider: DashboardProviderKind_t;
-	readOnly: boolean;
 	controller?: UIController;
 	simulator?: DemoStandSimulator;
 	eventLog: OperatorEventReader;
@@ -49,7 +48,6 @@ export function ModuleContent({
 	settingsStorageKey,
 	origin,
 	provider,
-	readOnly,
 	controller,
 	simulator,
 	eventLog,
@@ -99,7 +97,6 @@ export function ModuleContent({
 	return renderOperationalModule({
 		kind,
 		provider,
-		readOnly,
 		controller,
 		simulator,
 		eventLog,
@@ -111,7 +108,6 @@ export function ModuleContent({
 function renderOperationalModule({
 	kind,
 	provider,
-	readOnly,
 	controller,
 	simulator,
 	eventLog,
@@ -120,7 +116,6 @@ function renderOperationalModule({
 	ModuleContentProps,
 	| "kind"
 	| "provider"
-	| "readOnly"
 	| "controller"
 	| "simulator"
 	| "eventLog"
@@ -128,14 +123,14 @@ function renderOperationalModule({
 >) {
 	switch (kind) {
 		case MODULE_KIND.Pressure:
-			if (readOnly || provider === DASHBOARD_PROVIDER_KIND.Live)
+			if (provider === DASHBOARD_PROVIDER_KIND.Live)
 				return (
 					<PlaceholderModule
 						title="Stand simulator"
 						message={
 							provider === DASHBOARD_PROVIDER_KIND.Live
 								? "The stand simulator is only available in Demo mode."
-								: "View-only access — simulator controls are unavailable"
+							: "The stand simulator is only available in Demo mode."
 						}
 						isAffected={isAffected}
 					/>
@@ -156,11 +151,11 @@ function renderOperationalModule({
 				/>
 			);
 		case MODULE_KIND.Controls:
-			if (readOnly || !controller)
+			if (!controller)
 				return (
 					<PlaceholderModule
 						title="Mode & Valve Control"
-						message="View-only access — operator commands are unavailable"
+						message="The stand controller is unavailable."
 						isAffected={isAffected}
 					/>
 				);

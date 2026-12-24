@@ -1,47 +1,18 @@
-import { AuthenticatedConsole } from "./auth/AuthenticatedConsole";
-import { AUTH_STATUS } from "./auth/authStatus";
-import { useAuthentication } from "./auth/useAuthentication";
-import { LoginPage } from "./pages/LoginPage/LoginPage";
+import { useEffect, useState } from "react";
+import { DashboardPage } from "./pages/DashboardPage/DashboardPage";
+import { createStandProvider, type StandProvider } from "./controller/standProvider";
+import { DASHBOARD_PROVIDER_KIND } from "./contracts/dashboardProvider";
 import "./App.css";
 
-/** Routes to the view selected by the authentication state. */
 function App() {
-	const authentication = useAuthentication();
-
-	if (authentication.status === AUTH_STATUS.Checking)
-		return (
-			<main className="auth-checking" role="status">
-				Checking dashboard access…
-			</main>
-		);
-	if (authentication.status === AUTH_STATUS.Unavailable)
-		return (
-			<main className="auth-unavailable">
-				<section className="auth-unavailable-panel" role="alert">
-					<h1>Cannot verify dashboard access</h1>
-					<p>{authentication.notice}</p>
-					<button type="button" onClick={authentication.retryAccess}>
-						Retry connection
-					</button>
-				</section>
-			</main>
-		);
-	if (authentication.status === AUTH_STATUS.Unauthenticated)
-		return (
-			<LoginPage
-				onSignIn={authentication.signIn}
-				notice={authentication.notice}
-			/>
-		);
-	return (
-		<AuthenticatedConsole
-			key={authentication.status}
-			role={authentication.status}
-			onSignOut={authentication.signOutViewer}
-			signingOut={authentication.signingOut}
-			signOutError={authentication.signOutError}
-		/>
-	);
+	const [kind, setKind] = useState<"live" | "demo">("live");
+	const [provider, setProvider] = useState<StandProvider | null>(null);
+	useEffect(() => {
+		const next = createStandProvider({ kind });
+		setProvider(next);
+		return () => next.dispose();
+	}, [kind]);
+	return provider ? <DashboardPage provider={provider} onOpenConnection={() => setKind((current) => current === DASHBOARD_PROVIDER_KIND.Live ? DASHBOARD_PROVIDER_KIND.Demo : DASHBOARD_PROVIDER_KIND.Live)} /> : null;
 }
 
 export default App;
