@@ -23,7 +23,6 @@ use tokio::sync::broadcast::{
 use crate::{
 	LOG_TAG,
 	intake::command_log::{CommandLog, EntryKind},
-	stream::schema::TopicOpenMode,
 	topics::{
 		DefTypes, ImplTypes, Topic, TopicRegistry, TopicRegistryData,
 		TopicUpdate,
@@ -262,14 +261,10 @@ impl NileController {
 			let mut regi = topic_register.lock().await;
 
 			// command set topic
-			regi.init_network_topic(
-				Topic::new(
-					topic_def::command::NAME.into(),
-					TopicOpenMode::Read,
-					topic_def::command::TYPE.clone(),
-				),
-				TopicOpenMode::ReadWrite,
-			);
+			regi.init_network_topic(Topic::new(
+				topic_def::command::NAME.into(),
+				topic_def::command::TYPE.clone(),
+			));
 
 			// Seed a safe initial sample so GDT clients that doesn't support
 			// uninitialized topics can open it with out issue
@@ -294,14 +289,10 @@ impl NileController {
 				.subscribe();
 
 			// command response topics
-			regi.init_network_topic(
-				Topic::new(
-					topic_def::command_response::NAME.into(),
-					TopicOpenMode::ReadWrite,
-					topic_def::command_response::TYPE.clone(),
-				),
-				TopicOpenMode::Read,
-			);
+			regi.init_network_topic(Topic::new(
+				topic_def::command_response::NAME.into(),
+				topic_def::command_response::TYPE.clone(),
+			));
 			command_response_topic = regi
 				.get_topic(topic_def::command_response::NAME)
 				.expect("Cmd response topic just initialized.")
@@ -344,11 +335,10 @@ impl NileController {
 			} else {
 				let t = Topic::new(
 					NILE_COMMAND_CLIENT_ADDR_TOPIC.to_owned(),
-					TopicOpenMode::Read,
 					DefTypes::Message,
 				);
 				let p = t.publish();
-				regi.init_network_topic(t, TopicOpenMode::ReadWriteMany);
+				regi.init_network_topic(t);
 				// Seed the address so clients can open the topic for writing before
 				// an operator has entered an endpoint. Subscribe after seeding so
 				// the empty default is not treated as a connection attempt.
@@ -367,11 +357,10 @@ impl NileController {
 				} else {
 					let t = Topic::new(
 						NILE_COMMAND_PULSE_TOPIC.to_owned(),
-						TopicOpenMode::ReadWrite,
 						DefTypes::U32,
 					);
 					let p = t.publish();
-					regi.init_network_topic(t, TopicOpenMode::Read);
+					regi.init_network_topic(t);
 					p
 				};
 		}
@@ -444,14 +433,10 @@ impl NileController {
 		reg_held: &mut TopicRegistryData,
 		name: impl AsRef<str>,
 	) -> Sender<TopicUpdate> {
-		reg_held.init_network_topic(
-			Topic::new(
-				name.as_ref().to_owned(),
-				TopicOpenMode::ReadWrite,
-				topic_def::valve::states::TYPE.clone(),
-			),
-			TopicOpenMode::Read,
-		);
+		reg_held.init_network_topic(Topic::new(
+			name.as_ref().to_owned(),
+			topic_def::valve::states::TYPE.clone(),
+		));
 
 		let topic = reg_held
 			.get_topic(name)

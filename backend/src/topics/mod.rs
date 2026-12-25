@@ -13,7 +13,7 @@ use crate::stream::{
 		AdtD, AdtU, DataType, EnumD, EnumU, GroupD, GroupU, MessageD, MessageU,
 		NetworkStreamMessageS, NetworkStreamMessageType, NumberBigIntegerU,
 		NumberDecimalU, NumberNorIntegerU, NumberSizedD, RawJson, TopicD,
-		TopicOpenMode, TopicU, TopicValueU, TypedValueD,
+		TopicU, TopicValueU, TypedValueD,
 	},
 };
 use crate::{BROADCAST_CHANNEL_SIZE, LOG_TAG};
@@ -590,20 +590,17 @@ pub struct Topic {
 	def: DefTypes,
 	stream: broadcast::Sender<TopicUpdate>,
 	latest_update: Arc<Mutex<Option<TopicUpdate>>>,
-	peer_mode: Option<TopicOpenMode>,
 }
 
 impl Topic {
 	/// Creates a topic with an update channel and the supplied wire declaration.
 	pub fn new(
 		name: String,
-		_mode: TopicOpenMode,
 		definition: DefTypes,
 	) -> Self {
 		Self {
 			name,
 			def: definition,
-			peer_mode: None,
 			stream: broadcast::Sender::new(BROADCAST_CHANNEL_SIZE),
 			latest_update: Arc::new(Mutex::new(None)),
 		}
@@ -680,7 +677,6 @@ impl Topic {
 			message_type: NetworkStreamMessageType::Declare,
 			data: serde_json::value::to_raw_value::<TopicD>(&TopicD {
 				name: self.name.as_ref(),
-				mode: self.peer_mode.clone().unwrap_or(TopicOpenMode::Read),
 				data_type: (&self.def).into(),
 				declaration: self.def.network_serialize_declare()?,
 			})?,
@@ -695,7 +691,6 @@ impl Topic {
 
 		Ok(Self::new(
 			d.name.to_owned(),
-			d.mode,
 			DefTypes::network_deserialize_declare(d.data_type, d.declaration)?,
 		))
 	}
@@ -751,10 +746,9 @@ impl TopicRegistryData {
 	pub fn init_network_topic(
 		&mut self,
 		mut topic: Topic,
-		peer_mode: TopicOpenMode,
 	) -> &mut Self {
 		// Declear topic otn
-		self.send_topic_declare(&mut topic, peer_mode);
+		self.send_topic_declare(&mut topic);
 
 		// Replicate topic otn
 		topic.replicate_network(&self.rc_server);
@@ -771,8 +765,7 @@ impl TopicRegistryData {
 	}
 
 	/// Sends a declaration for a topic using the selected peer access mode.
-	fn send_topic_declare(&self, topic: &mut Topic, peer_mode: TopicOpenMode) {
-		topic.peer_mode = Some(peer_mode);
+	fn send_topic_declare(&self, topic: &mut Topic) {
 		let msg = match topic.network_serialize_declare_msg() {
 			Ok(v) => v,
 			Err(e) => {
@@ -985,7 +978,6 @@ mod tests {
 	async fn incoming_update_is_available_for_bootstrap() {
 		let topic = Topic::new(
 			"nile_operator_mode".into(),
-			TopicOpenMode::ReadWriteMany,
 			DefTypes::Enumeration(HashMap::from([
 				(0, "SAFE".into()),
 				(1, "CHECKOUT".into()),
@@ -1025,7 +1017,6 @@ mod tests {
 	async fn group_updates_are_retained_with_the_declared_shape() {
 		let topic = Topic::new(
 			"group_topic".into(),
-			TopicOpenMode::ReadWriteMany,
 			DefTypes::Group(vec![
 				("count".into(), DefTypes::U32),
 				("label".into(), DefTypes::Message),
@@ -1077,7 +1068,6 @@ mod tests {
 	async fn adt_payloads_are_decoded_using_the_selected_variant_schema() {
 		let topic = Topic::new(
 			"commands".into(),
-			TopicOpenMode::ReadWriteMany,
 			DefTypes::Group(vec![
 				("id".into(), DefTypes::Message),
 				(

@@ -4,19 +4,7 @@ use std::{fmt::Debug, time::SystemTime};
 
 pub type RawJson = Box<serde_json::value::RawValue>;
 
-pub const SCHEMA_PROTO: &str = "RiverDash.pubsub.v1";
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub enum TopicOpenMode {
-	#[serde(rename = "R")]
-	Read,
-
-	#[serde(rename = "RW")]
-	ReadWrite,
-
-	#[serde(rename = "RWM")]
-	ReadWriteMany,
-}
+pub const SCHEMA_PROTO: &str = "RiverDash.pubsub.v2";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub enum DataType {
@@ -189,7 +177,6 @@ pub enum TopicU {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TopicD<'a> {
 	pub name: &'a str,
-	pub mode: TopicOpenMode,
 	#[serde(rename = "type")]
 	pub data_type: DataType,
 

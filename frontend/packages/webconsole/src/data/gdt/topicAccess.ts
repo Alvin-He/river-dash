@@ -1,25 +1,6 @@
-import type { GlobalDataTable } from "@river-dash/global-data-source";
 import type { Topic } from "@river-dash/global-data-source/topic/topic";
-import type { Transport } from "@river-dash/global-data-source/network_stream";
 import type { Any } from "@river-dash/global-data-source/types/types";
 import { Temporal } from "temporal-polyfill";
-
-/** Opens a v2 topic by name, regardless of whether its value is local or remote. */
-export function openTopic(
-	table: GlobalDataTable<Transport>,
-	name: string,
-): Topic | undefined {
-	const result = table.get_topic(name);
-	return result.isOk() ? result.value : undefined;
-}
-
-/** Reads the current typed value of a declared topic. */
-export function readTopic(
-	table: GlobalDataTable<Transport>,
-	name: string,
-): Any | undefined {
-	return openTopic(table, name)?.get_data_reference();
-}
 
 /** Replaces a topic value and uses v2 notification propagation. */
 export function publishTopic(topic: Topic, value: Any): void {

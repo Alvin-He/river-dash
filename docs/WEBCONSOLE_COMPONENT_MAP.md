@@ -10,7 +10,10 @@ interface chart.
 flowchart TD
   Main["main.tsx"] -->|mounts| App["App.tsx"]
   App -->|owns provider selection/lifecycle| ProviderFactory["createStandProvider"]
-  App --> Dashboard["DashboardPage"]
+  App -->|dashboardOpen| Dashboard["DashboardPage"]
+  App -->|otherwise| ConnectionPage["StandConnectionPage"]
+  ConnectionPage -->|shared entry shell| Entry["EntryScreen"]
+  ConnectionPage -->|open live/demo| App
   Dashboard --> Canvas["DashboardCanvas"]
   Dashboard --> Menu["ConsoleMenu"]
   Dashboard --> Status["StatusBar"]
@@ -52,11 +55,12 @@ flowchart TD
   Modules --> ModuleStorage["per-instance telemetry/graph localStorage"]
 ```
 
-`App` starts in Live mode, constructs a `StandProvider`, and renders
-`DashboardPage`; its connection callback switches between Live and Demo.
-`EntryScreen` and `StandConnectionPage` exist but are not mounted in the current
-`App` flow. `App` owns provider disposal. Live uses the package singleton `GDT`;
-Demo owns an isolated table using `TransportNothing` and a `GdtDemoStand`.
+`App` starts in Live mode and constructs a `StandProvider` while showing
+`StandConnectionPage`. The page uses `EntryScreen` as its visual shell and
+offers separate actions to open the Live dashboard or Demo mode. The
+dashboard's connection action returns to the connection page and selects Live.
+`App` owns provider disposal. Live uses the package singleton `GDT`; Demo owns
+an isolated table using `TransportNothing` and a `GdtDemoStand`.
 
 `DashboardPage` composes the canvas, menu, status bar, layout actions, and
 fullscreen hook. The canvas owns module membership and feature refs/settings.
@@ -147,6 +151,9 @@ flowchart LR
 
   Main --> App
   App -->|create/dispose| ProviderFactory
+  App -->|dashboardOpen ? dashboard : connection page| DashboardPage
+  App --> ConnectionPage
+  ConnectionPage --> Entry
   ProviderFactory --> Provider
   ProviderFactory --> GdtController
   ProviderFactory --> DemoTopics
@@ -240,8 +247,6 @@ flowchart LR
   TopicController --> StandValues
   TopicController --> CommandDecode
   ProviderFactory --> ProviderReload
-  Entry -.->|present, not mounted| App
-  ConnectionPage -.->|present, not mounted| App
 ```
 
 ## Relationship semantics

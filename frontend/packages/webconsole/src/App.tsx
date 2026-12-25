@@ -5,10 +5,16 @@ import {
 	type StandProvider,
 } from "./controller/standProvider";
 import { DASHBOARD_PROVIDER_KIND } from "./contracts/dashboardProvider";
+import type { DashboardProviderKind_t } from "./contracts/dashboardProvider";
+import { statusSource } from "./data/status/statusSource";
+import { StandConnectionPage } from "./pages/StandConnectionPage/StandConnectionPage";
 import "./App.css";
 
 function App() {
-	const [kind, setKind] = useState<"live" | "demo">("live");
+	const [kind, setKind] = useState<DashboardProviderKind_t>(
+		DASHBOARD_PROVIDER_KIND.Live,
+	);
+	const [dashboardOpen, setDashboardOpen] = useState(false);
 	const [provider, setProvider] = useState<StandProvider | null>(null);
 	useEffect(() => {
 		const next = createStandProvider({ kind });
@@ -17,16 +23,28 @@ function App() {
 		setProvider(next);
 		return () => next.dispose();
 	}, [kind]);
-	return provider ? (
+	const selectProvider = (nextKind: DashboardProviderKind_t) => {
+		if (nextKind !== kind) setProvider(null);
+		setKind(nextKind);
+		setDashboardOpen(true);
+	};
+	const openConnectionPage = () => {
+		if (kind !== DASHBOARD_PROVIDER_KIND.Live) setProvider(null);
+		setKind(DASHBOARD_PROVIDER_KIND.Live);
+		setDashboardOpen(false);
+	};
+	if (!dashboardOpen)
+		return (
+			<StandConnectionPage
+				source={statusSource}
+				onOpenDashboard={() => selectProvider(DASHBOARD_PROVIDER_KIND.Live)}
+				onOpenDemo={() => selectProvider(DASHBOARD_PROVIDER_KIND.Demo)}
+			/>
+		);
+	return provider && provider.kind === kind ? (
 		<DashboardPage
 			provider={provider}
-			onOpenConnection={() =>
-				setKind((current) =>
-					current === DASHBOARD_PROVIDER_KIND.Live
-						? DASHBOARD_PROVIDER_KIND.Demo
-						: DASHBOARD_PROVIDER_KIND.Live,
-				)
-			}
+			onOpenConnection={openConnectionPage}
 		/>
 	) : null;
 }

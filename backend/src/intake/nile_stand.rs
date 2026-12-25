@@ -22,7 +22,6 @@ use tokio::{
 
 use crate::{
 	LOG_TAG,
-	stream::schema::TopicOpenMode,
 	topics::{DefTypes, ImplTypes, Topic, TopicRegistry, TopicUpdate},
 };
 
@@ -54,21 +53,18 @@ impl NileClient {
 			{
 				let mut register = topic_register.blocking_lock();
 
-				log_sender = if let Some(t) =
-					register.get_topic(NILE_MESSAGES_TOPIC)
-				{
-					t.publish()
-				} else {
-					let t = Topic::new(
-						NILE_MESSAGES_TOPIC.to_owned(),
-						TopicOpenMode::ReadWriteMany,
-						DefTypes::Message,
-					);
-					let p = t.publish();
-					register
-						.init_network_topic(t, TopicOpenMode::ReadWriteMany);
-					p
-				};
+				log_sender =
+					if let Some(t) = register.get_topic(NILE_MESSAGES_TOPIC) {
+						t.publish()
+					} else {
+						let t = Topic::new(
+							NILE_MESSAGES_TOPIC.to_owned(),
+							DefTypes::Message,
+						);
+						let p = t.publish();
+						register.init_network_topic(t);
+						p
+					};
 
 				addr_receiver = if let Some(t) =
 					register.get_topic(NILE_STREAM_CLIENT_ADDR_TOPIC)
@@ -77,12 +73,10 @@ impl NileClient {
 				} else {
 					let t = Topic::new(
 						NILE_STREAM_CLIENT_ADDR_TOPIC.to_owned(),
-						TopicOpenMode::Read,
 						DefTypes::Message,
 					);
 					let p = t.publish();
-					register
-						.init_network_topic(t, TopicOpenMode::ReadWriteMany);
+					register.init_network_topic(t);
 					// Seed the address so clients can open the topic for writing before
 					// an operator has entered an endpoint. Subscribe after seeding so
 					// the empty default is not treated as a connection attempt.
@@ -103,11 +97,10 @@ impl NileClient {
 				} else {
 					let t = Topic::new(
 						NILE_STAND_STREAM_ALIVE_TOPIC.to_owned(),
-						TopicOpenMode::ReadWrite,
 						DefTypes::U32,
 					);
 					let p = t.publish();
-					register.init_network_topic(t, TopicOpenMode::Read);
+					register.init_network_topic(t);
 					p
 				};
 			}
@@ -256,19 +249,12 @@ impl NileClient {
 					"Got Declaration from NILE Stand for `{name}`"
 				);
 
-				let topic = Topic::new(
-					name,
-					TopicOpenMode::Read,
-					Self::from_nile_dec_to_def(dec),
-				);
+				let topic = Topic::new(name, Self::from_nile_dec_to_def(dec));
 
 				self.map_value_sender.insert(d, topic.publish());
 				// topic register mutex held
 				{
-					self.topic_register
-						.lock()
-						.await
-						.init_network_topic(topic, TopicOpenMode::Read);
+					self.topic_register.lock().await.init_network_topic(topic);
 				}
 			}
 			Ok(Some(StreamEvent::ValueUndeclared(_d))) => {
