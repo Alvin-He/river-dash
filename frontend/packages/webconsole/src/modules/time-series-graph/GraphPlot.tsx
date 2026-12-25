@@ -10,7 +10,7 @@ import {
 } from "./graphMath";
 import type { GraphScale } from "./graphMath";
 import type { GraphSeries } from "./types";
-import styles from "./TimeSeriesGraphModule.module.css";
+import styles from "./GraphPlot.module.css";
 
 function channelDisplayName(id: string): string {
 	return id.startsWith("gdt/") ? id.slice("gdt/".length) : id;

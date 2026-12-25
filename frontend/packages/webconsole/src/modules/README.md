@@ -39,8 +39,10 @@ shared operational behavior of the simulator, controls, and event history.
 
 ## Adding a module type
 
-1. Create a feature folder with a React component, an optional CSS Module,
-   and an optional `index.ts` export.
+1. Create a feature folder with a React component and an optional `index.ts`
+   export. Prefer Tailwind utilities for ordinary feature styling; retain CSS
+   only for a specialized visualization or interaction rule that is clearer
+   and more maintainable there.
 2. Render content inside `ModuleFrame`, supplying a title. Features do not
    create their own `FloatingModule` or `ModuleWindow` wrappers.
 3. Add the kind, label and instance limit to `MODULE_CATALOG` and its default

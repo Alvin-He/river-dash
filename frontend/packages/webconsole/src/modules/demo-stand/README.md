@@ -10,6 +10,6 @@ The module receives the shared `UIController` and `DemoStandSimulator` from
 live mode. Simulated responses and reports are local software state;
 they do not contact the stand or confirm physical state.
 
-`DemoStandModule.module.css` contains the simulator form and queue styling.
-Related rules are in [`mode-controls/README.md`](../mode-controls/README.md)
+The simulator form and queue use Tailwind utilities. Related behavior is
+documented in [`mode-controls/README.md`](../mode-controls/README.md)
 and the shared [controller guide](../../controller/README.md).

@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { matchesShiftShortcut } from "./keyboardShortcuts";
-import styles from "./ConsoleMenu.module.css";
 import type { LayoutConfiguration } from "../../layout/layoutConfigurations";
 import {
 	STATUS_BAR_POSITION,
@@ -13,6 +12,48 @@ import {
 	type ManagedModule,
 } from "../../layout/dashboardLayout";
 import { LAYOUT_MESSAGE_TYPE } from "../../layout/layoutMessageType";
+
+const ui = {
+	root: "relative z-[2] flex-none text-console-text-primary",
+	rootHidden: "absolute top-2 right-2 z-[2] text-console-text-primary",
+	trigger:
+		"grid h-7 w-8 place-items-center rounded bg-transparent text-inherit cursor-pointer hover:bg-console-raised hover:text-console-accent focus-visible:outline-2 focus-visible:outline-console-accent focus-visible:outline-offset-2",
+	panel:
+		"absolute left-0 w-[min(310px,calc(100vw-32px))] overflow-y-auto overscroll-contain rounded-lg border border-console-border bg-console-sidebar p-2 text-left text-console-text-primary whitespace-normal shadow-console-overlay max-[480px]:w-[min(310px,calc(100vw-16px))] focus:outline-none",
+	panelMaxHeightVisible: "max-h-[calc(100dvh-48px)]",
+	panelMaxHeightHidden: "max-h-[calc(100dvh-16px)]",
+	panelTop: "top-[calc(100%+6px)]",
+	panelBottom: "bottom-[calc(100%+6px)]",
+	panelHidden: "top-0 left-auto right-0",
+	panelHeading: "flex items-start justify-between gap-2 px-2.5 pt-[9px] pb-3",
+	context:
+		"mx-2.5 mb-2.5 flex flex-col gap-1 text-console-compact text-console-caution",
+	group: "border-t border-console-border px-[3px] py-2",
+	groupTitle:
+		"mx-[7px] mt-0.5 mb-1.5 block text-[0.63rem] font-bold tracking-[0.08em] text-console-text-muted uppercase",
+	error:
+		"mt-2 max-w-[min(310px,calc(100vw-32px))] rounded-[5px] border border-console-error bg-console-panel p-2.5 text-console-panel-copy text-console-error",
+	item: "flex min-h-9 w-full items-center justify-between gap-2 rounded-[5px] bg-transparent p-2 text-left text-console-emphasis text-console-text-primary cursor-pointer enabled:hover:bg-console-raised focus-visible:outline-2 focus-visible:outline-console-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:text-console-text-muted",
+	itemNote: "text-console-menu-item text-console-text-muted",
+	smallButton:
+		"min-h-[30px] rounded-[5px] border border-console-border bg-console-raised px-[7px] py-[5px] text-console-small text-console-text-primary cursor-pointer enabled:hover:border-console-accent focus-visible:outline-2 focus-visible:outline-console-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:text-console-text-muted",
+	moduleAddRow: "flex flex-wrap gap-1.5 p-[5px]",
+	savedList: "m-0 list-none px-1 pb-1.5",
+	savedItem: "border-t border-console-border px-[3px] py-[7px]",
+	savedName: "block wrap-anywhere px-[3px] pb-1.5 text-[0.76rem]",
+	hint: "mx-2 my-[7px] mb-0.5 text-console-compact leading-[1.5] text-console-text-muted",
+	saveForm: "px-[7px] pt-0.5 pb-2",
+	fieldLabel: "mb-1.5 block text-console-menu-item text-console-text-secondary",
+	saveRow: "flex gap-1.5",
+	nameInput:
+		"min-h-[34px] min-w-0 flex-1 rounded-[5px] border border-console-border bg-console-panel px-2 py-1.5 text-[0.75rem] text-console-text-primary focus-visible:outline-2 focus-visible:outline-console-accent focus-visible:outline-offset-2",
+	savedActions: "flex flex-wrap gap-[5px]",
+	fileInput: "hidden",
+	messageSuccess:
+		"m-1.5 mx-[7px] wrap-anywhere rounded-[5px] border border-console-border p-2 text-console-small leading-[1.45] text-console-text-secondary",
+	messageError:
+		"m-1.5 mx-[7px] wrap-anywhere rounded-[5px] border border-console-error p-2 text-console-small leading-[1.45] text-console-error",
+} as const;
 
 /**
  * Navigation lives in the horizontal status bar; its panel overlays the canvas.
@@ -126,14 +167,11 @@ export function ConsoleMenu({
 	}
 
 	return (
-		<div
-			ref={rootRef}
-			className={`${styles.root} ${!statusBarVisible ? styles.hidden : styles[statusBarPosition]}`}
-		>
+		<div ref={rootRef} className={statusBarVisible ? ui.root : ui.rootHidden}>
 			{statusBarVisible && (
 				<button
 					ref={buttonRef}
-					className={styles.trigger}
+					className={ui.trigger}
 					type="button"
 					aria-label="Toggle console menu (Shift+M)"
 					aria-controls={menuId}
@@ -164,27 +202,31 @@ export function ConsoleMenu({
 				<div
 					id={menuId}
 					ref={panelRef}
-					className={styles.panel}
+					className={`${ui.panel} ${statusBarVisible ? ui.panelMaxHeightVisible : ui.panelMaxHeightHidden} ${!statusBarVisible ? ui.panelHidden : statusBarPosition === STATUS_BAR_POSITION.Top ? ui.panelTop : ui.panelBottom}`}
 					role="dialog"
 					aria-label="Console menu"
 					tabIndex={-1}
 				>
-					<div className={styles.panelHeading}>
+					<div className={ui.panelHeading}>
 						<div>
-							<strong>NILE CONSOLE</strong>
+							<strong className="text-[0.76rem] tracking-[0.06em]">
+								NILE CONSOLE
+							</strong>
 						</div>
-						<kbd>Shift+M</kbd>
+						<kbd className="shrink-0 rounded border border-console-border px-1.5 py-1 text-console-detail text-console-text-secondary">
+							Shift+M
+						</kbd>
 					</div>
 					{statusLabel && (
-						<div className={styles.context}>
+						<div className={ui.context}>
 							{statusLabel && <span>{statusLabel}</span>}
 						</div>
 					)}
 
-					<div className={styles.group}>
-						<span className={styles.groupTitle}>Dashboard</span>
+					<div className={ui.group}>
+						<span className={ui.groupTitle}>Dashboard</span>
 						{fullscreenError && (
-							<p className={styles.error} role="alert">
+							<p className={ui.error} role="alert">
 								{fullscreenError}
 							</p>
 						)}
@@ -192,18 +234,18 @@ export function ConsoleMenu({
 							<>
 								<button
 									type="button"
-									className={styles.item}
+									className={ui.item}
 									onClick={() => runAction(onToggleLock!)}
 								>
 									<span>{isLocked ? "Edit layout" : "Lock layout"}</span>
-									<span className={styles.itemNote}>
+									<span className={ui.itemNote}>
 										{isLocked ? "Locked" : "Editing"}
 									</span>
 								</button>
 								{onResetLayout && (
 									<button
 										type="button"
-										className={styles.item}
+										className={ui.item}
 										disabled={isLocked}
 										title={
 											isLocked
@@ -219,7 +261,7 @@ export function ConsoleMenu({
 						)}
 						<button
 							type="button"
-							className={styles.item}
+							className={ui.item}
 							disabled={!fullscreenSupported}
 							onClick={() => runAction(onToggleFullscreen)}
 						>
@@ -228,7 +270,7 @@ export function ConsoleMenu({
 						{onOpenConnection && (
 							<button
 								type="button"
-								className={styles.item}
+								className={ui.item}
 								onClick={() => runAction(onOpenConnection)}
 							>
 								Switch live/demo provider
@@ -237,14 +279,14 @@ export function ConsoleMenu({
 					</div>
 
 					{canManageModules && (
-						<div className={styles.group}>
-							<span className={styles.groupTitle}>Modules</span>
-							<div className={styles.moduleAddRow}>
+						<div className={ui.group}>
+							<span className={ui.groupTitle}>Modules</span>
+							<div className={ui.moduleAddRow}>
 								{MODULE_CATALOG.map(({ kind, label, limit }) => (
 									<button
 										key={kind}
 										type="button"
-										className={styles.smallButton}
+										className={`${ui.smallButton} flex-[1_1_120px]`}
 										disabled={
 											isLocked ||
 											managedModules.filter((module) => module.kind === kind)
@@ -259,13 +301,13 @@ export function ConsoleMenu({
 								))}
 							</div>
 							{managedModules.length ? (
-								<ul className={styles.savedList} aria-label="Dashboard modules">
+								<ul className={ui.savedList} aria-label="Dashboard modules">
 									{managedModules.map((module) => (
-										<li key={module.id} className={styles.savedItem}>
-											<span className={styles.savedName}>{module.label}</span>
+										<li key={module.id} className={ui.savedItem}>
+											<span className={ui.savedName}>{module.label}</span>
 											<button
 												type="button"
-												className={styles.smallButton}
+												className={ui.smallButton}
 												disabled={isLocked}
 												aria-label={`Remove ${module.label}`}
 												onClick={() => onRemoveModule?.(module.id)}
@@ -276,10 +318,10 @@ export function ConsoleMenu({
 									))}
 								</ul>
 							) : (
-								<p className={styles.hint}>No modules. Add one above.</p>
+								<p className={ui.hint}>No modules. Add one above.</p>
 							)}
 							{isLocked && (
-								<p className={styles.hint}>
+								<p className={ui.hint}>
 									Unlock layout editing to add or remove modules.
 								</p>
 							)}
@@ -287,22 +329,22 @@ export function ConsoleMenu({
 					)}
 
 					{canManageLayouts && (
-						<div className={styles.group}>
-							<span className={styles.groupTitle}>Saved layouts</span>
+						<div className={ui.group}>
+							<span className={ui.groupTitle}>Saved layouts</span>
 							<form
-								className={styles.saveForm}
+								className={ui.saveForm}
 								onSubmit={(event) => {
 									event.preventDefault();
 									if (onSaveConfiguration?.(layoutName)) setLayoutName("");
 								}}
 							>
-								<label htmlFor={layoutNameId} className={styles.fieldLabel}>
+								<label htmlFor={layoutNameId} className={ui.fieldLabel}>
 									Configuration name
 								</label>
-								<div className={styles.saveRow}>
+								<div className={ui.saveRow}>
 									<input
 										id={layoutNameId}
-										className={styles.nameInput}
+										className={ui.nameInput}
 										value={layoutName}
 										maxLength={48}
 										onChange={(event) =>
@@ -310,28 +352,25 @@ export function ConsoleMenu({
 										}
 										placeholder="e.g. Pre-test"
 									/>
-									<button type="submit" className={styles.smallButton}>
+									<button type="submit" className={ui.smallButton}>
 										Save
 									</button>
 								</div>
 							</form>
 							{layoutConfigurations.length > 0 ? (
 								<ul
-									className={styles.savedList}
+									className={ui.savedList}
 									aria-label="Saved layout configurations"
 								>
 									{layoutConfigurations.map((configuration) => (
-										<li key={configuration.id} className={styles.savedItem}>
-											<span
-												className={styles.savedName}
-												title={configuration.name}
-											>
+										<li key={configuration.id} className={ui.savedItem}>
+											<span className={ui.savedName} title={configuration.name}>
 												{configuration.name}
 											</span>
-											<div className={styles.savedActions}>
+											<div className={ui.savedActions}>
 												<button
 													type="button"
-													className={styles.smallButton}
+													className={ui.smallButton}
 													disabled={isLocked}
 													title={
 														isLocked
@@ -348,7 +387,7 @@ export function ConsoleMenu({
 												{onExportConfiguration && (
 													<button
 														type="button"
-														className={styles.smallButton}
+														className={ui.smallButton}
 														onClick={() =>
 															onExportConfiguration(configuration.id)
 														}
@@ -360,7 +399,7 @@ export function ConsoleMenu({
 												{onDeleteConfiguration && (
 													<button
 														type="button"
-														className={styles.smallButton}
+														className={ui.smallButton}
 														onClick={() =>
 															onDeleteConfiguration(configuration.id)
 														}
@@ -374,7 +413,7 @@ export function ConsoleMenu({
 									))}
 								</ul>
 							) : (
-								<p className={styles.hint}>
+								<p className={ui.hint}>
 									No named layouts yet. The current layout still autosaves.
 								</p>
 							)}
@@ -384,7 +423,7 @@ export function ConsoleMenu({
 										ref={fileRef}
 										type="file"
 										accept=".json,application/json"
-										className={styles.fileInput}
+										className={ui.fileInput}
 										onChange={(event) => {
 											const file = event.currentTarget.files?.[0];
 											if (file) void onImportConfiguration(file);
@@ -393,7 +432,7 @@ export function ConsoleMenu({
 									/>
 									<button
 										type="button"
-										className={styles.item}
+										className={ui.item}
 										onClick={() => fileRef.current?.click()}
 									>
 										Import layout from JSON…
@@ -401,7 +440,7 @@ export function ConsoleMenu({
 								</>
 							)}
 							{isLocked && (
-								<p className={styles.hint}>
+								<p className={ui.hint}>
 									Unlock layout editing to load a configuration.
 								</p>
 							)}
@@ -409,8 +448,8 @@ export function ConsoleMenu({
 								<p
 									className={
 										layoutMessage.type === LAYOUT_MESSAGE_TYPE.Error
-											? styles.messageError
-											: styles.messageSuccess
+											? ui.messageError
+											: ui.messageSuccess
 									}
 									role={
 										layoutMessage.type === LAYOUT_MESSAGE_TYPE.Error
@@ -424,21 +463,21 @@ export function ConsoleMenu({
 						</div>
 					)}
 
-					<div className={styles.group}>
-						<span className={styles.groupTitle}>Status bar</span>
+					<div className={ui.group}>
+						<span className={ui.groupTitle}>Status bar</span>
 						<button
 							type="button"
-							className={styles.item}
+							className={ui.item}
 							onClick={() => runAction(onToggleStatusBar)}
 						>
 							<span>
 								{statusBarVisible ? "Hide status bar" : "Show status bar"}
 							</span>
-							<span className={styles.itemNote}>Shift+S</span>
+							<span className={ui.itemNote}>Shift+S</span>
 						</button>
 						<button
 							type="button"
-							className={styles.item}
+							className={ui.item}
 							aria-pressed={statusBarPosition === STATUS_BAR_POSITION.Top}
 							onClick={() =>
 								runAction(() => onSetStatusBarPosition(STATUS_BAR_POSITION.Top))
@@ -446,12 +485,12 @@ export function ConsoleMenu({
 						>
 							Dock at top{" "}
 							{statusBarPosition === STATUS_BAR_POSITION.Top && (
-								<span className={styles.itemNote}>Selected</span>
+								<span className={ui.itemNote}>Selected</span>
 							)}
 						</button>
 						<button
 							type="button"
-							className={styles.item}
+							className={ui.item}
 							aria-pressed={statusBarPosition === STATUS_BAR_POSITION.Bottom}
 							onClick={() =>
 								runAction(() =>
@@ -461,10 +500,10 @@ export function ConsoleMenu({
 						>
 							Dock at bottom{" "}
 							{statusBarPosition === STATUS_BAR_POSITION.Bottom && (
-								<span className={styles.itemNote}>Selected</span>
+								<span className={ui.itemNote}>Selected</span>
 							)}
 						</button>
-						<p className={styles.hint}>
+						<p className={ui.hint}>
 							Shift+S restores the bar; Shift+M opens this menu even while
 							hidden. Docking is saved; visibility resets on reload.
 						</p>

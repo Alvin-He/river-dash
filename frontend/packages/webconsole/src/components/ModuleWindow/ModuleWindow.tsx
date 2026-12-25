@@ -9,7 +9,6 @@ import {
 import { createPortal } from "react-dom";
 import { matchesShiftShortcut } from "../ConsoleHeader/keyboardShortcuts";
 import { ModuleWindowContext } from "./moduleWindowContext";
-import styles from "./ModuleWindow.module.css";
 import {
 	MODULE_WINDOW_SOURCE,
 	type ModuleWindowSource_t,
@@ -41,9 +40,9 @@ function prepareWindow(
 	)) {
 		target.head.append(target.importNode(sheet, true));
 	}
-	target.body.className = styles.popupBody;
+	target.body.className = "m-0 flex h-dvh flex-col overflow-hidden p-0";
 	const content = target.createElement("div");
-	content.className = styles.popupContent;
+	content.className = "h-full w-full min-h-0 min-w-0 flex-1";
 	target.body.append(content);
 	return content;
 }
@@ -62,7 +61,7 @@ export function ModuleWindow({
 	const stopWatching = useRef<(() => void) | null>(null);
 	const [container] = useState(() => {
 		const element = document.createElement("div");
-		element.className = styles.moduleContent;
+		element.className = "h-full w-full min-h-0 min-w-0";
 		return element;
 	});
 	const [poppedOut, setPoppedOut] = useState(false);
@@ -154,30 +153,49 @@ export function ModuleWindow({
 	}
 
 	return (
-		<div className={styles.host}>
+		<div className="relative h-full w-full min-h-0 min-w-0">
 			{poppedOut && (
-				<div className={`${styles.placeholder} drag-handle`}>
+				<div className="drag-handle flex h-full flex-col items-center justify-center gap-2 rounded-[5px] border border-dashed border-console-border bg-console-panel p-3 text-center text-xs text-console-text-secondary">
 					<strong>{label}</strong>
 					<span>Open in a separate window</span>
-					<button type="button" onClick={() => activeWindow.current?.focus()}>
+					<button
+						type="button"
+						className="rounded border border-console-border bg-console-raised px-2.5 py-[5px] text-console-text-primary cursor-pointer"
+						onClick={() => activeWindow.current?.focus()}
+					>
 						Show {label} window
 					</button>
-					<button type="button" onClick={dock}>
+					<button
+						type="button"
+						className="rounded border border-console-border bg-console-raised px-2.5 py-[5px] text-console-text-primary cursor-pointer"
+						onClick={dock}
+					>
 						Dock {label}
 					</button>
 					{onRemove && (
-						<button type="button" onClick={onRemove}>
+						<button
+							type="button"
+							className="rounded border border-console-border bg-console-raised px-2.5 py-[5px] text-console-text-primary cursor-pointer"
+							onClick={onRemove}
+						>
 							Remove {label}
 						</button>
 					)}
 				</div>
 			)}
 			{error && (
-				<p className={styles.error} role="alert">
+				<p
+					className="absolute right-2 bottom-2 left-2 z-[2] rounded border border-console-error bg-console-panel p-2 text-console-panel-copy text-console-error"
+					role="alert"
+				>
 					{error}
 				</p>
 			)}
-			<div ref={anchor} className={styles.anchor} hidden={poppedOut} />
+			<div
+				ref={anchor}
+				className="h-full w-full min-h-0 min-w-0"
+				hidden={poppedOut}
+			/>
 			{createPortal(
 				<ModuleWindowContext.Provider
 					value={{

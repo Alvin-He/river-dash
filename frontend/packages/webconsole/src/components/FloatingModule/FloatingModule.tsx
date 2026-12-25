@@ -1,7 +1,6 @@
 import type { ComponentType, CSSProperties, ReactNode } from "react";
 import { Rnd, type Props as RndProps } from "react-rnd";
 import type { ModulePosition } from "../../layout/dashboardLayout";
-import "./FloatingModule.css";
 
 // react-rnd's class JSX type is incompatible with TS 6's React 19 JSX check.
 // The public Props type remains checked; this changes no runtime behavior.
@@ -85,7 +84,7 @@ export function FloatingModule({
 	return (
 		<ResizableDraggable
 			bounds="parent"
-			className="floating-module"
+			className="floating-module absolute"
 			disableDragging={isLocked}
 			enableResizing={isLocked ? false : resizeHandles}
 			minWidth={minWidth}

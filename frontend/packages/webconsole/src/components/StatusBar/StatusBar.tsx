@@ -20,7 +20,10 @@ import {
 	DASHBOARD_PROVIDER_KIND,
 	type DashboardProviderKind_t,
 } from "../../contracts/dashboardProvider";
-import type { StatusBarPosition_t } from "../../layout/layoutConstants";
+import {
+	STATUS_BAR_POSITION,
+	type StatusBarPosition_t,
+} from "../../layout/layoutConstants";
 import { EVENT_SEVERITY } from "../../config/eventEnums";
 import {
 	COMMAND_KIND,
@@ -28,7 +31,11 @@ import {
 	OPERATING_MODE,
 	VALVE_TARGET,
 } from "../../controller/topics";
-import styles from "./StatusBar.module.css";
+
+const positionClasses: Record<StatusBarPosition_t, string> = {
+	[STATUS_BAR_POSITION.Top]: "order-[-1] border-b border-console-border",
+	[STATUS_BAR_POSITION.Bottom]: "order-[1] border-t border-console-border",
+};
 
 interface Props {
 	position: StatusBarPosition_t;
@@ -49,14 +56,18 @@ function PendingList({
 	commands: readonly PendingCommand[];
 	emptyLabel: string;
 }) {
-	if (commands.length === 0) return <p>{emptyLabel}</p>;
+	if (commands.length === 0)
+		return <p className="mb-2.5 leading-[1.5]">{emptyLabel}</p>;
 
 	return (
-		<ul>
+		<ul className="mb-3.5 list-none p-0">
 			{commands.map((command) => (
-				<li key={command.id}>
+				<li
+					key={command.id}
+					className="grid gap-1 border-b border-console-border py-[7px] wrap-anywhere"
+				>
 					<strong>{command.label}</strong>
-					<small>ID: {command.id}</small>
+					<small className="text-console-text-muted">ID: {command.id}</small>
 				</li>
 			))}
 		</ul>
@@ -163,12 +174,12 @@ export function StatusBar({
 		provider === DASHBOARD_PROVIDER_KIND.Demo
 			? "Simulation"
 			: connectionLabel(connected);
-	const connectionStyle =
+	const connectionClass =
 		connected === undefined
-			? undefined
+			? ""
 			: connected
-				? styles.connected
-				: styles.warning;
+				? "text-console-success"
+				: "text-console-caution";
 	const pendingText = pendingSummary(pending, provider);
 	const log =
 		provider === DASHBOARD_PROVIDER_KIND.Live ? snapshot.latestLog : undefined;
@@ -183,10 +194,24 @@ export function StatusBar({
 				: connected === false
 					? EVENT_SEVERITY.Warning
 					: EVENT_SEVERITY.Info;
+	const toneClass =
+		severity === EVENT_SEVERITY.Warning
+			? "bg-console-warning-surface text-console-caution"
+			: severity === EVENT_SEVERITY.Error
+				? "bg-console-error-surface text-console-error"
+				: "bg-console-sidebar text-console-text-secondary";
+	const positionClass = visible
+		? `relative ${positionClasses[position]}`
+		: "absolute top-0 right-0 border-0 p-0";
+	const sizeClass = visible ? "h-8" : "h-0";
+	const detailsPositionClass =
+		position === STATUS_BAR_POSITION.Top
+			? "top-[calc(100%+4px)]"
+			: "bottom-[calc(100%+4px)]";
 
 	return (
 		<div
-			className={`${styles.root} ${styles[position]} ${!visible ? styles.hidden : ""}`}
+			className={`${positionClass} z-[200] flex ${sizeClass} min-w-0 flex-none items-center gap-2 px-2 text-console-body whitespace-nowrap max-[680px]:gap-1 ${toneClass}`}
 			data-severity={severity}
 			data-position={position}
 			role={visible ? "region" : undefined}
@@ -196,48 +221,59 @@ export function StatusBar({
 			{menu}
 			{visible && (
 				<>
-					<span
-						className={styles.connection}
-						title="Last reported stand connection"
-					>
-						Stand: <strong className={connectionStyle}>{connection}</strong>
+					<span className="flex-none" title="Last reported stand connection">
+						Stand: <strong className={connectionClass}>{connection}</strong>
 					</span>
 					<button
 						ref={triggerRef}
 						type="button"
-						className={styles.summary}
+						className="flex min-w-0 flex-[1_1_0%] items-center gap-2 bg-transparent py-1 text-left text-inherit whitespace-nowrap cursor-pointer hover:bg-console-raised focus-visible:outline-2 focus-visible:outline-console-accent max-[680px]:gap-1"
 						aria-expanded={detailsOpen}
 						aria-controls={detailsId}
 						aria-label={`Status details: Pending ${pendingText}. ${logText}`}
 						onClick={() => setDetailsOpen((open) => !open)}
 					>
-						<span className={styles.pending} title={`Pending: ${pendingText}`}>
+						<span
+							className="min-w-0 flex-[0_1_45%] overflow-hidden text-ellipsis border-l border-console-border pl-2 max-[680px]:pl-1"
+							title={`Pending: ${pendingText}`}
+						>
 							Pending: {pendingText}
 						</span>
-						<span className={styles.message} title={logText}>
+						<span
+							className="min-w-0 flex-[1_1_55%] overflow-hidden text-ellipsis border-l border-console-border pl-2 max-[680px]:pl-1"
+							title={logText}
+						>
 							{logText}
 						</span>
 					</button>
-					<span className={styles.srOnly} role="status">
+					<span className="sr-only" role="status">
 						Stand: {connection}. Pending: {pendingText}. {logText}
 					</span>
 					{detailsOpen && (
 						<div
 							ref={detailsRef}
 							id={detailsId}
-							className={styles.details}
+							className={`absolute right-2 w-[min(460px,calc(100vw-16px))] max-h-[calc(100dvh-48px)] overflow-auto overscroll-contain rounded-md border border-console-border bg-console-sidebar p-3.5 text-console-text-secondary whitespace-normal shadow-console-overlay ${detailsPositionClass}`}
 							role="region"
 							aria-label="Status details"
 						>
-							<h2>Stand connection</h2>
-							<p>Last reported: {connection}</p>
+							<h2 className="mb-1.5 text-console-heading text-console-text-primary">
+								Stand connection
+							</h2>
+							<p className="mb-2.5 leading-[1.5]">
+								Last reported: {connection}
+							</p>
 							{provider === DASHBOARD_PROVIDER_KIND.Live && (
 								<>
-									<p>Telemetry: {connectionLabel(snapshot.streamConnected)}</p>
-									<p>Commands: {connectionLabel(snapshot.commandConnected)}</p>
+									<p className="mb-2.5 leading-[1.5]">
+										Telemetry: {connectionLabel(snapshot.streamConnected)}
+									</p>
+									<p className="mb-2.5 leading-[1.5]">
+										Commands: {connectionLabel(snapshot.commandConnected)}
+									</p>
 								</>
 							)}
-							<h2>
+							<h2 className="mb-1.5 text-console-heading text-console-text-primary">
 								Pending commands —{" "}
 								{provider === DASHBOARD_PROVIDER_KIND.Demo
 									? "Simulation"
@@ -248,23 +284,29 @@ export function StatusBar({
 								emptyLabel={pending.available ? "None observed" : "Unavailable"}
 							/>
 							{pending.commands.length > 0 && !pending.available && (
-								<p>
+								<p className="mb-2.5 leading-[1.5]">
 									{provider === DASHBOARD_PROVIDER_KIND.Demo
 										? "Simulation updates unavailable"
 										: "Live updates unavailable"}
 								</p>
 							)}
 							{provider === DASHBOARD_PROVIDER_KIND.Live && (
-								<h2>Latest error / critical log</h2>
+								<h2 className="mb-1.5 text-console-heading text-console-text-primary">
+									Latest error / critical log
+								</h2>
 							)}
 							{provider === DASHBOARD_PROVIDER_KIND.Live &&
 								(log ? (
 									<>
-										<p className={styles.error}>{logText}</p>
-										<p>Source time: {log.timestampMicros} µs (monotonic)</p>
+										<p className="mb-2.5 leading-[1.5] text-console-error">
+											{logText}
+										</p>
+										<p className="mb-2.5 leading-[1.5]">
+											Source time: {log.timestampMicros} µs (monotonic)
+										</p>
 									</>
 								) : (
-									<p>{logText}</p>
+									<p className="mb-2.5 leading-[1.5]">{logText}</p>
 								))}
 						</div>
 					)}

@@ -1,8 +1,0 @@
-.placeholder {
-	display: grid;
-	height: 100%;
-	place-content: center;
-	gap: 6px;
-	text-align: center;
-	font-size: 0.7rem;
-}

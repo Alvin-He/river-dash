@@ -6,8 +6,14 @@ import {
 } from "@river-dash/global-data-source";
 import type { Transport } from "@river-dash/global-data-source/network_stream";
 import { type GdtTopicBinding as Binding } from "../../data/gdt/gdtBinding";
-import styles from "./GdtTopicSelector.module.css";
 import { Alias } from "@river-dash/global-data-source/topic/alias";
+
+const bindingButtonClass =
+	"flex min-w-0 flex-col items-start gap-[2px] rounded-[5px] border border-console-border bg-console-sidebar px-2 py-[5px] text-left text-console-text-secondary cursor-pointer hover:border-console-accent hover:bg-console-raised hover:text-console-text-primary focus-visible:outline-2 focus-visible:outline-console-accent focus-visible:outline-offset-2";
+const dialogButtonClass =
+	"justify-self-start rounded-[5px] border border-console-border bg-console-raised px-[9px] py-[6px] text-console-text-secondary cursor-pointer hover:border-console-accent hover:text-console-text-primary focus-visible:outline-2 focus-visible:outline-console-accent focus-visible:outline-offset-2";
+const dialogInputClass =
+	"min-w-0 rounded-[5px] border border-console-border bg-console-raised px-[9px] py-[7px] text-console-text-primary scheme-dark hover:border-console-accent focus-visible:outline-2 focus-visible:outline-console-accent focus-visible:outline-offset-2";
 
 function GdtTopicList({
 	table,
@@ -27,17 +33,21 @@ function GdtTopicList({
 	console.log(aliases);
 
 	return (
-		<div>
+		<div className="grid gap-1">
 			{aliases.map((alias) => (
-				<div key={alias.to_uri()}>
-					<p>{alias.at(-1)?.type ?? "Unknown"}</p>
+				<div className="grid gap-[3px]" key={alias.to_uri()}>
+					<p className="m-0 text-console-caption text-console-text-muted">
+						{alias.at(-1)?.type ?? "Unknown"}
+					</p>
 
 					<button
 						type="button"
-						className={styles.bindingButton}
+						className={bindingButtonClass}
 						onClick={() => onSelected(alias)}
 					>
-						<p>{alias.to_uri()}</p>
+						<p className="m-0 max-w-full overflow-hidden text-xs text-ellipsis whitespace-nowrap text-console-text-primary">
+							{alias.to_uri()}
+						</p>
 					</button>
 				</div>
 			))}
@@ -104,38 +114,48 @@ export function GdtTopicSelector({
 		<>
 			<button
 				type="button"
-				className={styles.bindingButton}
+				className={bindingButtonClass}
 				onClick={startEdit}
 				title={`Topic: ${binding?.topic_alias}`}
 			>
-				<span className={styles.bindingLabel}>Topic</span>
-				<span className={styles.bindingValue}>{binding?.topic_alias}</span>
+				<span className="text-[10px] text-console-text-muted uppercase">
+					Topic
+				</span>
+				<span className="max-w-full overflow-hidden text-xs text-ellipsis whitespace-nowrap text-console-text-primary">
+					{binding?.topic_alias}
+				</span>
 			</button>
 			{isOpen &&
 				createPortal(
 					<div
-						className={styles.backdrop}
+						className="fixed inset-0 z-[1100] grid place-items-center bg-black/70 p-5"
 						role="presentation"
 						onMouseDown={(event) => {
 							if (event.target === event.currentTarget) setIsOpen(false);
 						}}
 					>
-						<section className={styles.dialog} role="dialog" aria-modal="true">
-							<header className={styles.heading}>
+						<section
+							className="flex max-h-[min(85vh,900px)] w-[min(680px,100%)] flex-col gap-[14px] overflow-auto rounded-[10px] border border-console-border bg-console-panel p-[18px] text-console-text-primary shadow-[0_24px_60px_rgb(0_0_0_/_38%)]"
+							role="dialog"
+							aria-modal="true"
+						>
+							<header className="flex justify-between gap-4">
 								<div>
 									<strong>Configure Topic</strong>
 								</div>
 								<button
 									type="button"
+									className="self-start rounded bg-transparent text-[23px] text-console-text-primary cursor-pointer hover:bg-console-raised focus-visible:outline-2 focus-visible:outline-console-accent focus-visible:outline-offset-2"
 									aria-label="Close topic picker"
 									onClick={() => setIsOpen(false)}
 								>
 									×
 								</button>
 							</header>
-							<label className={styles.topicName}>
+							<label className="grid gap-[5px] text-xs text-console-text-secondary">
 								Topic Alias or Name
 								<input
+									className={dialogInputClass}
 									value={workingBinding.topic_alias}
 									onChange={(event) => {
 										setWorkingBinding({
@@ -146,8 +166,8 @@ export function GdtTopicSelector({
 									placeholder="/your/topic/uri/here"
 								/>
 							</label>
-							<label>
-								<p>Existing Topics</p>
+							<label className="grid gap-[5px] text-xs text-console-text-secondary">
+								<p className="m-0">Existing Topics</p>
 								<GdtTopicList
 									table={table}
 									onSelected={(a) => {
@@ -163,9 +183,10 @@ export function GdtTopicSelector({
 									}}
 								></GdtTopicList>
 							</label>
-							<label className={styles.fieldSelect}>
+							<label className="grid gap-[5px] text-xs text-console-text-secondary">
 								Unit (optional)
 								<input
+									className={dialogInputClass}
 									value={workingBinding.unit}
 									maxLength={24}
 									onChange={(event) =>
@@ -178,15 +199,16 @@ export function GdtTopicSelector({
 								/>
 							</label>
 							{error && (
-								<p className={styles.error} role="alert">
+								<p className="m-0 text-xs text-console-error" role="alert">
 									{error}
 								</p>
 							)}
 							{/* Bottom actions */}
-							<footer>
+							<footer className="flex items-center gap-2">
 								{workingBinding.topic_alias.length > 0 && (
 									<button
 										type="button"
+										className={dialogButtonClass}
 										onClick={() => {
 											setBinding({
 												topic: undefined,
@@ -199,14 +221,26 @@ export function GdtTopicSelector({
 										Clear
 									</button>
 								)}
-								<span />
-								<button type="button" onClick={() => validate()}>
+								<span className="flex-1" />
+								<button
+									className={dialogButtonClass}
+									type="button"
+									onClick={() => validate()}
+								>
 									Validate
 								</button>
-								<button type="button" onClick={() => setIsOpen(false)}>
+								<button
+									className={dialogButtonClass}
+									type="button"
+									onClick={() => setIsOpen(false)}
+								>
 									Cancel
 								</button>
-								<button type="button" onClick={save}>
+								<button
+									className="justify-self-start rounded-[5px] border border-console-accent bg-console-accent px-[9px] py-[6px] text-console-canvas cursor-pointer hover:brightness-110 focus-visible:outline-2 focus-visible:outline-console-accent focus-visible:outline-offset-2"
+									type="button"
+									onClick={save}
+								>
 									Save
 								</button>
 							</footer>

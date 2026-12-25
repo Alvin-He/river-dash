@@ -53,13 +53,29 @@ remain unlit.
 
 ## Styling ownership
 
-- Shared theme tokens / global defaults: `../styles/tokens.css` and global CSS.
-- Canvas sizing and scrolling: `DashboardCanvas.module.css`.
+- Shared theme tokens / global defaults: `../styles/tokens.css`, `../index.css`,
+  and `../styles/consoleBase.css`. Tailwind v4 aliases are defined in
+  `../index.css`; use semantic utilities such as `bg-console-panel` and
+  `text-console-text-primary` for ordinary component styling. Shared font and
+  recurring text-size utilities include `font-console`, `font-console-mono`,
+  and the `text-console-*` roles.
+- Shared shell, pages, menu, status bar, module chrome, window, and canvas use
+  Tailwind utilities. Keep global/interaction selectors and specialized effects
+  in CSS only when they are clearer there.
 - `react-rnd` geometry and resize handles: `FloatingModule`.
-- Common title, status, padding, border and glow: `ModuleFrame.module.css`
-  and `ModuleFrame.effects.css`.
-- Feature-specific layout, data styling and scroll regions: each feature's
-  CSS Module. Do not set absolute canvas coordinates inside a feature module.
+- Common title, status, padding, and border: `ModuleFrame` utilities; the
+  affected-module glow remains in `ModuleFrame.effects.css`.
+- Feature-specific layout, state and scroll styling: Tailwind utilities in the
+  feature component. The time-series SVG plot geometry is the current CSS
+  exception in `../modules/time-series-graph/GraphPlot.module.css`. Do not set
+  absolute canvas coordinates inside a feature module.
+
+When adding conditional Tailwind styling, use complete literal class strings
+or finite state-to-class maps so the Vite/Tailwind scanner can detect every
+utility. Avoid splitting utility names into runtime fragments. Preserve
+`drag-handle`, `floating-module`, `data-no-drag`, popup-window, and status data
+hooks when changing markup; these are interaction contracts, not styling names
+to remove casually.
 
 The menu, status bar and detached headers share the Shift+letter shortcut
 policy in `ConsoleHeader/keyboardShortcuts.ts`. Shortcuts ignore typing,

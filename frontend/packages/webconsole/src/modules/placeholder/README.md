@@ -6,7 +6,7 @@ neighbor highlight. The dashboard currently uses it when a requested
 operational panel is unavailable for the active role or provider, such as the
 simulator in Live mode.
 
-`index.ts` re-exports the component; `PlaceholderModule.module.css` supplies
-its minimal content styling. Use the real feature folder for a registered
+`index.ts` re-exports the component; its minimal content styling uses Tailwind
+utilities. Use the real feature folder for a registered
 dashboard feature rather than treating this component as a feature module
 template. See the [module developer guide](../../../../../../docs/MODULE_DEVELOPER_GUIDE.md).

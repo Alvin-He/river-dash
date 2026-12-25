@@ -16,6 +16,6 @@ provider topic, decodes River Dash values for the viewer, and reports
 unavailable or invalid topic states. Topics must exist when the viewer
 subscribes; later declarations are not discovered automatically. It marks
 freshness as unconfirmed: a displayed value is not a sensor-health or
-physical-state guarantee. `PIDModule.module.css` styles the
-toolbar and panel. The viewer package is pinned as a local tarball dependency
-in the webconsole package manifest.
+physical-state guarantee. `PIDModule.tsx` styles its toolbar with Tailwind
+utilities; the viewer package is pinned as a local tarball dependency in the
+webconsole package manifest.

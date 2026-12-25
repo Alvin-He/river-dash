@@ -11,6 +11,6 @@ does not provide durable history or replay. The module receives its reader
 from the selected stand provider and is available in both live and demo
 operator dashboards; it does not issue commands.
 
-`OperatorEventsModule.module.css` owns list, severity, and filter styling. See
+List, severity, and filter styling use Tailwind utilities. See
 [`../../controller/README.md`](../../controller/README.md) for the log source
 and [`../CONTROL_PANELS.md`](../CONTROL_PANELS.md) for the operational context.

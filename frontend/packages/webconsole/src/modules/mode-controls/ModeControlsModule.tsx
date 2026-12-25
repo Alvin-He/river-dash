@@ -19,7 +19,6 @@ import {
 	type UIController,
 	type ValveStates,
 } from "../../controller";
-import styles from "./ModeControlsModule.module.css";
 
 interface Props {
 	controller: UIController;
@@ -39,10 +38,13 @@ function buttonOutline(
 	pending: boolean,
 	available: boolean,
 ): string {
-	if (pending) return styles.pending;
-	if (reported) return styles.reported;
-	if (available) return styles.available;
-	return styles.unavailable;
+	if (pending)
+		return "border-console-accent border-dashed bg-console-raised text-console-text-primary";
+	if (reported)
+		return "border-console-success bg-console-raised text-console-text-primary";
+	if (available)
+		return "border-console-accent bg-console-raised text-console-text-primary";
+	return "border-console-border bg-console-panel text-console-text-secondary";
 }
 
 /** Empty input stays invalid; Number("") incorrectly converts an empty field to zero. */
@@ -148,14 +150,23 @@ export function ModeControlsModule({ controller, isAffected = false }: Props) {
 			statusLabel="NILE controls"
 			className={isAffected ? "affected-module" : ""}
 		>
-			<div className={styles.container}>
-				<div className={styles.modeSummary}>
-					<span className={styles.label}>Operator mode</span>
-					<strong>{mode ? MODE_LABELS[mode] : VALVE_STATE.Unknown}</strong>
-					<span className={styles.legend}>Green: report · Orange: request</span>
+			<div className="flex min-h-0 min-w-0 flex-1 flex-col gap-[7px] overflow-y-auto text-[0.71rem]">
+				<div className="flex flex-wrap items-center gap-x-[9px] gap-y-1 border border-console-border bg-console-sidebar px-2 py-[6px]">
+					<span className="text-console-label text-console-text-muted">
+						Operator mode
+					</span>
+					<strong className="text-console-emphasis">
+						{mode ? MODE_LABELS[mode] : VALVE_STATE.Unknown}
+					</strong>
+					<span className="ml-auto text-console-label text-console-text-muted">
+						Green: report · Orange: request
+					</span>
 				</div>
 
-				<div className={styles.modeButtons} aria-label="Request stand mode">
+				<div
+					className="grid grid-cols-2 gap-[5px]"
+					aria-label="Request stand mode"
+				>
 					{Object.values(OPERATING_MODE).map((target) => {
 						const assessment = evaluateModeTransition(mode, target, valves);
 						const pending = activity.find(
@@ -177,7 +188,7 @@ export function ModeControlsModule({ controller, isAffected = false }: Props) {
 							<button
 								key={target}
 								type="button"
-								className={`${styles.stateButton} ${styles.modeButton} ${buttonOutline(reported, Boolean(pending), available)}`}
+								className={`min-w-0 min-h-[35px] flex flex-wrap items-center justify-between gap-x-[5px] gap-y-[2px] rounded-[4px] border-2 px-[7px] py-1 text-center cursor-pointer focus-visible:outline-2 focus-visible:outline-console-text-primary focus-visible:outline-offset-2 enabled:hover:bg-console-panel disabled:cursor-not-allowed ${buttonOutline(reported, Boolean(pending), available)}`}
 								disabled={disabled}
 								aria-pressed={reported}
 								title={
@@ -192,24 +203,28 @@ export function ModeControlsModule({ controller, isAffected = false }: Props) {
 								}
 							>
 								<span>{MODE_LABELS[target]}</span>
-								<small>{status}</small>
+								<small
+									className={`text-console-micro ${pending ? "text-console-accent" : reported ? "text-console-success" : available ? "text-console-text-secondary" : "text-console-text-muted"}`}
+								>
+									{status}
+								</small>
 							</button>
 						);
 					})}
 				</div>
 
-				<div className={styles.heading}>
-					<strong>Valve controls</strong>
-					<span className={styles.legend}>
+				<div className="flex flex-wrap items-baseline justify-between gap-x-[7px] gap-y-[2px]">
+					<strong className="text-[0.69rem]">Valve controls</strong>
+					<span className="text-console-label text-console-text-muted">
 						{permittedValves.length} available · report ≠ physical feedback
 					</span>
 				</div>
 				{permittedValves.length === 0 ? (
-					<p className={styles.empty}>
+					<p className="m-0 border border-console-border p-[7px] text-console-text-muted">
 						Manual valve controls unavailable in this reported mode.
 					</p>
 				) : (
-					<div className={styles.valveList}>
+					<div className="flex flex-col gap-1">
 						{permittedValves.map(({ id, label }) => {
 							const reported = valves?.[id] ?? VALVE_STATE.Unknown;
 							const pending = activity.find(
@@ -222,13 +237,22 @@ export function ModeControlsModule({ controller, isAffected = false }: Props) {
 									request.kind === COMMAND_KIND.Valve && request.valve === id,
 							);
 							return (
-								<div className={styles.valveRow} key={id}>
-									<div className={styles.valveInfo}>
-										<span className={styles.valveName}>
-											{label} <span className={styles.valveId}>{id}</span>
+								<div
+									className="grid grid-cols-[minmax(0,1fr)_minmax(100px,40%)] items-center gap-[6px] rounded border border-console-border px-[7px] py-[5px]"
+									key={id}
+								>
+									<div className="flex min-w-0 flex-col gap-[2px]">
+										<span className="font-semibold wrap-anywhere">
+											{label}{" "}
+											<span className="text-console-label font-normal text-console-text-muted">
+												{id}
+											</span>
 										</span>
-										<span className={styles.valveReport}>
-											Reported: <strong>{reported}</strong>
+										<span className="text-console-data text-console-text-muted">
+											Reported:{" "}
+											<strong className="text-console-text-primary">
+												{reported}
+											</strong>
 											{pending?.status === COMMAND_STATUS.Uncertain
 												? " · Outcome uncertain"
 												: pending
@@ -236,7 +260,7 @@ export function ModeControlsModule({ controller, isAffected = false }: Props) {
 													: ""}
 										</span>
 									</div>
-									<div className={styles.valveActions}>
+									<div className="grid grid-cols-2 gap-1">
 										{Object.values(VALVE_TARGET).map(
 											(target: ValveTarget_t) => {
 												const isPending = pending?.target === target;
@@ -250,7 +274,7 @@ export function ModeControlsModule({ controller, isAffected = false }: Props) {
 													<button
 														key={target}
 														type="button"
-														className={`${styles.stateButton} ${styles.valveButton} ${buttonOutline(isReported, isPending, true)}`}
+														className={`min-w-0 min-h-[29px] rounded-[4px] border-2 px-1 py-[3px] text-[0.67rem] text-center cursor-pointer focus-visible:outline-2 focus-visible:outline-console-text-primary focus-visible:outline-offset-2 enabled:hover:bg-console-panel disabled:cursor-not-allowed ${buttonOutline(isReported, isPending, true)}`}
 														disabled={Boolean(pending)}
 														aria-pressed={isReported}
 														aria-label={`${target === VALVE_TARGET.Open ? "Open" : "Close"} ${label}; ${status}`}
@@ -275,17 +299,19 @@ export function ModeControlsModule({ controller, isAffected = false }: Props) {
 
 				{mode === OPERATING_MODE.PressurizationFire && (
 					<form
-						className={styles.fireForm}
+						className="flex flex-col gap-[6px] border-t border-console-border pt-[7px]"
 						onSubmit={(event) => {
 							event.preventDefault();
 							submitRequest(() => controller.requestFire(timing));
 						}}
 					>
-						<div className={styles.heading}>
-							<strong>Fire timing</strong>
-							<span className={styles.legend}>All values in µs</span>
+						<div className="flex flex-wrap items-baseline justify-between gap-x-[7px] gap-y-[2px]">
+							<strong className="text-[0.69rem]">Fire timing</strong>
+							<span className="text-console-label text-console-text-muted">
+								All values in µs
+							</span>
 						</div>
-						<div className={styles.fireFields}>
+						<div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,125px),1fr))] gap-[5px]">
 							{(
 								[
 									["burn_time_micros", "Burn time"],
@@ -293,10 +319,14 @@ export function ModeControlsModule({ controller, isAffected = false }: Props) {
 									["propellants_offset_micros", "Propellant offset"],
 								] as const
 							).map(([key, label]) => (
-								<label key={key} className={styles.fireField}>
+								<label
+									key={key}
+									className="flex flex-col gap-[3px] text-console-data text-console-text-muted"
+								>
 									<span>{label} (µs)</span>
 									<input
 										type="text"
+										className="w-full min-w-0 rounded-[3px] border border-console-border bg-console-raised p-[6px] text-console-text-primary focus-visible:outline-2 focus-visible:outline-console-accent"
 										inputMode="numeric"
 										value={fireInputs[key]}
 										onChange={(event) =>
@@ -311,24 +341,27 @@ export function ModeControlsModule({ controller, isAffected = false }: Props) {
 							))}
 						</div>
 						{timingErrors.length > 0 && hasFireInput && (
-							<span className={styles.validation}>
+							<span className="text-console-data text-console-accent">
 								{timingErrors.join("; ")}
 							</span>
 						)}
 						<button
-							className={styles.fireButton}
+							className="self-start rounded border border-console-accent bg-console-raised px-3 py-[6px] text-console-text-primary cursor-pointer focus-visible:outline-2 focus-visible:outline-console-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:text-console-text-secondary"
 							type="submit"
 							disabled={timingErrors.length > 0 || pendingFire || pendingMode}
 							title="Send Fire timing command"
 						>
 							{pendingFire ? "Fire request pending" : "Fire"}
 						</button>
-						<span className={styles.fireNote}>
+						<span className="text-console-data text-console-text-muted">
 							Command acceptance does not confirm physical execution.
 						</span>
 					</form>
 				)}
-				<p className={styles.requestStatus} role="status">
+				<p
+					className="m-0 wrap-anywhere border-t border-console-border pt-[5px] text-console-detail text-console-text-muted"
+					role="status"
+				>
 					{feedback()}
 				</p>
 			</div>

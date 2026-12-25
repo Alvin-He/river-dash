@@ -15,7 +15,10 @@ import {
 	type ValveState_t,
 	VALVE_STATE,
 } from "../../controller";
-import styles from "./DemoStandModule.module.css";
+
+const controlClass =
+	"min-h-[27px] rounded border border-console-border bg-console-raised px-[7px] py-[3px] text-console-compact text-console-text-primary";
+const buttonClass = `${controlClass} cursor-pointer hover:border-console-accent`;
 
 interface Props {
 	controller: UIController;
@@ -112,27 +115,31 @@ export function DemoStandModule({
 			statusLabel="Simulation"
 			className={isAffected ? "affected-module" : ""}
 		>
-			<div className={styles.content}>
-				<p>
+			<div className="flex min-h-0 w-full flex-col gap-[9px] overflow-y-auto text-console-compact">
+				<p className="m-0 leading-[1.35] text-console-text-secondary">
 					Demo simulator. Requests, responses, and stand reports are separate;
 					this panel does not send commands to the stand.
 				</p>
-				<label className={styles.autoMode}>
+				<label className="flex cursor-pointer items-start gap-2 text-console-small leading-[1.4] text-console-text-muted">
 					<input
 						type="checkbox"
+						className="mt-[2px] flex-none accent-console-accent"
 						checked={autoProcessing}
 						onChange={(event) => changeAutoProcessing(event.target.checked)}
 					/>
 					Auto-process Demo commands and publish simulated reports
 				</label>
-				<p>
+				<p className="m-0 leading-[1.35] text-console-text-secondary">
 					{autoProcessing
 						? "Mode and valve buttons now update simulated reports automatically. Disable auto mode to test delays and rejections."
 						: "Manual mode: evaluate requests, then publish accepted reports to update the UI."}
 				</p>
 
-				<label htmlFor="demo-stand-mode">Reported mode</label>
+				<label className="text-console-text-muted" htmlFor="demo-stand-mode">
+					Reported mode
+				</label>
 				<select
+					className={controlClass}
 					id="demo-stand-mode"
 					value={mode ?? ""}
 					onChange={(event) =>
@@ -150,16 +157,24 @@ export function DemoStandModule({
 				</select>
 				<button
 					type="button"
+					className={buttonClass}
 					onClick={() => simulator.reportMode(OPERATING_MODE.Safe)}
 				>
 					Simulate stand entering SAFE
 				</button>
-				<button type="button" onClick={() => simulator.clearReportedMode()}>
+				<button
+					type="button"
+					className={buttonClass}
+					onClick={() => simulator.clearReportedMode()}
+				>
 					Clear mode report
 				</button>
 
-				<label htmlFor="mock-valve">Valve report</label>
+				<label className="text-console-text-muted" htmlFor="mock-valve">
+					Valve report
+				</label>
 				<select
+					className={controlClass}
 					id="mock-valve"
 					value={valve}
 					onChange={(event) => setValve(event.target.value as ValveId_t)}
@@ -171,6 +186,7 @@ export function DemoStandModule({
 					))}
 				</select>
 				<select
+					className={controlClass}
 					aria-label="Valve state to report"
 					value={state}
 					onChange={(event) => setState(event.target.value as ValveState_t)}
@@ -183,30 +199,44 @@ export function DemoStandModule({
 				</select>
 				<button
 					type="button"
+					className={buttonClass}
 					onClick={() => simulator.reportValve(valve, state)}
 				>
 					Publish valve report
 				</button>
-				<button type="button" onClick={() => simulator.clearValveReports()}>
+				<button
+					type="button"
+					className={buttonClass}
+					onClick={() => simulator.clearValveReports()}
+				>
 					Clear valve reports
 				</button>
 
 				{autoProcessing ? (
-					<p role="status">
+					<p
+						className="m-0 leading-[1.35] text-console-text-secondary"
+						role="status"
+					>
 						Demo processing: {pending.length} queued,{" "}
 						{acceptedModes.length + acceptedValves.length} awaiting separate
 						reports.
 					</p>
 				) : (
 					<>
-						<label>Queued Demo commands ({pending.length})</label>
-						<p role="status">
+						<label className="text-console-text-muted">
+							Queued Demo commands ({pending.length})
+						</label>
+						<p
+							className="m-0 leading-[1.35] text-console-text-secondary"
+							role="status"
+						>
 							{pending.length > 0
 								? pending.map(describeRequest).join(" · ")
 								: "No pending requests"}
 						</p>
 						<button
 							type="button"
+							className={buttonClass}
 							disabled={pending.length === 0}
 							onClick={() => respond(true)}
 						>
@@ -214,15 +244,16 @@ export function DemoStandModule({
 						</button>
 						<button
 							type="button"
+							className={buttonClass}
 							disabled={pending.length === 0}
 							onClick={() => respond(false)}
 						>
 							Reject next request (Demo)
 						</button>
-						<label>
+						<label className="text-console-text-muted">
 							Accepted modes awaiting reports ({acceptedModes.length})
 						</label>
-						<p>
+						<p className="m-0 leading-[1.35] text-console-text-secondary">
 							{acceptedModes.length > 0
 								? acceptedModes
 										.map(({ id, mode: target }) => `${id}: ${target}`)
@@ -231,15 +262,16 @@ export function DemoStandModule({
 						</p>
 						<button
 							type="button"
+							className={buttonClass}
 							disabled={acceptedModes.length === 0}
 							onClick={reportAcceptedMode}
 						>
 							Publish accepted mode report (Demo)
 						</button>
-						<label>
+						<label className="text-console-text-muted">
 							Accepted valves awaiting reports ({acceptedValves.length})
 						</label>
-						<p>
+						<p className="m-0 leading-[1.35] text-console-text-secondary">
 							{acceptedValves.length > 0
 								? acceptedValves
 										.map(
@@ -251,6 +283,7 @@ export function DemoStandModule({
 						</p>
 						<button
 							type="button"
+							className={buttonClass}
 							disabled={acceptedValves.length === 0}
 							onClick={reportAcceptedValve}
 						>
@@ -258,7 +291,14 @@ export function DemoStandModule({
 						</button>
 					</>
 				)}
-				{feedback && <p role="status">{feedback}</p>}
+				{feedback && (
+					<p
+						className="m-0 leading-[1.35] text-console-text-secondary"
+						role="status"
+					>
+						{feedback}
+					</p>
+				)}
 			</div>
 		</ModuleFrame>
 	);

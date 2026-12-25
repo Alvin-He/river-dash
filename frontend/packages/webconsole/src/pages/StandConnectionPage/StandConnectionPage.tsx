@@ -5,8 +5,6 @@ import {
 } from "../../protocol/nileTopics";
 import { requestStandConnection } from "../../data/connections/standConnectionRequests";
 import { EntryScreen } from "../EntryScreen/EntryScreen";
-import entryStyles from "../EntryScreen/EntryScreen.module.css";
-import styles from "./StandConnectionPage.module.css";
 
 const STREAM_ADDRESS_STORAGE_KEY = "riverdash:stand-stream-address";
 const COMMAND_ADDRESS_STORAGE_KEY = "riverdash:stand-command-address";
@@ -72,6 +70,12 @@ function EndpointControl({
 	const [submitted, setSubmitted] = useState<string>();
 	const [submitting, setSubmitting] = useState(false);
 	const displayedValue = edited ? value : address || value;
+	const connectionClass =
+		connected === undefined
+			? "text-console-text-muted"
+			: connected
+				? "text-console-success"
+				: "text-console-caution";
 
 	/** Update value. */
 	function updateValue(next: string) {
@@ -105,27 +109,35 @@ function EndpointControl({
 	}
 
 	return (
-		<section className={styles.endpoint} aria-label={`${label} connection`}>
-			<div className={styles.endpointHeading}>
-				<h2>{label}</h2>
+		<section
+			className="min-w-0 rounded-md border border-console-border bg-console-canvas p-[13px]"
+			aria-label={`${label} connection`}
+		>
+			<div className="mb-2.5 flex items-center justify-between gap-3">
+				<h2 className="m-0 text-console-heading font-[650] text-console-text-primary">
+					{label}
+				</h2>
 				<p
-					className={styles.connection}
+					className={`m-0 inline-flex items-center gap-[6px] text-console-caption ${connectionClass}`}
 					title="Last backend connection report; not confirmation of the entered address"
 					data-connected={
 						connected === undefined ? "unknown" : String(connected)
 					}
 				>
-					<span className={styles.dot} aria-hidden="true" />
+					<span
+						className="size-[7px] rounded-full bg-current"
+						aria-hidden="true"
+					/>
 					<span>Last report:</span> <span>{connectionLabel(connected)}</span>
 				</p>
 			</div>
-			<p className={styles.report}>
+			<p className="my-[6px] mb-2 wrap-anywhere text-console-caption text-console-text-secondary">
 				Reported address: {address || "Not reported"}
 			</p>
-			<div className={styles.addressRow}>
+			<div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
 				<input
 					id={`${topic}-address`}
-					className={styles.address}
+					className="box-border h-11 w-full min-w-0 rounded-[5px] border border-console-border bg-console-panel px-[11px] py-2.5 text-console-body text-console-text-primary focus-visible:outline-2 focus-visible:outline-console-accent focus-visible:outline-offset-2"
 					aria-label={`${label} address`}
 					value={displayedValue}
 					onChange={(event) => updateValue(event.currentTarget.value)}
@@ -135,7 +147,7 @@ function EndpointControl({
 				/>
 				<button
 					type="button"
-					className={styles.connectButton}
+					className="h-11 min-w-[88px] rounded-[5px] border border-transparent bg-console-accent px-3 text-console-body font-bold text-console-canvas cursor-pointer hover:brightness-110 focus-visible:outline-2 focus-visible:outline-console-text-primary focus-visible:outline-offset-3 disabled:cursor-default disabled:opacity-55"
 					disabled={submitting}
 					onClick={() => void connect()}
 				>
@@ -143,13 +155,19 @@ function EndpointControl({
 				</button>
 			</div>
 			{submitted && (
-				<p className={styles.report} role="status">
+				<p
+					className="my-[6px] mb-2 wrap-anywhere text-console-caption text-console-text-secondary"
+					role="status"
+				>
 					Address submitted. Connection status is reported separately by the
 					backend.
 				</p>
 			)}
 			{error && (
-				<p className={styles.error} role="alert">
+				<p
+					className="mt-2 text-console-caption text-console-error"
+					role="alert"
+				>
 					{error}
 				</p>
 			)}
@@ -173,7 +191,7 @@ export function StandConnectionPage({
 			footer="NILE Console · Local operator access"
 		>
 			<div
-				className={styles.endpoints}
+				className="mb-[18px] grid gap-3"
 				aria-label="Stand connections"
 				aria-live="polite"
 			>
@@ -192,19 +210,23 @@ export function StandConnectionPage({
 					connected={status.commandConnected}
 				/>
 			</div>
-			<p className={styles.hint}>
+			<p className="mb-[18px] text-console-body leading-[1.5] text-console-text-secondary">
 				The indicators show the last backend reports, not confirmation of an
 				edited or submitted address. You can open the live dashboard while
 				either connection is unknown or disconnected.
 			</p>
 			<button
 				type="button"
-				className={entryStyles.submit}
+				className="mt-[6px] flex h-[45px] w-full items-center justify-center gap-[11px] rounded-[5px] border border-transparent bg-console-accent text-console-heading font-bold text-console-canvas cursor-pointer transition-[filter] duration-[120ms] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-console-text-primary focus-visible:outline-offset-3"
 				onClick={onOpenDashboard}
 			>
 				Open live dashboard <span aria-hidden="true">→</span>
 			</button>
-			<button type="button" className={styles.demo} onClick={onOpenDemo}>
+			<button
+				type="button"
+				className="mt-2.5 min-h-11 w-full rounded-[5px] border border-console-border bg-transparent text-console-heading font-semibold text-console-text-primary cursor-pointer hover:bg-console-raised focus-visible:outline-2 focus-visible:outline-console-accent focus-visible:outline-offset-3"
+				onClick={onOpenDemo}
+			>
 				Open demo mode
 			</button>
 		</EntryScreen>

@@ -11,7 +11,7 @@ physical actuation. Frontend transition rules are policy for the console, not
 stand-side interlocks. SAFE must not be interpreted as closing every valve.
 Viewers receive a read-only placeholder in the dashboard renderer.
 
-`ModeControlsModule.module.css` owns the panel's responsive controls and
-status styles. See [`CONTROL_PANELS.md`](../CONTROL_PANELS.md) for behavior
+The panel's controls and status styles use Tailwind utilities. See
+[`CONTROL_PANELS.md`](../CONTROL_PANELS.md) for behavior
 and [`../../controller/README.md`](../../controller/README.md) for request,
 report, and provider details.

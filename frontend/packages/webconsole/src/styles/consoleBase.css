@@ -1,17 +1,17 @@
 @import "./tokens.css";
 
-/* Global console defaults override the starter styles in index.css. */
+/* Root sizing and global defaults shared by the connection and dashboard UI. */
 #root {
 	width: 100%;
 	min-height: 100dvh;
+	display: flex;
+	flex-direction: column;
 }
 
 /* Let entry screens fill the viewport without changing dashboard geometry. */
 #root:has(.entry-screen) {
 	width: 100%;
-	max-width: none;
 	min-height: 100svh;
-	height: auto;
 	margin: 0;
 	border: 0;
 	display: block;
@@ -26,9 +26,5 @@ body {
 	margin: 0;
 	background: var(--color-canvas);
 	color: var(--color-text-primary);
-	font-family: Inter, Arial, sans-serif;
-}
-
-button {
-	font: inherit;
+	font-family: var(--font-sans-console);
 }

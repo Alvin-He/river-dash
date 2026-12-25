@@ -7,7 +7,12 @@ import {
 	MIN_WINDOW_SECONDS,
 } from "./graphSettings";
 import type { GraphSettings } from "./graphSettings";
-import styles from "./TimeSeriesGraphModule.module.css";
+
+const settingsButtonClass =
+	"rounded-[3px] border border-console-border bg-console-raised px-[6px] py-[3px] font-console text-console-control text-console-text-primary cursor-pointer hover:border-console-text-secondary focus-visible:outline-2 focus-visible:outline-console-accent focus-visible:outline-offset-[-2px] disabled:cursor-not-allowed disabled:text-console-text-muted";
+const settingsGroupClass =
+	"m-0 mb-2.5 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-[7px] border border-console-border p-2";
+const buttonRowClass = "flex flex-wrap gap-[5px]";
 
 interface NumberSettingProps {
 	value: number | null;
@@ -43,6 +48,7 @@ function NumberSetting({
 
 	return (
 		<input
+			className="w-full min-w-0 rounded-[3px] border border-console-border bg-console-sidebar p-[5px] text-console-text-primary focus-visible:outline-2 focus-visible:outline-console-accent focus-visible:outline-offset-[-2px]"
 			type="number"
 			min={min}
 			max={max}
@@ -111,22 +117,25 @@ export function GraphSettingsPanel({
 	return (
 		<aside
 			id={settingsId}
-			className={styles.settingsPanel}
+			className="fixed top-1/2 left-1/2 z-[1000] max-h-[min(80vh,720px)] w-[min(480px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-[5px] border border-console-text-muted bg-console-panel p-[10px] text-console-panel-copy text-console-text-primary shadow-console-dialog"
 			aria-label="Graph settings"
 		>
-			<div className={styles.settingsHeading}>
-				<strong>Graph settings</strong>
+			<div className="mb-2 flex items-center justify-between">
+				<strong className="text-console-panel-heading">Graph settings</strong>
 				<button
 					type="button"
+					className={settingsButtonClass}
 					onClick={onClose}
 					aria-label="Close graph settings"
 				>
 					×
 				</button>
 			</div>
-			<fieldset className={styles.settingsGroup}>
-				<legend>X-axis & time</legend>
-				<label>
+			<fieldset className={settingsGroupClass}>
+				<legend className="font-semibold text-console-text-secondary">
+					X-axis & time
+				</legend>
+				<label className="grid min-w-0 gap-1">
 					Time window (seconds)
 					<NumberSetting
 						key={`window-${settings.windowSeconds}`}
@@ -138,7 +147,7 @@ export function GraphSettingsPanel({
 						}}
 					/>
 				</label>
-				<label>
+				<label className="grid min-w-0 gap-1">
 					End offset (seconds before newest)
 					<NumberSetting
 						key={`offset-${settings.endOffsetSeconds}`}
@@ -150,7 +159,7 @@ export function GraphSettingsPanel({
 						}}
 					/>
 				</label>
-				<label>
+				<label className="grid min-w-0 gap-1">
 					X tick interval (seconds, blank = auto)
 					<NumberSetting
 						key={`ticks-${settings.tickSeconds ?? "auto"}`}
@@ -161,80 +170,123 @@ export function GraphSettingsPanel({
 						onCommit={onTickChange}
 					/>
 				</label>
-				<div className={styles.buttonRow}>
+				<div className={buttonRowClass}>
 					<button
 						type="button"
+						className={settingsButtonClass}
 						disabled={frozenLatest === null && latestSampleTime === undefined}
 						onClick={onTogglePause}
 					>
 						{frozenLatest === null ? "Pause X-axis" : "Resume live X-axis"}
 					</button>
-					<button type="button" onClick={() => onPanX(0.5)}>
+					<button
+						className={settingsButtonClass}
+						type="button"
+						onClick={() => onPanX(0.5)}
+					>
 						Earlier
 					</button>
-					<button type="button" onClick={() => onPanX(-0.5)}>
+					<button
+						className={settingsButtonClass}
+						type="button"
+						onClick={() => onPanX(-0.5)}
+					>
 						Later
 					</button>
 				</div>
 			</fieldset>
-			<fieldset className={styles.settingsGroup}>
-				<legend>Y-axis & vertical scroll</legend>
-				<div className={styles.buttonRow}>
-					<button type="button" onClick={() => onPanY(0.2)}>
+			<fieldset className={settingsGroupClass}>
+				<legend className="font-semibold text-console-text-secondary">
+					Y-axis & vertical scroll
+				</legend>
+				<div className={buttonRowClass}>
+					<button
+						className={settingsButtonClass}
+						type="button"
+						onClick={() => onPanY(0.2)}
+					>
 						Pan up
 					</button>
-					<button type="button" onClick={() => onPanY(-0.2)}>
+					<button
+						className={settingsButtonClass}
+						type="button"
+						onClick={() => onPanY(-0.2)}
+					>
 						Pan down
 					</button>
-					<button type="button" onClick={() => onZoomY(0.8)}>
+					<button
+						className={settingsButtonClass}
+						type="button"
+						onClick={() => onZoomY(0.8)}
+					>
 						Zoom in
 					</button>
-					<button type="button" onClick={() => onZoomY(1.25)}>
+					<button
+						className={settingsButtonClass}
+						type="button"
+						onClick={() => onZoomY(1.25)}
+					>
 						Zoom out
 					</button>
 				</div>
 				<form
-					className={styles.yForm}
+					className="grid grid-cols-2 gap-[6px]"
 					onSubmit={(event) => {
 						event.preventDefault();
 						onApplyYLimits();
 					}}
 				>
-					<label>
+					<label className="grid min-w-0 gap-1">
 						Y minimum
 						<input
+							className="w-full min-w-0 rounded-[3px] border border-console-border bg-console-sidebar p-[5px] text-console-text-primary focus-visible:outline-2 focus-visible:outline-console-accent focus-visible:outline-offset-[-2px]"
 							type="number"
 							step="any"
 							value={yMinimumDraft}
 							onChange={(event) => onYMinimumDraftChange(event.target.value)}
 						/>
 					</label>
-					<label>
+					<label className="grid min-w-0 gap-1">
 						Y maximum
 						<input
+							className="w-full min-w-0 rounded-[3px] border border-console-border bg-console-sidebar p-[5px] text-console-text-primary focus-visible:outline-2 focus-visible:outline-console-accent focus-visible:outline-offset-[-2px]"
 							type="number"
 							step="any"
 							value={yMaximumDraft}
 							onChange={(event) => onYMaximumDraftChange(event.target.value)}
 						/>
 					</label>
-					<button type="submit">Apply limits</button>
+					<button className={`col-span-2 ${settingsButtonClass}`} type="submit">
+						Apply limits
+					</button>
 				</form>
 				{axisError && (
-					<p className={styles.error} role="alert">
+					<p className="m-0 text-console-error" role="alert">
 						{axisError}
 					</p>
 				)}
-				<button type="button" onClick={onUseCurrentYLimits}>
+				<button
+					className={settingsButtonClass}
+					type="button"
+					onClick={onUseCurrentYLimits}
+				>
 					Use current Y limits
 				</button>
-				<button type="button" onClick={onAutoFitY}>
+				<button
+					className={settingsButtonClass}
+					type="button"
+					onClick={onAutoFitY}
+				>
 					Auto-fit Y (include zero)
 				</button>
 			</fieldset>
 			{children}
-			<div className={styles.settingsFooter}>
-				<button type="button" onClick={onResetView}>
+			<div className="flex items-center justify-between gap-2 text-console-data text-console-text-muted">
+				<button
+					className={settingsButtonClass}
+					type="button"
+					onClick={onResetView}
+				>
 					Reset view
 				</button>
 			</div>

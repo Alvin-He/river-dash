@@ -32,11 +32,8 @@ import {
 } from "../../modules/time-series-graph/graphSettings";
 import type { TelemetrySettings } from "../../modules/telemetry/telemetrySettings";
 import type { GdtTopicBinding as GdtTopicBindingConfig } from "../../data/gdt/gdtBinding";
-import {
-	DASHBOARD_ORIGIN
-} from "../../contracts/dashboardProvider";
+import { DASHBOARD_ORIGIN } from "../../contracts/dashboardProvider";
 import { ModuleContent } from "./ModuleContent";
-import styles from "./DashboardCanvas.module.css";
 import type { StandProvider } from "../../controller/standProvider";
 
 export type { ManagedModule } from "../../layout/dashboardLayout";
@@ -69,13 +66,7 @@ export const DashboardCanvas = forwardRef<
 	DashboardCanvasHandle,
 	DashboardCanvasProps
 >(function DashboardCanvas(
-	{
-		isLocked,
-		resetSequence,
-		onModulesChange,
-		onRenderObserver,
-		provider,
-	},
+	{ isLocked, resetSequence, onModulesChange, onRenderObserver, provider },
 	ref,
 ) {
 	useEffect(() => {
@@ -272,10 +263,13 @@ export const DashboardCanvas = forwardRef<
 	return (
 		<section
 			ref={canvasRef}
-			className={styles.canvas}
+			className="w-full min-h-0 flex-1 overflow-auto overscroll-contain bg-console-canvas p-dashboard"
 			aria-label="Movable dashboard modules"
 		>
-			<div className={styles.surface} style={{ height: bounds.height }}>
+			<div
+				className="relative w-full min-w-[420px]"
+				style={{ height: bounds.height }}
+			>
 				{instances.map(({ id, kind, label }) => (
 					<FloatingModule
 						key={id}
@@ -314,7 +308,7 @@ export const DashboardCanvas = forwardRef<
 					</FloatingModule>
 				))}
 				{instances.length === 0 && (
-					<p className={styles.empty}>
+					<p className="p-4 text-[0.85rem] text-console-text-secondary">
 						No modules. Open the console menu to add modules or restore a
 						layout.
 					</p>

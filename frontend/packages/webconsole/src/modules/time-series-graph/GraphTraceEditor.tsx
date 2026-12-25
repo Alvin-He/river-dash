@@ -9,12 +9,17 @@ import {
 	MAX_SAVED_CHANNELS,
 } from "./graphSettings";
 import type { ChannelDisplaySettings, GraphSettings } from "./graphSettings";
-import styles from "./TimeSeriesGraphModule.module.css";
 import {
 	GRAPH_LINE_STYLE,
 	type GraphLineStyle_t,
 	type GraphSeries,
 } from "./types";
+
+const settingsGroupClass =
+	"m-0 mb-2.5 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-[7px] border border-console-border p-2";
+const buttonRowClass = "flex flex-wrap gap-[5px]";
+const settingsButtonClass =
+	"rounded-[3px] border border-console-border bg-console-raised px-[6px] py-[3px] font-console text-console-control text-console-text-primary cursor-pointer hover:border-console-text-secondary focus-visible:outline-2 focus-visible:outline-console-accent focus-visible:outline-offset-[-2px] disabled:cursor-not-allowed disabled:text-console-text-muted";
 
 const LINE_STYLES: { label: string; value: GraphLineStyle_t }[] = [
 	{ label: "Solid", value: GRAPH_LINE_STYLE.Solid },
@@ -59,29 +64,44 @@ export function GraphTraceEditor({
 	onRemoveLine,
 }: GraphTraceEditorProps) {
 	return (
-		<fieldset className={styles.settingsGroup}>
-			<legend>Measurements & traces</legend>
-			<div className={styles.buttonRow}>
+		<fieldset className={settingsGroupClass}>
+			<legend className="font-semibold text-console-text-secondary">
+				Measurements & traces
+			</legend>
+			<div className={buttonRowClass}>
 				<button
 					type="button"
+					className={settingsButtonClass}
 					onClick={onAddLine}
 					disabled={settings.gdtLines.length >= MAX_SAVED_CHANNELS}
 				>
 					Add GDT topic
 				</button>
 			</div>
-			<div className={styles.buttonRow}>
-				<button type="button" onClick={onShowAll}>
+			<div className={buttonRowClass}>
+				<button
+					className={settingsButtonClass}
+					type="button"
+					onClick={onShowAll}
+				>
 					Show all
 				</button>
-				<button type="button" onClick={onHideAll}>
+				<button
+					className={settingsButtonClass}
+					type="button"
+					onClick={onHideAll}
+				>
 					Hide all
 				</button>
-				<button type="button" onClick={onRestoreDefaults}>
+				<button
+					className={settingsButtonClass}
+					type="button"
+					onClick={onRestoreDefaults}
+				>
 					Restore trace defaults
 				</button>
 			</div>
-			<div className={styles.measurements}>
+			<div className="grid gap-[6px]">
 				{settings.gdtLines.map((line, lineIndex) => {
 					const channel = `gdt-line:${line.id}`;
 					const boundSeries = series.find((entry) => entry.channel === channel);
@@ -99,10 +119,10 @@ export function GraphTraceEditor({
 					return (
 						<div
 							key={line.id}
-							className={`${styles.measurementRow} ${styles.gdtMeasurementRow}`}
+							className="grid grid-cols-[18px_minmax(0,1fr)_50px_82px_26px] items-center gap-[6px] border-b border-console-border pb-[6px]"
 						>
 							<label
-								className={styles.channelToggle}
+								className="flex min-w-0 items-center gap-[5px] overflow-hidden whitespace-nowrap"
 								title={boundSeries?.displayName ?? "Choose a GDT field"}
 							>
 								<input
@@ -118,17 +138,18 @@ export function GraphTraceEditor({
 									}
 								/>
 							</label>
-							<div className={styles.gdtTopicCell}>
+							<div className="grid min-w-0 gap-[3px] [&>button]:w-full [&>button]:min-w-0 [&>button]:px-[5px] [&>button]:py-[3px] [&>button]:text-console-data">
 								<GdtTopicSelector
 									table={table}
 									binding={line.binding}
 									setBinding={(binding) => onSetLineBinding(line.id, binding)}
 								/>
 							</div>
-							<label className={styles.inlineField}>
+							<label className="text-console-summary text-console-text-secondary">
 								Color
 								<input
 									type="color"
+									className="h-[23px] w-[42px] cursor-pointer border border-console-border bg-transparent p-0"
 									value={style.color}
 									title={`Color for ${boundSeries?.displayName ?? "GDT field"}`}
 									onChange={(event) =>
@@ -138,9 +159,10 @@ export function GraphTraceEditor({
 									}
 								/>
 							</label>
-							<label className={styles.inlineField}>
+							<label className="text-console-summary text-console-text-secondary">
 								Line
 								<select
+									className="w-full min-w-0 rounded-[3px] border border-console-border bg-console-sidebar p-[5px] text-console-text-primary focus-visible:outline-2 focus-visible:outline-console-accent focus-visible:outline-offset-[-2px]"
 									value={style.lineStyle}
 									onChange={(event) =>
 										onSetChannel(current, lineIndex, {
@@ -157,6 +179,7 @@ export function GraphTraceEditor({
 							</label>
 							<button
 								type="button"
+								className={`${settingsButtonClass} px-1`}
 								aria-label={`Remove ${boundSeries?.displayName ?? "GDT line"}`}
 								onClick={() => onRemoveLine(line.id)}
 							>

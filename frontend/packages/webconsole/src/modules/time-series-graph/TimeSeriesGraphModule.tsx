@@ -38,7 +38,6 @@ import {
 	writeGraphSettings,
 } from "./graphSettings";
 import type { GraphSettings, ChannelDisplaySettings } from "./graphSettings";
-import styles from "./TimeSeriesGraphModule.module.css";
 import type { GraphSeries } from "./types";
 import { TELEMETRY_GDT_FIELD_MIME } from "../telemetry/channelDrag";
 import { GDT_VALUE_STATUS } from "../../config/gdtEnums";
@@ -50,6 +49,9 @@ import {
 import { useGdtGraphLines } from "./useGdtGraphLines";
 import type { StandProvider } from "../../controller/standProvider";
 
+const graphControlButtonClass =
+	"min-h-[23px] rounded-[3px] border border-console-border bg-console-raised px-[6px] py-[3px] font-console text-console-control leading-none text-console-text-primary cursor-pointer hover:border-console-text-secondary focus-visible:outline-2 focus-visible:outline-console-accent focus-visible:outline-offset-[-2px]";
+
 /** Creates a graph line ID using the browser UUID API when available. */
 function createGraphLineId(): string {
 	return typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -58,7 +60,7 @@ function createGraphLineId(): string {
 }
 
 interface TimeSeriesGraphModuleProps {
-	provider: StandProvider
+	provider: StandProvider;
 	isAffected?: boolean;
 	storageKey?: string;
 	title?: string;
@@ -105,23 +107,30 @@ function GraphChartArea({
 }: GraphChartAreaProps) {
 	return (
 		<>
-			<div className={styles.toolbar}>
+			<div className="mb-[6px] flex flex-wrap items-center justify-between gap-x-[7px] gap-y-1 font-console-mono text-console-micro tracking-[0.02em] text-console-text-muted">
 				<span>
 					{windowSeconds}s · {frozenLatest === null ? "FOLLOW" : "PAUSED"}
 				</span>
 				{unavailableLines > 0 && (
-					<span title="Historical points remain visible when readings are unavailable">
+					<span
+						className="text-console-caution"
+						title="Historical points remain visible when readings are unavailable"
+					>
 						{unavailableLines} unavailable
 					</span>
 				)}
 				{mixedUnits && (
-					<span title="Selected channels have different units and share a single Y-axis">
+					<span
+						className="text-console-caution"
+						title="Selected channels have different units and share a single Y-axis"
+					>
 						MIXED UNITS
 					</span>
 				)}
-				<div className={styles.graphActions}>
+				<div className="ml-auto flex items-center gap-[2px]">
 					<button
 						type="button"
+						className={graphControlButtonClass}
 						title="Pan back in time"
 						aria-label="Pan time left"
 						onClick={() => onPanX(0.25)}
@@ -130,6 +139,7 @@ function GraphChartArea({
 					</button>
 					<button
 						type="button"
+						className={graphControlButtonClass}
 						title="Pan toward latest time"
 						aria-label="Pan time right"
 						onClick={() => onPanX(-0.25)}
@@ -138,6 +148,7 @@ function GraphChartArea({
 					</button>
 					<button
 						type="button"
+						className={graphControlButtonClass}
 						title="Zoom into time"
 						aria-label="Zoom time in"
 						onClick={() => onZoomX(0.8)}
@@ -146,6 +157,7 @@ function GraphChartArea({
 					</button>
 					<button
 						type="button"
+						className={graphControlButtonClass}
 						title="Zoom out of time"
 						aria-label="Zoom time out"
 						onClick={() => onZoomX(1.25)}
@@ -154,7 +166,7 @@ function GraphChartArea({
 					</button>
 				</div>
 			</div>
-			<div className={styles.plots}>
+			<div className="flex min-h-0 flex-1">
 				<GraphPlot
 					series={series}
 					scale={scale}
@@ -243,8 +255,7 @@ export const TimeSeriesGraphModule = forwardRef<
 			GDT_VALUE_STATUS.Ready,
 	).length;
 	const acceptsDraggedGdtBinding =
-		!!draggedGdtBinding &&
-		settings.gdtLines.length < MAX_SAVED_CHANNELS;
+		!!draggedGdtBinding && settings.gdtLines.length < MAX_SAVED_CHANNELS;
 	const showDropGlow = dragHover && acceptsDraggedGdtBinding;
 
 	const visiblePoints = useMemo(
@@ -495,7 +506,7 @@ export const TimeSeriesGraphModule = forwardRef<
 		<>
 			<button
 				type="button"
-				className={styles.settingsTrigger}
+				className={graphControlButtonClass}
 				aria-expanded={settingsOpen}
 				aria-controls={settingsId}
 				onClick={openSettings}
@@ -507,7 +518,7 @@ export const TimeSeriesGraphModule = forwardRef<
 
 	return (
 		<div
-			className={`${styles.dropTarget} ${showDropGlow ? styles.dropTargetActive : ""}`}
+			className={`relative h-full min-h-0 w-full ${showDropGlow ? "rounded-[5px] outline-2 outline-console-accent outline-offset-[-2px] shadow-[0_0_0_2px_var(--color-accent-glow),0_0_22px_var(--color-accent-glow)]" : ""}`}
 			onDragEnter={(event) => {
 				if (
 					acceptsDraggedGdtBinding &&
@@ -578,7 +589,7 @@ export const TimeSeriesGraphModule = forwardRef<
 				actions={toolbarActions}
 				className={isAffected ? "affected-module" : ""}
 			>
-				<div className={styles.graphModule}>
+				<div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
 					<GraphChartArea
 						windowSeconds={settings.windowSeconds}
 						frozenLatest={frozenLatest}
@@ -669,7 +680,10 @@ export const TimeSeriesGraphModule = forwardRef<
 				</div>
 			</ModuleFrame>
 			{showDropGlow && (
-				<span className={styles.dropBadge} aria-hidden="true">
+				<span
+					className="absolute top-[35px] right-[10px] z-[5] max-w-[calc(100%_-_20px)] overflow-hidden text-ellipsis whitespace-nowrap rounded-[3px] border border-console-accent bg-console-panel px-[9px] py-[5px] font-console-mono text-console-compact text-console-text-primary pointer-events-none"
+					aria-hidden="true"
+				>
 					Drop to add GDT field
 				</span>
 			)}

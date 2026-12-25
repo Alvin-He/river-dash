@@ -10,6 +10,7 @@
 	isolation: isolate;
 	overflow: hidden;
 	background: var(--color-canvas);
+	text-align: center;
 }
 
 /* Keep the console and module surface tied to the real fullscreen viewport. */
@@ -27,4 +28,5 @@
 	background: var(--color-canvas);
 	color: var(--color-text-secondary);
 	font-size: 14px;
+	text-align: center;
 }

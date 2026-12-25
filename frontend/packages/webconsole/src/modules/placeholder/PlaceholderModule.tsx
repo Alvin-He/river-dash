@@ -1,5 +1,4 @@
 import { ModuleFrame } from "../../components/ModuleFrame";
-import styles from "./PlaceholderModule.module.css";
 
 interface PlaceholderModuleProps {
 	title: string;
@@ -15,7 +14,7 @@ export function PlaceholderModule({
 }: PlaceholderModuleProps) {
 	return (
 		<ModuleFrame title={title} className={isAffected ? "affected-module" : ""}>
-			<div className={styles.placeholder}>
+			<div className="grid h-full place-content-center gap-[6px] text-center text-console-small">
 				{message ?? "Placeholder module"}
 			</div>
 		</ModuleFrame>

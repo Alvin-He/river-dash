@@ -26,7 +26,8 @@ unhelpful scale. The module is a visualization, not an alarm or control loop.
 - `useGdtGraphLines.ts` subscribes directly to resolved numeric topics and
   manages bounded graph samples; `types.ts` defines graph-specific types.
 - `index.ts` exposes the module API.
-- `TimeSeriesGraphModule.module.css` styles the plot and settings panel.
+- `GraphPlot.module.css` retains the dense SVG plot, axis, and trace geometry;
+  graph controls and settings use Tailwind utilities.
 - `*.test.ts` covers graph math, settings, drag/drop, and graph history.
 
 See [Graph controls](../../../../../../docs/GRAPH_CONTROLS.md) for operator

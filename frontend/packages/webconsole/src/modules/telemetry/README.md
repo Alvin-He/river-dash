@@ -21,7 +21,7 @@ handles are resolved at runtime from the selected provider table.
 - `formatReceiptAge.ts` formats age from the browser-observed update time.
 - `channelDrag.ts` defines the drag payload consumed by the graph module.
 - `types.ts` and `index.ts` expose module types and exports.
-- `TelemetryModule.module.css` owns table and Channels-panel styling.
+- `TelemetryModule.tsx` uses Tailwind utilities for the table and Channels panel.
 
 See the operator-oriented [telemetry controls guide](../../../../../../docs/TELEMETRY_CHANNELS.md)
 and [GDT lifecycle guide](../../../../../../docs/DATA_SOURCES.md).
