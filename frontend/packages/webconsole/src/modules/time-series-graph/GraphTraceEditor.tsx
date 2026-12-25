@@ -1,4 +1,4 @@
-import { GdtTopicBinding } from "../../components/GdtTopicBinding/GdtTopicBinding";
+import { GdtTopicSelector } from "../../components/GdtTopicSelector/GdtTopicSelector";
 import type { GlobalDataTable } from "@river-dash/global-data-source";
 import type { Transport } from "@river-dash/global-data-source/network_stream";
 import type { GdtTopicBinding as GdtTopicBindingConfig } from "../../data/gdt/gdtBinding";
@@ -119,11 +119,11 @@ export function GraphTraceEditor({
 								/>
 							</label>
 							<div className={styles.gdtTopicCell}>
-							<GdtTopicBinding
-								table={table}
-								binding={line.binding}
-								setBinding={(binding) => onSetLineBinding(line.id, binding)}
-							/>
+								<GdtTopicSelector
+									table={table}
+									binding={line.binding}
+									setBinding={(binding) => onSetLineBinding(line.id, binding)}
+								/>
 							</div>
 							<label className={styles.inlineField}>
 								Color

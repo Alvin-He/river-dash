@@ -9,7 +9,6 @@ export function resolveBoundTopic(
 	table: GlobalDataTable<Transport>,
 	binding: GdtTopicBinding,
 ): Topic | undefined {
-	if (binding.topic) return binding.topic;
 	const alias = Alias.from_uri(binding.topic_alias);
 	if (alias.isErr()) return undefined;
 	const resolved = table.resolve_alias(alias.value);

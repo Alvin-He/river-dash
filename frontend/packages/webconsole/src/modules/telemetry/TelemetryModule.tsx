@@ -8,7 +8,7 @@ import {
 	useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { GdtTopicBinding } from "../../components/GdtTopicBinding/GdtTopicBinding";
+import { GdtTopicSelector } from "../../components/GdtTopicSelector/GdtTopicSelector";
 import { ModuleFrame, MODULE_STATUS } from "../../components/ModuleFrame";
 import { originLabel } from "../../data/telemetry/originLabel";
 import { formatReceiptAge } from "./formatReceiptAge";
@@ -140,26 +140,34 @@ export const TelemetryModule = forwardRef<
 							AGE
 						</span>
 					</div>
-				{visibleRows.map((row) => {
+					{visibleRows.map((row) => {
 						const field = values[row.id];
-						const value = field?.value !== undefined
-							? `${field.value}${row.binding.unit ? ` ${row.binding.unit}` : ""}`
-							: "—";
+						const value =
+							field?.value !== undefined
+								? `${field.value}${row.binding.unit ? ` ${row.binding.unit}` : ""}`
+								: "—";
 						return (
 							<div
-							className={`${styles.row} ${typeof field?.value === "number" ? styles.draggableRow : ""}`}
+								className={`${styles.row} ${typeof field?.value === "number" ? styles.draggableRow : ""}`}
 								role="row"
 								key={row.id}
-							title={typeof field?.value === "number" ? `Drag ${row.binding.topic_alias} to a graph` : row.binding.topic_alias}
+								title={
+									typeof field?.value === "number"
+										? `Drag ${row.binding.topic_alias} to a graph`
+										: row.binding.topic_alias
+								}
 								data-no-drag
-							draggable={typeof field?.value === "number"}
-							onDragStart={(event) => {
-								if (typeof field?.value !== "number") return;
-								event.dataTransfer.setData(TELEMETRY_GDT_FIELD_MIME, JSON.stringify(row.binding));
-								event.dataTransfer.effectAllowed = "copy";
-								onBindingDragStart?.(row.binding);
-							}}
-							onDragEnd={onBindingDragEnd}
+								draggable={typeof field?.value === "number"}
+								onDragStart={(event) => {
+									if (typeof field?.value !== "number") return;
+									event.dataTransfer.setData(
+										TELEMETRY_GDT_FIELD_MIME,
+										JSON.stringify(row.binding),
+									);
+									event.dataTransfer.effectAllowed = "copy";
+									onBindingDragStart?.(row.binding);
+								}}
+								onDragEnd={onBindingDragEnd}
 							>
 								<span className={styles.channel} role="cell">
 									{row.binding.topic_alias}
@@ -168,7 +176,7 @@ export const TelemetryModule = forwardRef<
 									{value}
 								</span>
 								<span role="cell">
-								{field?.receivedAtMs !== undefined
+									{field?.receivedAtMs !== undefined
 										? formatReceiptAge(field.receivedAtMs, now)
 										: "—"}
 								</span>
@@ -211,7 +219,7 @@ export const TelemetryModule = forwardRef<
 								</button>
 							</div>
 							<div className={styles.channelsActions}>
-								<GdtTopicBinding
+								<GdtTopicSelector
 									table={provider.table}
 									binding={undefined}
 									setBinding={(binding) => {
@@ -258,7 +266,7 @@ export const TelemetryModule = forwardRef<
 													)
 												}
 											/>
-											<GdtTopicBinding
+											<GdtTopicSelector
 												table={provider.table}
 												binding={row.binding}
 												setBinding={(binding) => {

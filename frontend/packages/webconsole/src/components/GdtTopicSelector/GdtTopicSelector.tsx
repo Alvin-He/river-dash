@@ -1,13 +1,52 @@
-import { useState } from "react";
+import { useEffect, useState, type JSX } from "react";
 import { createPortal } from "react-dom";
-import type { GlobalDataTable } from "@river-dash/global-data-source";
+import {
+	EventTopicDeclared,
+	type GlobalDataTable,
+} from "@river-dash/global-data-source";
 import type { Transport } from "@river-dash/global-data-source/network_stream";
 import { type GdtTopicBinding as Binding } from "../../data/gdt/gdtBinding";
-import styles from "./GdtTopicBinding.module.css";
+import styles from "./GdtTopicSelector.module.css";
 import { Alias } from "@river-dash/global-data-source/topic/alias";
 
-/** Renders the GdtTopicBinding component. */
-export function GdtTopicBinding({
+function GdtTopicList({
+	table,
+	onSelected,
+}: {
+	table: GlobalDataTable<Transport>;
+	onSelected: (alias: Alias) => void;
+}): JSX.Element {
+	const [aliases, setAliases] = useState(table.get_all_aliases());
+
+	useEffect(() => {
+		return EventTopicDeclared.add_listener_to(table, () => {
+			setAliases(table.get_all_aliases() as unknown as Alias[]);
+		});
+	}, [table]);
+
+	console.log(aliases);
+
+	return (
+		<div>
+			{aliases.map((alias) => (
+				<div key={alias.to_uri()}>
+					<p>{alias.at(-1)?.type ?? "Unknown"}</p>
+
+					<button
+						type="button"
+						className={styles.bindingButton}
+						onClick={() => onSelected(alias)}
+					>
+						<p>{alias.to_uri()}</p>
+					</button>
+				</div>
+			))}
+		</div>
+	);
+}
+
+/** Renders the GdtTopicSelector component. */
+export function GdtTopicSelector({
 	table,
 	binding,
 	setBinding,
@@ -107,7 +146,23 @@ export function GdtTopicBinding({
 									placeholder="/your/topic/uri/here"
 								/>
 							</label>
-							{/* <SchemaEditor schema={schema} onChange={setSchema} /> */}
+							<label>
+								<p>Existing Topics</p>
+								<GdtTopicList
+									table={table}
+									onSelected={(a) => {
+										table.resolve_alias(a).match(
+											(t) =>
+												setBinding({
+													...workingBinding,
+													topic: t,
+													topic_alias: a.to_uri(),
+												}),
+											(e) => setError(e),
+										);
+									}}
+								></GdtTopicList>
+							</label>
 							<label className={styles.fieldSelect}>
 								Unit (optional)
 								<input
