@@ -1,8 +1,9 @@
 # Webconsole component map
 
 Detailed runtime and dependency map for the current source under
-`frontend/packages/webconsole`. Styling-only imports are omitted from the
-interface chart.
+`frontend/packages/webconsole`. Styling-only imports, tests, assets, and
+documentation are omitted from runtime charts; supporting source files are
+listed below.
 
 ## Runtime and ownership map
 
@@ -41,7 +42,7 @@ flowchart TD
   Modules -->|resolve binding aliases + subscribe| TopicSubscription["topicSubscription.ts"]
   TopicSubscription -->|get alias target| SelectedGDT["Selected GlobalDataTable"]
   PidSource["diagramDataSource"] -->|direct topic subscriptions| SelectedGDT
-  Pending["pendingCommandSource"] -->|direct request/response subscriptions| SelectedGDT
+  Pending["pendingCommandSource"] -->|direct request/response subscriptions| Live
   StatusSource["statusSource"] -->|direct subscriptions| Live
   Modules --> Protocol["protocol topic names / decoders"]
   Controller --> Protocol
@@ -92,7 +93,7 @@ flowchart LR
     WindowContext["moduleWindowContext"]
     WindowSource["moduleWindowSource"]
     Frame["ModuleFrame"]
-    BindingEditor["GdtTopicBinding"]
+    BindingEditor["GdtTopicSelector"]
   end
   subgraph feature["Feature components and hooks"]
     DemoPanel["DemoStandModule"]
@@ -221,13 +222,14 @@ flowchart LR
   GraphPanel -->|per-instance validated JSON| ModuleStorage
   Provider -->|selected table| TopicSubscription
   BindingEditor --> BindingType
+  BindingEditor --> TopicSubscription
   TelemetryHook --> BindingType
   GraphHook --> BindingType
   TopicSubscription -->|alias resolution and Topic events| GDT
   TopicAccess --> GDT["GlobalDataTable / Topic"]
   PidSource -->|get_topic + EventTopicUpdate| GDT
   StatusSource -->|direct Live Topic events| GDT
-  PendingSource -->|direct Topic events| GDT
+  PendingSource -->|direct Live Topic events| GDT
   TopicController -->|TopicReader/TopicWriter| GDT
   DemoTopics --> GDT
   CommLog --> EventLog

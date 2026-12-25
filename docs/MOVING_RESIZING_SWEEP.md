@@ -16,7 +16,7 @@ The layout engine lives in `frontend/packages/webconsole/src/layout/dashboardLay
 
 ## Window sizing and persistence
 
-- The reference workspace is `DEFAULT_SURFACE` (1888 × 1048 CSS pixels), representing the content region of a nominal 1920 × 1080 dashboard.
+- The reference workspace is `DEFAULT_SURFACE` (1888 × 1048 CSS pixels), representing the content region of a nominal 1920 × 1080 dashboard. The narrow-screen minimum width is 420 px.
 - Smaller windows scale the saved geometry and then reflow modules if minimum sizes prevent the arrangement from fitting. The canvas can scroll.
 - Completed drag/resize changes and Reset layout persist geometry in `localStorage` under `river-dash-layout-v1`; drag previews do not persist. Saved layouts also store a reference width so edited narrow-window layouts are not repeatedly scaled.
 

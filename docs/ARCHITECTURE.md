@@ -2,7 +2,7 @@
 
 River Dash is a browser dashboard for NILE test stand telemetry and controls. The UI is a React/TypeScript app, the backend is a Rust/Axum service, and a shared Global Data Table (GDT) package handles typed topics and browser streaming.
 
-For general architecture diagrams and how parts of the programs connect together, see [Diagrams.md](./diagrams/Diagrams.md).
+This document and the [webconsole component map](./WEBCONSOLE_COMPONENT_MAP.md) describe the current runtime and source relationships. The older standalone diagram set is no longer part of this repository state.
 
 ## Repository map
 
