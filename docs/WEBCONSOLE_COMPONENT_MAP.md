@@ -94,6 +94,9 @@ flowchart LR
     WindowSource["moduleWindowSource"]
     Frame["ModuleFrame"]
     BindingEditor["GdtTopicSelector"]
+    ConsoleButton["ConsoleButton"]
+    SettingsSection["SettingsSection"]
+    SettingsPanel["SettingsPanel"]
   end
   subgraph feature["Feature components and hooks"]
     DemoPanel["DemoStandModule"]
@@ -207,12 +210,19 @@ flowchart LR
   PidPanel --> PidSource
   TelemetryPanel --> BindingEditor
   TelemetryPanel --> TelemetryHook
+  TelemetryPanel --> ConsoleButton
+  TelemetryPanel --> SettingsPanel
   TelemetryPanel -->|numeric topic drag| Canvas
   Canvas -->|dragged binding| GraphPanel
   GraphPanel --> GraphHook
   GraphPanel --> GraphPlot
   GraphPanel --> GraphEditor
   GraphPanel --> GraphSettingsPanel
+  GraphEditor --> ConsoleButton
+  GraphEditor --> SettingsSection
+  GraphSettingsPanel --> ConsoleButton
+  GraphSettingsPanel --> SettingsSection
+  GraphSettingsPanel --> SettingsPanel
   TelemetryPanel -->|get/apply settings| Canvas
   GraphPanel -->|get/apply settings| Canvas
 
@@ -260,6 +270,7 @@ flowchart LR
 | Module membership | `DashboardCanvas` and `useDashboardLayout` | Catalog, geometry, viewport, user add/remove/reset. | Managed instances, positions, affected-neighbor flags, refs, settings keys. |
 | Geometry | `dashboardLayout` | Module kind/ID, surface size, candidate geometry. | Defaults, constraints, snap/collision calculations and validated snapshots. |
 | Shared panel shell | `FloatingModule`, `ModuleWindow`, `ModuleFrame` | Geometry/callbacks, module content and provider origin. | Movable/resizable wrapper, detached window lifecycle, shared visual chrome. |
+| Shared settings UI | `ConsoleButton`, `SettingsSection`, `SettingsPanel` | Button state/props, section legend/content, panel labels/title/layout options. | Consistent compact controls and settings shells; feature modules retain state, portals, and domain behavior. |
 | Operator controls | `UIController` / `TopicUIController` | `TopicReader`, `TopicWriter`, event writer, typed commands. | Requests, report subscriptions, command activity/history; not proof of physical action. |
 | Demo simulator | `GdtDemoStand` | Demo-local command topics and simulation policy. | Local responses and later reports; no forwarding to hardware. |
 | Topic binding | `GdtTopicBinding` / `topicSubscription` | Alias, optional unit, selected provider table. | Resolved Topic handle and direct `EventTopicUpdate` listener with cleanup. |

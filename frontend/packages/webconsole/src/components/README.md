@@ -3,6 +3,25 @@
 Reusable dashboard components provide a shared shell and interaction surface;
 feature modules in `../modules/` supply domain content and its internal styling.
 
+## Shared UI primitives
+
+- `ui/ConsoleButton` — compact native button styles for module actions, P&ID
+  icon-like actions, and settings controls. Use native button props and provide
+  an accessible name for icon-only actions. Its styles belong to the component;
+  callers should use a named variant and reserve `className` for local sizing or
+  layout adjustments.
+- `ui/SettingsSection` — semantic fieldset/legend shell for grouped settings.
+  It owns the shared section spacing, border, and legend styling; feature
+  modules continue to own the controls and their domain behavior.
+- `ui/SettingsPanel` — labelled, non-modal shell for centered settings panels.
+  `width` (`narrow`/`wide`) and `overflow` (`contained`/`panel`) select the
+  supported layout behavior. The caller owns open state, portal mounting, and
+  focus handling, and supplies the title and accessible close label.
+
+Do not extract standalone style utilities just to share class strings. Keep a
+style in the reusable component that owns the corresponding UI; module-specific
+control and layout styling remains in the feature module.
+
 ## Responsibilities
 
 - `StatusBar` — horizontal top/bottom status surface with backend stand connection,

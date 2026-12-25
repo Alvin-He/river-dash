@@ -1,4 +1,5 @@
 import { GdtTopicSelector } from "../../components/GdtTopicSelector/GdtTopicSelector";
+import { ConsoleButton, SettingsSection } from "../../components/ui";
 import type { GlobalDataTable } from "@river-dash/global-data-source";
 import type { Transport } from "@river-dash/global-data-source/network_stream";
 import type { GdtTopicBinding as GdtTopicBindingConfig } from "../../data/gdt/gdtBinding";
@@ -15,11 +16,7 @@ import {
 	type GraphSeries,
 } from "./types";
 
-const settingsGroupClass =
-	"m-0 mb-2.5 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-[7px] border border-console-border p-2";
 const buttonRowClass = "flex flex-wrap gap-[5px]";
-const settingsButtonClass =
-	"rounded-[3px] border border-console-border bg-console-raised px-[6px] py-[3px] font-console text-console-control text-console-text-primary cursor-pointer hover:border-console-text-secondary focus-visible:outline-2 focus-visible:outline-console-accent focus-visible:outline-offset-[-2px] disabled:cursor-not-allowed disabled:text-console-text-muted";
 
 const LINE_STYLES: { label: string; value: GraphLineStyle_t }[] = [
 	{ label: "Solid", value: GRAPH_LINE_STYLE.Solid },
@@ -64,42 +61,39 @@ export function GraphTraceEditor({
 	onRemoveLine,
 }: GraphTraceEditorProps) {
 	return (
-		<fieldset className={settingsGroupClass}>
-			<legend className="font-semibold text-console-text-secondary">
-				Measurements & traces
-			</legend>
+		<SettingsSection legend="Measurements & traces">
 			<div className={buttonRowClass}>
-				<button
+				<ConsoleButton
 					type="button"
-					className={settingsButtonClass}
+					variant="settings"
 					onClick={onAddLine}
 					disabled={settings.gdtLines.length >= MAX_SAVED_CHANNELS}
 				>
 					Add GDT topic
-				</button>
+				</ConsoleButton>
 			</div>
 			<div className={buttonRowClass}>
-				<button
-					className={settingsButtonClass}
+				<ConsoleButton
+					variant="settings"
 					type="button"
 					onClick={onShowAll}
 				>
 					Show all
-				</button>
-				<button
-					className={settingsButtonClass}
+				</ConsoleButton>
+				<ConsoleButton
+					variant="settings"
 					type="button"
 					onClick={onHideAll}
 				>
 					Hide all
-				</button>
-				<button
-					className={settingsButtonClass}
+				</ConsoleButton>
+				<ConsoleButton
+					variant="settings"
 					type="button"
 					onClick={onRestoreDefaults}
 				>
 					Restore trace defaults
-				</button>
+				</ConsoleButton>
 			</div>
 			<div className="grid gap-[6px]">
 				{settings.gdtLines.map((line, lineIndex) => {
@@ -177,18 +171,19 @@ export function GraphTraceEditor({
 									))}
 								</select>
 							</label>
-							<button
+							<ConsoleButton
 								type="button"
-								className={`${settingsButtonClass} px-1`}
+								variant="settings"
+								className="px-1"
 								aria-label={`Remove ${boundSeries?.displayName ?? "GDT line"}`}
 								onClick={() => onRemoveLine(line.id)}
 							>
 								×
-							</button>
+							</ConsoleButton>
 						</div>
 					);
 				})}
 			</div>
-		</fieldset>
+		</SettingsSection>
 	);
 }

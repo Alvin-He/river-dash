@@ -10,7 +10,7 @@
 		"preview": "vite preview",
 		"test": "npm run test:controller && npm run test:data && npm run test:layout",
 		"test:controller": "vitest run --config vitest.config.ts src/controller",
-		"test:data": "vitest run --config vitest.config.ts src/data src/modules/telemetry src/modules/time-series-graph src/modules/pid src/components/StatusBar",
+		"test:data": "vitest run --config vitest.config.ts src/data src/modules/telemetry src/modules/time-series-graph src/modules/pid src/components/StatusBar src/components/ui",
 		"test:layout": "vitest run --config vitest.config.ts src/layout src/components/ConsoleHeader"
 	},
 	"dependencies": {

@@ -3,6 +3,7 @@ import type { GlobalDataTable } from "@river-dash/global-data-source";
 import type { Transport } from "@river-dash/global-data-source/network_stream";
 import type { Diagram, PIDViewerHandle } from "@de-nile/pid-viewer";
 import { ModuleFrame } from "../../components/ModuleFrame";
+import { ConsoleButton } from "../../components/ui";
 import { DiagramPanel } from "./DiagramPanel";
 import { PID_THEME, type PidTheme_t } from "./pidTheme";
 
@@ -23,36 +24,39 @@ export function PIDModule({
 	const viewerRef = useRef<PIDViewerHandle>(null);
 	const actions = (
 		<span className="inline-flex items-center gap-[2px]" data-no-drag>
-			<button
+			<ConsoleButton
 				type="button"
-				className="h-[23px] min-w-[23px] rounded-[3px] border border-console-border bg-console-raised px-[6px] py-[3px] font-console text-console-control leading-none text-console-text-primary cursor-pointer hover:border-console-text-secondary hover:bg-console-panel focus-visible:outline-2 focus-visible:outline-console-accent focus-visible:outline-offset-[-2px]"
+				variant="module-icon"
+				className="h-[23px] min-w-[23px]"
 				aria-label="Zoom in P&ID"
 				onClick={() => {
 					void viewerRef.current?.zoomIn();
 				}}
 			>
 				+
-			</button>
-			<button
+			</ConsoleButton>
+			<ConsoleButton
 				type="button"
-				className="h-[23px] min-w-[23px] rounded-[3px] border border-console-border bg-console-raised px-[6px] py-[3px] font-console text-console-control leading-none text-console-text-primary cursor-pointer hover:border-console-text-secondary hover:bg-console-panel focus-visible:outline-2 focus-visible:outline-console-accent focus-visible:outline-offset-[-2px]"
+				variant="module-icon"
+				className="h-[23px] min-w-[23px]"
 				aria-label="Zoom out P&ID"
 				onClick={() => {
 					void viewerRef.current?.zoomOut();
 				}}
 			>
 				-
-			</button>
-			<button
+			</ConsoleButton>
+			<ConsoleButton
 				type="button"
-				className="h-[23px] min-w-[23px] rounded-[3px] border border-console-border bg-console-raised px-[6px] py-[3px] font-console text-console-control leading-none text-console-text-primary cursor-pointer hover:border-console-text-secondary hover:bg-console-panel focus-visible:outline-2 focus-visible:outline-console-accent focus-visible:outline-offset-[-2px]"
+				variant="module-icon"
+				className="h-[23px] min-w-[23px]"
 				aria-label="Fit P&ID to view"
 				onClick={() => {
 					void viewerRef.current?.fitView();
 				}}
 			>
 				Fit
-			</button>
+			</ConsoleButton>
 		</span>
 	);
 	return (

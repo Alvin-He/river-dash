@@ -1,6 +1,11 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import {
+	ConsoleButton,
+	SettingsPanel,
+	SettingsSection,
+} from "../../components/ui";
+import {
 	clampNumber,
 	MAX_OFFSET_SECONDS,
 	MAX_WINDOW_SECONDS,
@@ -8,10 +13,6 @@ import {
 } from "./graphSettings";
 import type { GraphSettings } from "./graphSettings";
 
-const settingsButtonClass =
-	"rounded-[3px] border border-console-border bg-console-raised px-[6px] py-[3px] font-console text-console-control text-console-text-primary cursor-pointer hover:border-console-text-secondary focus-visible:outline-2 focus-visible:outline-console-accent focus-visible:outline-offset-[-2px] disabled:cursor-not-allowed disabled:text-console-text-muted";
-const settingsGroupClass =
-	"m-0 mb-2.5 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-[7px] border border-console-border p-2";
 const buttonRowClass = "flex flex-wrap gap-[5px]";
 
 interface NumberSettingProps {
@@ -115,26 +116,16 @@ export function GraphSettingsPanel({
 	onResetView,
 }: GraphSettingsPanelProps) {
 	return (
-		<aside
+		<SettingsPanel
+			width="wide"
+			overflow="panel"
 			id={settingsId}
-			className="fixed top-1/2 left-1/2 z-[1000] max-h-[min(80vh,720px)] w-[min(480px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-[5px] border border-console-text-muted bg-console-panel p-[10px] text-console-panel-copy text-console-text-primary shadow-console-dialog"
-			aria-label="Graph settings"
+			label="Graph settings"
+			title="Graph settings"
+			closeLabel="Close graph settings"
+			onClose={onClose}
 		>
-			<div className="mb-2 flex items-center justify-between">
-				<strong className="text-console-panel-heading">Graph settings</strong>
-				<button
-					type="button"
-					className={settingsButtonClass}
-					onClick={onClose}
-					aria-label="Close graph settings"
-				>
-					×
-				</button>
-			</div>
-			<fieldset className={settingsGroupClass}>
-				<legend className="font-semibold text-console-text-secondary">
-					X-axis & time
-				</legend>
+			<SettingsSection legend="X-axis & time">
 				<label className="grid min-w-0 gap-1">
 					Time window (seconds)
 					<NumberSetting
@@ -171,63 +162,60 @@ export function GraphSettingsPanel({
 					/>
 				</label>
 				<div className={buttonRowClass}>
-					<button
+					<ConsoleButton
 						type="button"
-						className={settingsButtonClass}
+						variant="settings"
 						disabled={frozenLatest === null && latestSampleTime === undefined}
 						onClick={onTogglePause}
 					>
 						{frozenLatest === null ? "Pause X-axis" : "Resume live X-axis"}
-					</button>
-					<button
-						className={settingsButtonClass}
+					</ConsoleButton>
+					<ConsoleButton
+						variant="settings"
 						type="button"
 						onClick={() => onPanX(0.5)}
 					>
 						Earlier
-					</button>
-					<button
-						className={settingsButtonClass}
+					</ConsoleButton>
+					<ConsoleButton
+						variant="settings"
 						type="button"
 						onClick={() => onPanX(-0.5)}
 					>
 						Later
-					</button>
+					</ConsoleButton>
 				</div>
-			</fieldset>
-			<fieldset className={settingsGroupClass}>
-				<legend className="font-semibold text-console-text-secondary">
-					Y-axis & vertical scroll
-				</legend>
+			</SettingsSection>
+			<SettingsSection legend="Y-axis & vertical scroll">
 				<div className={buttonRowClass}>
-					<button
-						className={settingsButtonClass}
+					<ConsoleButton
+						variant="settings"
 						type="button"
 						onClick={() => onPanY(0.2)}
 					>
 						Pan up
-					</button>
-					<button
-						className={settingsButtonClass}
+					</ConsoleButton>
+					<ConsoleButton
+						variant="settings"
 						type="button"
 						onClick={() => onPanY(-0.2)}
 					>
 						Pan down
-					</button>
-					<button
-						className={settingsButtonClass}
+					</ConsoleButton>
+					<ConsoleButton
+						variant="settings"
 						type="button"
 						onClick={() => onZoomY(0.8)}
 					>
 						Zoom in
-					</button>
-					<button
-						className={settingsButtonClass}
+					</ConsoleButton>
+					<ConsoleButton
+						variant="settings"
 						type="button"
 						onClick={() => onZoomY(1.25)}
 					>
 						Zoom out
-					</button>
+					</ConsoleButton>
 				</div>
 				<form
 					className="grid grid-cols-2 gap-[6px]"
@@ -256,40 +244,44 @@ export function GraphSettingsPanel({
 							onChange={(event) => onYMaximumDraftChange(event.target.value)}
 						/>
 					</label>
-					<button className={`col-span-2 ${settingsButtonClass}`} type="submit">
+					<ConsoleButton
+						className="col-span-2"
+						variant="settings"
+						type="submit"
+					>
 						Apply limits
-					</button>
+					</ConsoleButton>
 				</form>
 				{axisError && (
 					<p className="m-0 text-console-error" role="alert">
 						{axisError}
 					</p>
 				)}
-				<button
-					className={settingsButtonClass}
+				<ConsoleButton
+					variant="settings"
 					type="button"
 					onClick={onUseCurrentYLimits}
 				>
 					Use current Y limits
-				</button>
-				<button
-					className={settingsButtonClass}
+				</ConsoleButton>
+				<ConsoleButton
+					variant="settings"
 					type="button"
 					onClick={onAutoFitY}
 				>
 					Auto-fit Y (include zero)
-				</button>
-			</fieldset>
+				</ConsoleButton>
+			</SettingsSection>
 			{children}
 			<div className="flex items-center justify-between gap-2 text-console-data text-console-text-muted">
-				<button
-					className={settingsButtonClass}
+				<ConsoleButton
+					variant="settings"
 					type="button"
 					onClick={onResetView}
 				>
 					Reset view
-				</button>
+				</ConsoleButton>
 			</div>
-		</aside>
+		</SettingsPanel>
 	);
 }

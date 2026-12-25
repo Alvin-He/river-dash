@@ -9,6 +9,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { GdtTopicSelector } from "../../components/GdtTopicSelector/GdtTopicSelector";
+import { ConsoleButton, SettingsPanel } from "../../components/ui";
 import { ModuleFrame, MODULE_STATUS } from "../../components/ModuleFrame";
 import { originLabel } from "../../data/telemetry/originLabel";
 import { formatReceiptAge } from "./formatReceiptAge";
@@ -25,9 +26,6 @@ import {
 	type TelemetrySettings,
 } from "./telemetrySettings";
 import type { StandProvider } from "../../controller/standProvider";
-
-const channelsButtonClass =
-	"min-h-[23px] rounded-[3px] border border-console-border bg-console-raised px-[6px] py-[3px] font-console text-console-control leading-none text-console-text-primary cursor-pointer hover:border-console-text-secondary focus-visible:outline-2 focus-visible:outline-console-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:text-console-text-muted";
 
 interface TelemetryModuleProps {
 	provider: StandProvider;
@@ -113,16 +111,15 @@ export const TelemetryModule = forwardRef<
 			status={MODULE_STATUS.Idle}
 			statusLabel={originLabel(provider.origin)}
 			actions={
-				<button
+				<ConsoleButton
 					ref={channelsButtonRef}
-					className={channelsButtonClass}
 					type="button"
 					aria-expanded={channelsOpen}
 					aria-controls={channelsId}
 					onClick={() => setChannelsOpen((open) => !open)}
 				>
 					{channelsOpen ? "Close" : "Channels"}
-				</button>
+				</ConsoleButton>
 			}
 			className={isAffected ? "affected-module" : ""}
 		>
@@ -216,12 +213,16 @@ export const TelemetryModule = forwardRef<
 
 				{channelsOpen &&
 					createPortal(
-						<aside
+						<SettingsPanel
 							ref={channelsPanelRef}
 							tabIndex={-1}
 							id={channelsId}
-							className="fixed top-1/2 left-1/2 z-[1000] flex min-h-0 w-[min(420px,calc(100vw-32px))] max-h-[min(80vh,720px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[5px] border border-console-text-muted bg-console-panel p-[10px] text-console-panel-copy text-console-text-primary shadow-console-dialog"
-							aria-label="Telemetry field selection"
+							width="narrow"
+							overflow="contained"
+							label="Telemetry field selection"
+							title="Telemetry fields"
+							closeLabel="Close telemetry channel settings"
+							onClose={() => setChannelsOpen(false)}
 							onKeyDown={(event) => {
 								if (event.key === "Escape") {
 									event.stopPropagation();
@@ -230,19 +231,6 @@ export const TelemetryModule = forwardRef<
 								}
 							}}
 						>
-							<div className="flex items-center justify-between gap-[6px]">
-								<strong className="text-console-panel-heading">
-									Telemetry fields
-								</strong>
-								<button
-									type="button"
-									className={channelsButtonClass}
-									aria-label="Close telemetry channel settings"
-									onClick={() => setChannelsOpen(false)}
-								>
-									×
-								</button>
-							</div>
 							<div className="mb-[7px] flex items-center justify-start gap-[6px]">
 								<GdtTopicSelector
 									table={provider.table}
@@ -254,16 +242,15 @@ export const TelemetryModule = forwardRef<
 											);
 									}}
 								/>
-								<button
+								<ConsoleButton
 									type="button"
-									className={channelsButtonClass}
 									disabled={!settings.rows.length}
 									onClick={() =>
 										setSettings((current) => ({ ...current, rows: [] }))
 									}
 								>
 									Clear list
-								</button>
+								</ConsoleButton>
 							</div>
 							<div className="min-h-0 overflow-y-auto overscroll-contain border border-console-border">
 								{settings.rows.length === 0 ? (
@@ -306,9 +293,8 @@ export const TelemetryModule = forwardRef<
 													}));
 												}}
 											/>
-											<button
+											<ConsoleButton
 												type="button"
-												className={channelsButtonClass}
 												aria-label={`Remove ${row.binding.topic_alias} field`}
 												onClick={(event) => {
 													event.preventDefault();
@@ -318,12 +304,12 @@ export const TelemetryModule = forwardRef<
 												}}
 											>
 												×
-											</button>
+											</ConsoleButton>
 										</div>
 									))
 								)}
 							</div>
-						</aside>,
+						</SettingsPanel>,
 						document.body,
 					)}
 			</div>
