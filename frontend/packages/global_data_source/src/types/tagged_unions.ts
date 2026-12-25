@@ -23,9 +23,10 @@ import { Message } from "./message.ts";
 import { F64, NumberSized } from "./numerics.ts";
 import { type TypedData, type Any } from "./typed_data.ts";
 import {
+	Alias,
+	AliasLevel,
 	IdentActiveValue,
 	IdentType,
-	type AliasLevel,
 } from "../topic/alias.ts";
 import type { Topic } from "../topic/topic.ts";
 
@@ -42,6 +43,7 @@ export abstract class TaggedUnion<T>
 
 	public abstract resolve(topic: Topic, level: AliasLevel): Result<Any, string>;
 	public abstract network_serialize_declare(): object;
+	public abstract enumerate(parent: Alias, all: Alias[]): void;
 
 	/**
 	 * Create a new tagged union
@@ -304,6 +306,17 @@ export class Enum extends TaggedUnion<void> implements NetworkSerDeclare {
 		if (!value) return err("Not Found");
 		else return ok(new Message(value.name));
 	}
+
+	
+	enumerate(parent: Alias, all: Alias[]): void {
+		for (const i of this.m_variants.values()) {
+			const current = new Alias(
+				...parent,
+				new AliasLevel(IdentType.name, i.name, false, Message.TYPE),
+			);
+			all.push(current);
+		}
+	}
 }
 Enum satisfies NetworkDeDeclare<Enum>;
 
@@ -413,6 +426,18 @@ export class ADT extends TaggedUnion<Any> implements NetworkSerDeclare {
 		});
 
 		return ok(value.value);
+	}
+
+	
+	enumerate(parent: Alias, all: Alias[]): void {
+		for (const i of this.m_variants.values()) {
+			const current = new Alias(
+				...parent,
+				new AliasLevel(IdentType.name, i.name, false, i.value.TYPE),
+			);
+			all.push(current);
+			i.value.enumerate?.(current, all)
+		}
 	}
 }
 ADT satisfies NetworkDeDeclare<ADT>;

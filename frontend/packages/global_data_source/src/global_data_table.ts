@@ -71,6 +71,7 @@ class RootTopicState
 		}
 	}
 
+	/** Gets a new topic */
 	public get_new_instance(alias?: Alias): Topic {
 		const t = new Topic(
 			alias ??
@@ -175,6 +176,9 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 	private m_topic_stream_endpoint: NetworkTopicStream<T>;
 	// Name - Topic
 	private m_topic_registry = new Map<string, RootTopicState>();
+	// cache of all enumerated fields, this is invalided if a topic is deleted or have
+	// it's declaration changed.
+	private m_enumerated_fields = new Array<Alias>();
 
 	/**
 	 * Creates a new GlobalDataTable. Typically you don't need to call this.
@@ -237,13 +241,43 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 	 * @returns Topic if okay, Error if not
 	 */
 	public get_topic(name: string): Result<Topic, Errors_t> {
-		const topic = this.m_topic_registry.get(name);
+		const state = this.m_topic_registry.get(name);
 		// no topic
-		if (topic == undefined) {
+		if (state == undefined) {
 			return err(Errors.ErrNotFound);
 		}
 
-		return ok(topic.get_new_instance());
+		return ok(state.get_new_instance());
+	}
+
+	/**
+	 * Enumerate all subfields of a topic, useful for getting what a topic has available
+	 * 
+	 * This function along with {@link get_all_topics()} should allow you to index all
+	 *  possible alias, along with what data they are pointing to. 
+	 *
+	 * *Note: This function always performs a O(N^2) search for fields. If you just need 
+	 *   all the fields existing on a GDT then please use {@link get_all_aliases()} that 
+	 *   is amortized to O(1) using caches.* 
+	 * 
+	 * @param name the name of the root topic
+	 * @returns an array of all aliases under this topic name, including it self.
+	 *  Returns undefined if root topic name does not exist
+	 */
+	public enumerate_topic(name: string): Alias[] | undefined {
+		const state = this.m_topic_registry.get(name);
+
+		// no topic
+		if (state == undefined) {
+			return undefined;
+		}
+
+		const parent = new Alias(
+			new AliasLevel(IdentType.name, name, false, state.value.TYPE),
+		);
+		const all = [parent];
+
+		return state.value.enumerate?.(parent, all) ?? all;
 	}
 
 	/**
@@ -304,6 +338,15 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 	 */
 	public get_all_topics(): string[] {
 		return Array.from(this.m_topic_registry.keys());
+	}
+
+	/**
+	 * Gets all existing aliases
+	 * 
+	 * @returns An array of all currently declared fields
+	 */
+	public get_all_aliases(): readonly Alias[] {
+		return this.m_enumerated_fields;
 	}
 
 	/**
@@ -380,6 +423,14 @@ export class GlobalDataTable<T extends Transport> extends EventTarget {
 		}
 
 		this.m_topic_registry.set(entry.name, entry);
+
+		const enumerations = this.enumerate_topic(entry.name);
+		if (enumerations == undefined) {
+			throw new Error("Topic was just declared.");
+		}
+		this.m_enumerated_fields.push(...enumerations);
+
+		this.dispatchEvent(new EventTopicDeclared(entry.name, enumerations));
 	}
 }
 
@@ -429,4 +480,53 @@ export const GDT = new GlobalDataTable<Transport>(
  */
 export function setGlobalTransport(transport: Transport): void {
 	GDT.replace_transport(transport);
+}
+
+export class EventTopicDeclared extends Event {
+	public static readonly TYPE: string = "RiverDash:EventTopicDeclared";
+
+	/**
+	 * The name of the topic that was updated.
+	 */
+	declare public readonly m_name: string;
+
+	/**
+	 * Enumerated fields of the newly declared topic
+	 */
+	declare public readonly m_enumerations: Alias[];
+
+	/**
+	 * Creates a new EventTopicDeclared
+	 * @param name The topic name that was declared
+	 * @param enumerations The field enumerations
+	 */
+	public constructor(name: string, enumerations: Alias[]) {
+		super(EventTopicDeclared.TYPE);
+
+		this.m_name = name;
+		this.m_enumerations = enumerations;
+	}
+
+	/**
+	 * Adds a listener of this type to an event
+	 *
+	 * @param target the EventTarget
+	 * @param event_callback the event callback
+	 * @returns Function to call to cancel this event
+	 */
+	public static add_listener_to(
+		target: EventTarget,
+		event_callback: (event: EventTopicDeclared) => void | Promise<void>,
+	): () => void {
+		target.addEventListener(
+			EventTopicDeclared.TYPE,
+			event_callback as (e: Event) => void,
+		);
+
+		return () =>
+			target.removeEventListener(
+				EventTopicDeclared.TYPE,
+				event_callback as (e: Event) => void,
+			);
+	}
 }

@@ -17,9 +17,10 @@ import {
 } from "../network_serialize.ts";
 import { type TypedData, type Any } from "./typed_data.ts";
 import {
+	Alias,
+	AliasLevel,
 	IdentActiveValue,
 	IdentType,
-	type AliasLevel,
 } from "../topic/alias.ts";
 import type { Topic } from "../topic/topic.ts";
 
@@ -190,6 +191,17 @@ export class Group
 		if (level.type != undefined && level.type !== value.value.TYPE)
 			return err("Type Mismatch");
 		else return ok(value.value);
+	}
+
+	enumerate(parent: Alias, all: Alias[]): void {
+		for (const i of this.m_backing) {
+			const current = new Alias(
+				...parent,
+				new AliasLevel(IdentType.name, i.name, false, i.value.TYPE),
+			);
+			all.push(current);
+			i.value.enumerate?.(current, all)
+		}
 	}
 }
 Group satisfies NetworkDeDeclare<Group>;

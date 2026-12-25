@@ -7,6 +7,7 @@ import type {
 	NetworkSerUpdate,
 } from "../network_serialize.ts";
 import { type NumberSized } from "./numerics.ts";
+import type { Alias } from "../topic/alias.ts";
 
 /**
  * The Super Interface of that all RiverDash types implement
@@ -58,6 +59,21 @@ export interface TypedData
 	 *  @returns value or undefined if value unavailable
 	 */
 	into_string?(): Result<string | undefined, string>;
+
+	/**
+	 * Enumerate all internal fields and variants into alias paths
+	 * 
+	 * This function will add all sub fields as alias paths into `all`. Which allows
+	 * discovery of fields.
+	 * 
+	 * This does nothing on primitives. Only meaningful for compound data types
+	 * 
+	 * The return value of this function should be stable across a single declared type 
+	 * 
+	 * @param parent - the parent alias
+	 * @param all - all the already existing aliases, new aliases will be added here;
+	 */
+	enumerate?(parent: Alias, all: Alias[]): void;
 }
 
 /**
